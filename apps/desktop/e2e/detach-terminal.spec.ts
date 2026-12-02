@@ -9,8 +9,11 @@ const box = sandbox("ask");
 const FILE = "frameshell.json";
 const FAKE_AGENT = join(import.meta.dirname, "fake-agent.mjs");
 const MOD: "Meta" | "Control" = process.platform === "darwin" ? "Meta" : "Control";
-/** Prints `tick <n>` every 150 ms until interrupted. */
-const TICKER = `node -e "let i = 0; setInterval(() => console.log('tick ' + i++), 150)"`;
+/**
+ * Prints `tick <n>` every 150 ms until interrupted, over the same row (carriage return, no newline): the ticks must not
+ * scroll `marker-42` out of the docked terminal's few visible rows, however many a slow runner lets through (#826).
+ */
+const TICKER = `node -e "let i = 0; setInterval(() => process.stdout.write(String.fromCharCode(13) + 'tick ' + i++), 150)"`;
 
 let app: ElectronApplication;
 let page: Page;
@@ -65,7 +68,7 @@ test("a terminal tab moves to its own window still running, with its screen, and
   await child.close();
   await expect(page.getByTestId("panel-docked-elsewhere")).toHaveCount(0);
   await expect.poll(() => terminalText(page)).toContain("in-window");
-  expect(await terminalText(page)).toContain("marker-42");
+  await expect.poll(() => terminalText(page)).toContain("marker-42");
   await expect(tabs()).not.toHaveClass(/is-detached/);
 });
 
