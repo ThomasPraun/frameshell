@@ -43,7 +43,8 @@ export function SubtitleInspector({ track, format = null }: { track: string; for
   };
   /** A style change, in the format shown. */
   const restyle = (change: NonNullable<Extract<TimelineEdit, { op: "track.set" }>["args"]["style"]>) => send({ track, style: change, ...(format !== null ? { format } : {}) });
-  const sources = layout.rows.filter((candidate) => candidate.kind === "video" || candidate.kind === "audio");
+  // A program track too: its words are those of the angles and mics it plays (ADR 0052).
+  const sources = layout.rows.filter((candidate) => candidate.kind === "video" || candidate.kind === "audio" || candidate.kind === "program");
 
   return (
     <div className="clip-inspector subtitle-inspector" role="group" aria-label={t.inspector.settingsOfSubtitleTrack(row.label)} data-track={track}>

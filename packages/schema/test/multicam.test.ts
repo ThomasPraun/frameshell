@@ -5,6 +5,7 @@ import {
   type ShotClip,
   type Timeline,
   createTimeline,
+  followedAssets,
   flattenTimeline,
   isProgramSound,
   movedProgramGroups,
@@ -13,6 +14,8 @@ import {
   shotLayers,
   shotSound,
   shotTiles,
+  subtitleWords,
+  type Transcript,
   withProgramSound,
 } from "../src/index.js";
 
@@ -120,9 +123,10 @@ describe("multicam timeline model", () => {
     expect(errorOf(multicam([program([loud as ShotClip])]))).toMatch(/Unrecognized key.*audio/);
   });
 
-  it("lets subtitles follow video or audio tracks, not a program track", () => {
-    expect(errorOf(multicam([program([]), { id: "t_s", kind: "subtitles", follows: "t_p" }]))).toBe(
-      'tracks.1.follows: must name a video or audio track, got "t_p"',
+  it("lets subtitles follow a program track (ADR 0052), never another subtitle track", () => {
+    expect(errorOf(multicam([program([]), { id: "t_s", kind: "subtitles", follows: "t_p" }]))).toBeNull();
+    expect(errorOf(multicam([program([]), { id: "t_s", kind: "subtitles", follows: "t_s" }]))).toBe(
+      'tracks.1.follows: must name a video, audio or program track, got "t_s"',
     );
   });
 });
@@ -414,5 +418,52 @@ describe("separate mics", () => {
     expect(copy.angles.map((angle) => angle.audio ?? null)).toEqual([null, null, null, null, { gain: -8 }]);
     expect(copy.mics!.map((mic) => mic.audio?.gain)).toEqual([-3, -6]);
     expect(parseTimeline(flat).ok).toBe(true);
+  });
+});
+
+describe("subtitles that follow a program track (ADR 0052)", () => {
+  const said = (asset: string, words: [string, number, number][]): Transcript => ({
+    schemaVersion: 1,
+    asset,
+    assetHash: `sha256:${"0".repeat(64)}`,
+    provider: "whisper-cpp",
+    model: "m",
+    words: words.map(([text, start, end], i) => ({ id: `w_${String(i + 1).padStart(6, "0")}`, text, start, end, confidence: 1 })),
+    edits: {},
+  });
+  const transcripts = new Map([
+    // Ana at offset 0: "hola" at group 1.0-1.4.
+    ["assets/ana.mp4", said("assets/ana.mp4", [["hola", 1, 1.4]])],
+    // Ben at offset 1.5: "qué" at group 2.0-2.4.
+    ["assets/ben.mp4", said("assets/ben.mp4", [["qué", 0.5, 0.9]])],
+    // Eva at offset 0.25 hears Ana's "hola" in her own file (group 1.05-1.45): shown once.
+    ["assets/eva.mp4", said("assets/eva.mp4", [["Hola,", 0.8, 1.2]])],
+  ]);
+  const lookup = (asset: string) => transcripts.get(asset) ?? null;
+  const withSubtitles = (clips: ShotClip[], extra: Partial<ProgramTrack> = {}) =>
+    parseTimeline(multicam([program(clips, extra), { id: "t_s", kind: "subtitles", follows: "t_p" }])) as { ok: true; value: Timeline };
+
+  it("take every sound of the group at each angle's offset, a word two sounds hear once", () => {
+    const parsed = withSubtitles([shot("c_1", 0, 0, 4, "solo", ["ana"])]);
+    expect(parsed.ok).toBe(true);
+    const words = subtitleWords(flattenTimeline(parsed.value, () => null), "t_s", lookup, 30);
+    expect(words.map((word) => [word.text, word.start, word.end])).toEqual([
+      ["hola", 30, 42],
+      ["qué", 60, 72],
+    ]);
+    expect(followedAssets(parsed.value, "t_s")).toEqual([]);
+    expect(new Set(followedAssets(parsed.value, "t_p"))).toEqual(new Set(["assets/ana.mp4", "assets/ben.mp4", "assets/eva.mp4"]));
+  });
+
+  it("follow cuts of the program track: a shot later on the timeline moves its words", () => {
+    // The group's second 2.0-4.0 plays from timeline 0: Ben's "qué" (group 2.0) at frame 0.
+    const parsed = withSubtitles([shot("c_1", 0, 2, 4, "solo", ["ben"])]);
+    const words = subtitleWords(flattenTimeline(parsed.value, () => null), "t_s", lookup, 30);
+    expect(words.map((word) => [word.text, word.start])).toEqual([["qué", 0]]);
+  });
+
+  it("leave a muted program track's sound out", () => {
+    const parsed = withSubtitles([shot("c_1", 0, 0, 4, "solo", ["ana"])], { muted: true });
+    expect(subtitleWords(flattenTimeline(parsed.value, () => null), "t_s", lookup, 30)).toEqual([]);
   });
 });

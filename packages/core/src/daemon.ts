@@ -64,6 +64,7 @@ import {
   projectFormats,
   resolveStyle,
   sameAspect,
+  followedAssets,
   subtitleTracks,
   subtitleWords,
   DEFAULT_TRANSCRIPTION_PROVIDER,
@@ -3374,9 +3375,7 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
       let covered = 0;
       let warnings: string[] = [];
       if (source !== undefined) {
-        const followed = loaded.tracks.find((candidate) => candidate.id === track.follows);
-        const assets = followed && followed.kind !== "subtitles" ? followed.clips.flatMap((clip) => (clip.type === "media" && "asset" in clip ? [clip.asset] : [])) : [];
-        for (const asset of new Set(assets)) {
+        for (const asset of followedAssets(loaded, track.follows)) {
           const found = await resolveTranscript(dir, asset).then((resolved) => resolved.previous, () => null);
           if (found) transcripts.set(asset, found);
         }

@@ -219,9 +219,12 @@ describe("shot edits", () => {
     expect(typed.message).toMatch(/shot clips belong on a program track/);
   });
 
-  it("refuses a subtitle track following a program track", async () => {
-    const error = await rejection(apply(base(), "track.add", { kind: "subtitles", follows: "t_p" }));
-    expect(error.message).toMatch(/`follows` must name a video or audio track; t_p is a program track/);
+  it("adds a subtitle track following a program track (ADR 0052), never one following subtitles", async () => {
+    const { timeline } = await apply(base(), "track.add", { kind: "subtitles", follows: "t_p" });
+    const added = timeline.tracks.find((track) => track.kind === "subtitles");
+    expect(added).toMatchObject({ follows: "t_p" });
+    const error = await rejection(apply(timeline, "track.add", { kind: "subtitles", follows: added!.id }));
+    expect(error.message).toMatch(/`follows` must name a video, audio or program track/);
   });
 
   it("removes a program track only with force; its group stays", async () => {

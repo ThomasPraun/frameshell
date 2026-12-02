@@ -9,6 +9,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Subtitle tracks can follow a program track (protocol 194, ADR 0052): the words are those of every sound of the
+  group, each angle's and mic's at its offset, so captions land on the voice after a multicam group replaces a camera
+  track; a word two mics hear shows once. The app's subtitle inspector and track menu offer the program track
+  (#823).
+
+- `multicam create` warns about what the new group leaves behind: effects on clips of other tracks that play its files
+  (grade, vignette, grain, audio effects, transitions), which shots do not take, and subtitle tracks following such a
+  track, with the `track set --follows` that moves them to the program track (#823).
+
 - A generated clip's inspector opens with its own section: plugin type, live render state, the whole reason of a
   failed render (or where to trust the project's plugins), its composition with Open, and a Motion blur switch with
   the blurred render's state. The clip's context menu has "Open composition" (#746).

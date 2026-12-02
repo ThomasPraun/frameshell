@@ -416,7 +416,8 @@ mutations print the new revision):
   --ripple (clip add, clip trim) moves later clips on every video, audio and program track by the length added or
   removed, the inverse of cut: restore removed material without overlapping the next clip.
   --ripple-track <track> (repeatable) limits that to the clip's own track plus the named ones.
-  Subtitle tracks (--follows a video or audio track) show the transcript words of that track's clips: cuts
+  Subtitle tracks (--follows a video, audio or program track) show the transcript words of that track's clips
+  (a program track: of its group's angles and mics, at each one's offset): cuts
   update them, text corrections go in the transcript. --preset big-keyword (default: few large words, the
   spoken one highlighted) or plain; --position top, center or bottom. --entry fades the text in (chars, words as
   spoken, or the whole line); --keyword-color/--keyword-scale style the word captions set marks; --gap 12-15.5

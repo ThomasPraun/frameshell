@@ -116,6 +116,47 @@ describe("multicam.create", () => {
     expect(missing.code).toBe(ErrorCode.AssetNotFound);
   });
 
+  it("warns about effects the shots leave behind and subtitles that follow the old track (#823, ADR 0052)", async () => {
+    const before: Timeline = {
+      ...createTimeline("main"),
+      tracks: [
+        {
+          id: "t_v",
+          kind: "video",
+          clips: [
+            { id: "c_a", type: "media", asset: "assets/ana.mp4", start: 0, in: 0, out: 5, speed: 1, grade: { exposure: 0.5 }, vignette: {}, fadeIn: 0.5 },
+            { id: "c_b", type: "media", asset: "assets/ana.mp4", start: 5, in: 5, out: 8, speed: 1 },
+            { id: "c_m", type: "media", asset: "assets/mute.mp4", start: 8, in: 0, out: 2, speed: 1, grain: {} },
+          ],
+        },
+        { id: "t_a", kind: "audio", clips: [{ id: "c_v", type: "media", asset: "assets/ben.mp4", start: 0, in: 0, out: 5, speed: 1, audio: { effects: [{ kind: "highpass" }] } }] },
+        { id: "t_s", kind: "subtitles", follows: "t_v" },
+      ],
+    };
+    const applied = await applyOperation(
+      before,
+      create([
+        { asset: "assets/ana.mp4", name: "Ana", offset: 0 },
+        { asset: "assets/ben.mp4", name: "Ben", offset: 0.4 },
+      ]),
+      context(),
+    );
+    const program = applied.timeline.tracks.find((track) => track.kind === "program")!;
+    expect(applied.warnings).toEqual([
+      expect.stringMatching(/^the group's shots do not use the effects on t_v: c_a \(grade, vignette, transition\)\. /),
+      expect.stringMatching(/^the group's shots do not use the effects on t_a: c_v \(audio effects\)\. /),
+      `subtitle track t_s follows t_v, not the group: its words keep t_v's times, off by each angle's offset. ` +
+        `\`frameshell track set t_s --follows ${program.id}\` makes it follow the program track (ADR 0052).`,
+    ]);
+    // Nothing is moved or rewritten.
+    expect(applied.timeline.tracks.filter((track) => track.kind !== "program")).toEqual(before.tracks);
+  });
+
+  it("warns about nothing when no track plays the group's files", async () => {
+    const applied = await applyOperation(BASE(), create([{ asset: "assets/ana.mp4", offset: 0 }]), context());
+    expect(applied.warnings).toEqual([]);
+  });
+
   it("makes a solo shot for a single camera and keeps the screen mark of an angle", async () => {
     const angles = [{ asset: "assets/ben.mp4", name: "Screen", offset: 0.5, screen: true }];
     const applied = await applyOperation(BASE(), { op: "multicam.create", args: { angles } } as OperationRequest, context());
