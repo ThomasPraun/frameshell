@@ -187,10 +187,13 @@ test("Replace image swaps the selected picture for a chosen file in one ui step,
   await expect.poll(() => (logo() as { asset?: string } | undefined)?.asset).toBe("assets/cover.png");
   const after = logo();
   expect(after).toMatchObject({ start: before.start, out: before.out });
-  expect(journaled().slice(-2)).toEqual([
-    { op: "clip.remove", author: "ui" },
-    { op: "clip.add", author: "ui" },
-  ]);
+  // The daemon writes the timeline file before it appends the journal entry: wait for the entry too.
+  await expect
+    .poll(() => journaled().slice(-2))
+    .toEqual([
+      { op: "clip.remove", author: "ui" },
+      { op: "clip.add", author: "ui" },
+    ]);
 });
 
 test("an audio clip shows its gain; the inspector changes it and mutes it", async () => {
