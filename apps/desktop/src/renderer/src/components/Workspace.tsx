@@ -36,7 +36,8 @@ import { EditorArea } from "./EditorArea.js";
 import { LayersPanel } from "./LayersPanel.js";
 import { PreviewPanel } from "./PreviewPanel.js";
 import { ProposalBar } from "./ProposalBar.js";
-import { reviewState, setReviewEnabled, startReview } from "../review/store.js";
+import { turnedOff } from "../review/model.js";
+import { reviewState, setReviewEnabled, startReview, watchReview } from "../review/store.js";
 import { PanelWindow } from "./PanelWindow.js";
 import { onSidebarView } from "../sidebar-request.js";
 import { Sidebar, SidebarWindow, sidebarViews } from "./Sidebar.js";
@@ -335,12 +336,20 @@ export function Workspace({ project }: { project: ProjectView }) {
   // Review mode (ADR 0019): follow the proposal; File > Review agent changes before applying flips the switch.
   useEffect(() => {
     const stop = startReview();
+    // Turning review mode off, by the switch, the menu or a stray click, says so: agent changes now land at once (#824).
+    let last = reviewState();
+    const offReview = watchReview(() => {
+      const next = reviewState();
+      if (turnedOff(last, next)) setNotice(t.review.turnedOff);
+      last = next;
+    });
     const offMenu = window.frameshell.menu.onCommand((command) => {
       if (command === "toggleTerminal") toggle("terminal");
       if (command === "toggleReview") void setReviewEnabled(!reviewState().enabled);
     });
     return () => {
       stop();
+      offReview();
       offMenu();
     };
   }, []);
@@ -512,7 +521,7 @@ export function Workspace({ project }: { project: ProjectView }) {
         </div>
       </header>
       {project.synced && <SyncWarning synced={project.synced} />}
-      <ProposalBar />
+      <ProposalBar idle />
 
       <div className="main-row">
         {sidebar.collapsed ? (

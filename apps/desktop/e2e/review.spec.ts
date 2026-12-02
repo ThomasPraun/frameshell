@@ -43,6 +43,10 @@ async function agent(...args: string[]): Promise<void> {
 }
 
 const bar = () => page.getByRole("region", { name: "Agent proposal" });
+/** The project window's bar while review mode is on and nothing waits (#824). */
+const idleBar = () => page.getByRole("status", { name: "Review mode" });
+/** Height of the idle bar, so the proposal bar can be held to it (#824). */
+let idleHeight = 0;
 const lanes = () => page.getByTestId("timeline-lanes");
 const clip = (id: string) => page.locator(`li[data-clip="${id}"]`);
 const clipIds = () => page.locator("li[data-clip]");
@@ -67,6 +71,10 @@ test("review mode is off by default: an agent change applies at once and no bar 
 test("the switch turns review mode on", async () => {
   await page.getByLabel("Review agent changes before applying").check();
   await expect(page.getByLabel("Review agent changes before applying")).toBeChecked();
+  // The bar's slot stays while review mode is on, so a proposal coming and going moves nothing (#824).
+  await expect(idleBar()).toContainText("Review mode is on");
+  idleHeight = (await laidOutBox(idleBar())).height;
+  expect(idleHeight).toBeGreaterThan(0);
 });
 
 test("an agent's transaction shows the bar, building and then ready on After", async () => {
@@ -75,6 +83,9 @@ test("an agent's transaction shows the bar, building and then ready on After", a
   await expect(bar()).toHaveAttribute("data-state", "building", { timeout: 30_000 });
   await expect(bar()).toContainText("claude is working…");
   await expect(bar().getByRole("button", { name: "Accept" })).toBeDisabled();
+  // A building proposal shows Before, and says so (#824).
+  await expect(bar().getByTestId("proposal-viewing")).toContainText("the changes show here once they are ready");
+  await expect(idleBar()).toHaveCount(0);
   // Nothing reached the file.
   expect(fileClips()).toContain("c_two");
 
@@ -85,6 +96,8 @@ test("an agent's transaction shows the bar, building and then ready on After", a
   await expect(bar()).toContainText("1 operation");
   await expect(bar().getByRole("button", { name: "Accept" })).toBeEnabled();
   await expect(bar()).toHaveAttribute("data-side", "after");
+  await expect(bar().getByTestId("proposal-viewing")).toHaveCount(0);
+  expect((await laidOutBox(bar())).height).toBe(idleHeight);
 });
 
 test("the proposed cut is visible only in After, marked on the timeline", async () => {
@@ -94,6 +107,7 @@ test("the proposed cut is visible only in After, marked on the timeline", async 
 
   await bar().getByRole("button", { name: "Before" }).click();
   await expect(bar()).toHaveAttribute("data-side", "before");
+  await expect(bar().getByTestId("proposal-viewing")).toContainText("without these changes");
   await expect(clip("c_two")).toHaveCount(1);
   await expect(lanes()).not.toHaveAttribute("data-diff", /.+/);
   expect(fileClips()).toContain("c_two");
@@ -103,8 +117,12 @@ test("the proposed cut is visible only in After, marked on the timeline", async 
 });
 
 test("Accept applies the proposal to the timeline file and removes the bar", async () => {
+  const before = await laidOutBox(lanes());
   await bar().getByRole("button", { name: "Accept" }).click();
   await expect(bar()).toHaveCount(0);
+  // The idle bar takes the slot back: the timeline below did not move (#824).
+  await expect(idleBar()).toBeVisible();
+  expect((await laidOutBox(lanes())).y).toBe(before.y);
   await expect.poll(fileClips).not.toContain("c_two");
   await expect(clip("c_two")).toHaveCount(0);
   await expect(clipIds()).toHaveCount(3);
@@ -148,4 +166,11 @@ test("the bar shows in detached editor and terminal windows too; Reject there se
   await editor.close();
   await terminal.close();
   await expect(page.getByTestId("panel-docked-elsewhere")).toHaveCount(0);
+});
+
+test("turning review mode off says so and frees the bar's slot (#824)", async () => {
+  await click(page.getByRole("tab", { name: "History" }));
+  await page.getByLabel("Review agent changes before applying").uncheck();
+  await expect(page.getByTestId("status-notice")).toContainText("Review mode is off: agent changes now apply at once.");
+  await expect(idleBar()).toHaveCount(0);
 });

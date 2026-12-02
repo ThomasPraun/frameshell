@@ -10,6 +10,7 @@ import {
   requirementLines,
   styleLines,
   dismissStale,
+  turnedOff,
   readStatus,
   viewOf,
   whoOf,
@@ -138,5 +139,28 @@ describe("review state", () => {
     expect(whoOf("agent:claude:term-1")).toBe("claude");
     expect(whoOf("cli:term-1")).toBe("Terminal");
     expect(whoOf("file")).toBe("File");
+  });
+});
+
+describe("idle bar and switching off (#824)", () => {
+  const on: ReviewState = { ...INITIAL_REVIEW, enabled: true };
+
+  it("keeps the project window's slot while review mode is on and nothing waits", () => {
+    expect(barOf(on, true)).toEqual({ kind: "idle" });
+    expect(barOf(on)).toBeNull();
+    expect(barOf(INITIAL_REVIEW, true)).toBeNull();
+  });
+
+  it("lets a proposal or a stale notice take the slot", () => {
+    expect(barOf({ ...ready, enabled: true }, true)).toMatchObject({ kind: "ready" });
+    const stale = applyEvent({ ...ready, enabled: true }, change("stale", { conflicts: ["c_two"] }));
+    expect(barOf(stale, true)).toMatchObject({ kind: "stale" });
+    expect(barOf(dismissStale(stale), true)).toEqual({ kind: "idle" });
+  });
+
+  it("tells only an on-to-off change", () => {
+    expect(turnedOff(on, applyEvent(on, { enabled: false }))).toBe(true);
+    expect(turnedOff(INITIAL_REVIEW, on)).toBe(false);
+    expect(turnedOff(INITIAL_REVIEW, INITIAL_REVIEW)).toBe(false);
   });
 });

@@ -34,6 +34,12 @@ const en = {
   staleIds: (ids: string) => `Both changed: ${ids}`,
   staleAdvice: "The agent has to redo it.",
   dismiss: "Dismiss",
+  idleLabel: "Review mode",
+  idle: "Review mode is on",
+  idleNote: "Agent changes wait here for you to accept or reject them.",
+  turnedOff: "Review mode is off: agent changes now apply at once.",
+  viewingBefore: "You are looking at the project without these changes",
+  viewingBuilding: "You are looking at the project as it is: the changes show here once they are ready",
 };
 
 const es: typeof en = {
@@ -69,6 +75,12 @@ const es: typeof en = {
   staleIds: (ids) => `Ambos cambiaron: ${ids}`,
   staleAdvice: "El agente tiene que rehacerla.",
   dismiss: "Descartar",
+  idleLabel: "Modo revisión",
+  idle: "El modo revisión está activado",
+  idleNote: "Los cambios del agente esperan aquí a que los aceptes o rechaces.",
+  turnedOff: "El modo revisión está desactivado: los cambios del agente se aplican al instante.",
+  viewingBefore: "Estás viendo el proyecto sin estos cambios",
+  viewingBuilding: "Estás viendo el proyecto como está: los cambios se verán aquí cuando estén listos",
 };
 
 /** English and Spanish strings of review mode: the switch and the proposal bar. */

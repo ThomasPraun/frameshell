@@ -16,6 +16,8 @@
   --text-muted: #9a9b9e;
   --text-faint: #6b6c70;
   --accent: #e3a53c;
+  /* Review mode bar (ADR 0019), every state: a proposal, a stale notice, or idle while review mode is on (#824). */
+  --proposal-bar-height: 42px;
   --accent-soft: rgba(227, 165, 60, 0.14);
   --danger: #e0675f;
   --track-video: #7092c4;
@@ -4820,10 +4822,30 @@ button.track-head:focus-visible {
   display: flex;
   align-items: center;
   gap: 12px;
+  /* One height for every state, idle included, so nothing below moves when a proposal comes or goes (#824). */
+  box-sizing: border-box;
+  height: var(--proposal-bar-height);
   padding: 6px 12px;
   background: var(--accent-soft);
   border-bottom: 1px solid var(--line-soft);
   font-size: 12.5px;
+}
+
+.proposal-bar.is-idle {
+  background: var(--bg-raised);
+}
+
+.proposal-bar.is-idle .proposal-status {
+  font-weight: 600;
+}
+
+.proposal-viewing {
+  font-weight: 600;
+  font-style: italic;
+  white-space: nowrap;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .proposal-bar.is-stale {

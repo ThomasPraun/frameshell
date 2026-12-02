@@ -10,10 +10,19 @@ import { decide, dismissStaleNotice, showSide, useReview } from "../review/store
  * the project window and in each detached panel's window; the side and the proposal are shared (one store), so
  * every copy says and does the same. Accepting or rejecting in one window settles it for all.
  */
-export function ProposalBar() {
-  const bar = barOf(useReview());
+export function ProposalBar({ idle = false }: { /** The project window's bar: keeps its slot while review mode is on (#824). */ idle?: boolean } = {}) {
+  const bar = barOf(useReview(), idle);
   const [failure, setFailure] = useState<string | null>(null);
   if (!bar) return null;
+
+  if (bar.kind === "idle") {
+    return (
+      <div className="proposal-bar is-idle" role="status" aria-label={t.review.idleLabel} data-state="idle">
+        <span className="proposal-status">{t.review.idle}</span>
+        <span className="proposal-note">{t.review.idleNote}</span>
+      </div>
+    );
+  }
 
   if (bar.kind === "stale") {
     const { notice } = bar;
@@ -43,6 +52,11 @@ export function ProposalBar() {
       <ConfigList lines={configLines(proposal)} />
       <StyleList lines={styleLines(proposal)} />
       <RequirementList lines={requirementLines(proposal)} />
+      {side === "before" && (
+        <span className="proposal-viewing" data-testid="proposal-viewing">
+          {bar.kind === "building" ? t.review.viewingBuilding : t.review.viewingBefore}
+        </span>
+      )}
       <SideToggle side={side} />
       {failure && (
         <span className="proposal-failure" role="alert">

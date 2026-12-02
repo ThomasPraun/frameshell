@@ -97,6 +97,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Review mode keeps its bar's place while it is on: with nothing waiting, the project window shows "Review mode is
+  on" in the same slot, at the same height as a proposal, so accepting or rejecting no longer moves the layout under
+  the next click. Turning review mode off says in the status bar that agent changes now apply at once. While a
+  proposal shows Before, the bar says so (#824).
+
+- The agent skill names app panels in the person's language (History = Cambios, Explorer = Archivos, …) (#824).
+
 - Cloud transcription after `whisper-1` (#702, ADR 0046 decision 11, decisions 6 and 7 amended; no protocol change,
   `PROTOCOL_VERSION` stays): `@frameshell/openai-transcription` now defaults to OpenAI's `gpt-transcribe`, which gives
   text without word times, and keeps `--model whisper-1` until OpenAI retires it on 2027-02-26 (its results say so).
