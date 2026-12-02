@@ -663,7 +663,8 @@ describe("tempo and --snap-to (ADR 0029)", () => {
     expect(frameshell(["tempo", "set", "--bpm", "5", ...on]).code).not.toBe(0);
     expect(frameshell(["tempo", "set", "--clip", "c_none", ...on]).stderr).toMatch(/c_none/);
     expect(frameshell(["clip", "add", "v1", "assets/take.mp4", "--bpm", "100", ...on]).code).toBe(2);
-  });
+    // About 30 CLI runs one after another: 17 to 31 s on a Windows runner, over the 30 s default.
+  }, 90_000);
 });
 
 describe("letterbox (ADR 0043)", () => {
