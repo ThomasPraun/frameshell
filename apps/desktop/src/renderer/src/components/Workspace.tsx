@@ -585,6 +585,7 @@ export function Workspace({ project }: { project: ProjectView }) {
                 detached={detached.has("editor")}
                 target={editorWindow}
                 onDetach={(out) => setPanelDetached("editor", out)}
+                mediaUrl={project.mediaUrl}
               />
             </div>
           </div>

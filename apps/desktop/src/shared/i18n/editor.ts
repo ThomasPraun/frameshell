@@ -6,6 +6,9 @@ const en = {
   closeTabUnsaved: (path: string) => `Close ${path} (unsaved)`,
   showTranscript: (shortcut: string) => `Show the transcript of the timeline's media (${shortcut})`,
   noEditor: "This file type has no editor. Place it on the timeline to play it in the preview; a sound can also be heard with Listen… in its menu.",
+  /** Label of a finished export played in its tab (#825). */
+  exportVideo: (path: string) => `Export ${path}`,
+  exportImage: (path: string) => `Image ${path}`,
   discard: (path: string) => `Discard unsaved changes to ${path}?`,
   diskChanged: "This file changed on disk while you were editing.",
   diskDeleted: "This file was deleted on disk. Saving recreates it.",
@@ -41,6 +44,8 @@ const es: typeof en = {
   closeTabUnsaved: (path) => `Cerrar ${path} (sin guardar)`,
   showTranscript: (shortcut) => `Mostrar la transcripción de los medios de la línea de tiempo (${shortcut})`,
   noEditor: "Este tipo de archivo no tiene editor. Colócalo en la línea de tiempo para reproducirlo en la vista previa; un sonido también se puede oír con Escuchar… en su menú.",
+  exportVideo: (path) => `Exportación ${path}`,
+  exportImage: (path) => `Imagen ${path}`,
   discard: (path) => `¿Descartar los cambios sin guardar de ${path}?`,
   diskChanged: "Este archivo cambió en el disco mientras lo editabas.",
   diskDeleted: "Este archivo se eliminó del disco. Al guardar se vuelve a crear.",

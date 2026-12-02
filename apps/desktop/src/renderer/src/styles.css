@@ -2041,6 +2041,24 @@ code {
   user-select: text;
 }
 
+/* A finished export or cover opened from Files, played or shown in its tab (#825). */
+.export-media {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px;
+  background: var(--bg-app);
+}
+
+.export-media video,
+.export-media img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+
 .editor-empty {
   margin: auto;
   text-align: center;

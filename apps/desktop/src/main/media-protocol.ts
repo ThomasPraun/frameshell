@@ -12,7 +12,8 @@ export const MEDIA_SCHEME = "frameshell-media";
  * What is served: daemon-derived proxies and sidecars (SPEC §5.1), baked
  * audio effects (ADR 0031), cached renders of generated clips (§6.5), subject mattes (ADR 0032), still images under
  * `assets/` (no proxy is built for stills; the preview draws the file), caption fonts under `assets/fonts/`
- * (ADR 0028) and voiceover takes under `assets/voiceover/` (the report plays them). `types` limits a folder to those extensions; null allows any.
+ * (ADR 0028), voiceover takes under `assets/voiceover/` (the report plays them) and finished exports under `exports/` (watched
+ * in an editor tab, #825). `types` limits a folder to those extensions; null allows any.
  */
 const SERVED: readonly { dir: string; types: ReadonlySet<string> | null }[] = [
   { dir: ".frameshell/proxies/", types: null },
@@ -23,11 +24,14 @@ const SERVED: readonly { dir: string; types: ReadonlySet<string> | null }[] = [
   { dir: "assets/fonts/", types: new Set(["ttf", "otf"]) },
   // Voiceover takes, played one by one in the voiceover report (#756).
   { dir: "assets/voiceover/", types: new Set(["wav"]) },
+  // Finished exports and covers, watched in an editor tab when opened from Files (#825).
+  { dir: "exports/", types: new Set(["mp4", "webm", "mov", "png", "jpg", "jpeg", "webp", "gif"]) },
 ];
 
 const TYPES: Record<string, string> = {
   mp4: "video/mp4",
   webm: "video/webm",
+  mov: "video/quicktime",
   pcm: "application/octet-stream",
   png: "image/png",
   jpg: "image/jpeg",

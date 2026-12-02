@@ -1,6 +1,8 @@
 // app.evaluate bodies run in main.
+import { execFile } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { promisify } from "node:util";
 import { type ElectronApplication, type Page, expect, test } from "@playwright/test";
 import { launch, sandbox } from "./harness.js";
 import { makeSource, testFfmpeg, useTestBinaries } from "./media.js";
@@ -30,6 +32,7 @@ test.afterAll(async () => {
 });
 
 const button = () => page.getByTestId("preview-export-video");
+const cliBin = join(import.meta.dirname, "..", "..", "..", "packages", "cli", "dist", "bin", "frameshell.js");
 
 test("a cancelled dialog exports nothing; a picked file is rendered and the window says where it went", async () => {
   test.setTimeout(240_000);
@@ -53,3 +56,25 @@ test("a cancelled dialog exports nothing; a picked file is rendered and the wind
   await expect(page.getByTestId("preview-export-done").getByRole("button", { name: "Show file" })).toBeVisible();
   await expect(button()).toHaveText("Export video");
 });
+
+test("a finished export opened from Files plays in its tab (#825)", async () => {
+  await page.getByRole("treeitem", { name: "exports", exact: true }).getByRole("button").first().click();
+  await page.getByRole("treeitem", { name: "exports/film.mp4", exact: true }).getByRole("button").first().click();
+  const media = page.getByTestId("export-media");
+  await expect(media).toHaveAttribute("data-kind", "video");
+  // Served by the media protocol: the player read the file's length.
+  await expect.poll(() => media.locator("video").evaluate((video: HTMLVideoElement) => video.duration), { timeout: 20_000 }).toBeGreaterThan(0.5);
+  await expect(page.getByText("This file type has no editor")).toHaveCount(0);
+});
+
+test("a render the agent starts from the terminal shows its progress and file in the app (#825)", async () => {
+  test.setTimeout(240_000);
+  const run = promisify(execFile)(process.execPath, [cliBin, "render", "--quality", "draft", "--out", join(box.projectDir, "exports", "agent.mp4")], {
+    cwd: box.projectDir,
+    env: { ...process.env, FRAMESHELL_SOCKET: box.socketPath, FRAMESHELL_DATA_DIR: box.dataDir, FRAMESHELL_CONFIG_DIR: box.configDir },
+    timeout: 180_000,
+  });
+  await expect(page.getByTestId("preview-export-done")).toContainText("Exported agent.mp4", { timeout: 180_000 });
+  await run;
+});
+

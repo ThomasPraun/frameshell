@@ -3,6 +3,8 @@ import { type MouseEvent, useCallback, useEffect, useReducer, useRef, useState }
 import { createPortal } from "react-dom";
 import { type SceneLink, type ScriptLinks, linkScenes } from "../../../shared/script-links.js";
 import { askAgent, askItems } from "../ask/ask-agent.js";
+import { exportMediaKind } from "../export/viewer.js";
+import { mediaSrc } from "../preview/media-src.js";
 import { t } from "../i18n.js";
 import { languageFor, monaco } from "../monaco.js";
 import { SELECTION_TIMELINE, selection, useSelection } from "../selection.js";
@@ -54,6 +56,7 @@ export function EditorArea({
   detached,
   target,
   onDetach,
+  mediaUrl,
 }: {
   tabs: string[];
   active: string | null;
@@ -71,6 +74,8 @@ export function EditorArea({
   target: HTMLElement | null;
   /** Move the area to its own window (`true`) or dock it back. */
   onDetach: (detached: boolean) => void;
+  /** Base URL of the project's media (`frameshell-media://`): a finished export plays in its tab (#825). */
+  mediaUrl: string;
 }) {
   /** Where the Monaco view lives now: a new element, in the other window, after a move. */
   const [host, setHost] = useState<HTMLDivElement | null>(null);
@@ -197,6 +202,12 @@ export function EditorArea({
     const language = languageFor(active);
     const doc: OpenDoc = { model: null, savedVersion: 0, diskNotice: null, error: null, decorations: [] };
     docs.current.set(active, doc);
+    if (exportMediaKind(active)) {
+      // A finished export or cover: its tab plays or shows it, no text model (#825).
+      editor.current?.setModel(null);
+      rerender();
+      return;
+    }
     if (!language) {
       doc.error = t.editor.noEditor;
       editor.current?.setModel(null);
@@ -391,6 +402,7 @@ export function EditorArea({
           <p className="hint">{t.editor.emptyHint}</p>
         </div>
       )}
+      {active && <ExportMedia path={active} mediaUrl={mediaUrl} />}
       {activeDoc?.error && <div className="empty editor-empty">{activeDoc.error}</div>}
     </div>
   );
@@ -452,4 +464,16 @@ function sceneDecorations(scene: SceneLink, wholeSelected: boolean): monaco.edit
     heading,
     { range: new monaco.Range(scene.line + 1, 1, scene.endLine, 1), options: { isWholeLine: true, className: "scene-selected" } },
   ];
+}
+
+/** A finished export or cover under `exports/`, played or shown in its tab (#825); nothing for any other file. */
+function ExportMedia({ path, mediaUrl }: { path: string; mediaUrl: string }) {
+  const kind = exportMediaKind(path);
+  if (!kind) return null;
+  const src = mediaSrc(mediaUrl, path);
+  return (
+    <div className="export-media" data-testid="export-media" data-kind={kind}>
+      {kind === "video" ? <video key={src} src={src} controls preload="metadata" aria-label={t.editor.exportVideo(path)} /> : <img key={src} src={src} alt={t.editor.exportImage(path)} />}
+    </div>
+  );
 }

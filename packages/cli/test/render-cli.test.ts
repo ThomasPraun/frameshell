@@ -136,7 +136,7 @@ describe("frameshell render and frame", () => {
 
       const result = frameshell(["render", "--formats", "16x9,9x16"]);
       expect(result.code, result.stderr).toBe(0);
-      const outputs = ["16x9", "9x16"].map((id) => join(project, "exports", `main-youtube-1080p-${id}.mp4`));
+      const outputs = ["16x9", "9x16"].map((id) => join(project, "exports", `main-${id}.mp4`));
       expect(result.stdout).toBe(outputs.map((output) => `Rendered ${output}\n`).join(""));
       expect(result.stderr).toContain("youtube-1080p · libx264 · 1080x1920");
       for (const output of outputs) expect(existsSync(output)).toBe(true);
