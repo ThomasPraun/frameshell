@@ -119,11 +119,13 @@ ${CREDITS_USAGE}  plugin install <spec>        Install and pin a plugin: github:
                                how many talk, when known. First run downloads the engine (about 95 MB)
 ${MODEL_USAGE}${FORMAT_USAGE}${BATCH_USAGE}${EXPORT_USAGE}  render [--preset p] [--quality draft|final] [--formats id,id] [--out file] [--timeline id] [--cover-frame [--cover-text word] [--cover-at s] [--cover-color #rrggbb]] [--loop] [--yes]
                                Export a timeline to video (default preset: export.defaultPreset,
-                               else youtube-1080p; default file: exports/<timeline>-<preset>.<container>).
+                               else youtube-1080p; default file: exports/<timeline>-<preset>.<container>,
+                               or exports/<timeline>-<format>.<container> with no --preset when the default
+                               preset's aspect is not the project's).
                                --quality draft: 30 fps at most, fast encode for review rounds; final:
                                slow, bt709, AAC 320k. Both use the machine's best working encoder.
                                --formats: one file per format of the project (format list), named
-                               <file>-<format>.mp4. Waits for the render jobs, printing progress; exit 1 if one fails.
+                               exports/<timeline>-<format>.mp4 (with --preset or --out: <file>-<format>.mp4). Waits for the render jobs, printing progress; exit 1 if one fails.
                                --cover-frame makes frame 0 (the thumbnail platforms show) a finished
                                composition: the frame \`cover\` would pick, with its word over it,
                                replaces the first frame only; a warning says when frame 0 is black
@@ -148,11 +150,12 @@ ${MODEL_USAGE}${FORMAT_USAGE}${BATCH_USAGE}${EXPORT_USAGE}  render [--preset p] 
                                draft unless its final is cached; --final renders a final (Cycles) of this
                                one frame first (its whole final when cached). Over 5 minutes estimated:
                                refused until --yes, which you pass only once the person agreed
-  cover [--text word] [--at s] [--color #rrggbb] [--out file] [--timeline id] [--preset p] [--format png|jpg|webp] [--quality 1-100]
+  cover [--text word] [--at s] [--color #rrggbb] [--out file] [--timeline id] [--preset p] [--format png|jpg|webp|<format id>] [--quality 1-100]
                                Write a cover image: a frame with one big word over it, checked readable at
                                180 px wide (warns when the word is too long). --text alone picks the frame
                                where the word is first spoken; --at picks the frame; neither: the first
-                               picture. Default file: exports/<timeline>-cover.png
+                               picture. --format 9x16: in that format of the project (default the primary).
+                               Default file: exports/<timeline>-cover.png (another format: <timeline>-<format>-cover.png)
 ${REVIEW_USAGE}${ANALYZE_USAGE}  inspect --at <s> (--point <x,y> | --px <X,Y>) [--timeline id] [--segment]
                                What a point of the frame shows: the clips under it (topmost first) and, in a
                                generated clip, the element painting it (selector, text, box, styles). --point
@@ -291,7 +294,7 @@ type Invocation =
   | { kind: "transcribe.verify"; export: string; timeline?: string; provider?: string; model?: string; language?: string }
   | { kind: "transcribe.speakers"; asset: string; speakers?: number }
   | { kind: "render"; timeline?: string; preset?: string; quality?: "draft" | "final"; formats?: string[]; out?: string; cover?: { text?: string; at?: number; color?: string }; loop?: true; yes?: true }
-  | { kind: "cover"; text?: string; at?: number; color?: string; out?: string; timeline?: string; preset?: string; format?: FrameFormat; quality?: number }
+  | { kind: "cover"; text?: string; at?: number; color?: string; out?: string; timeline?: string; preset?: string; projectFormat?: string; format?: FrameFormat; quality?: number }
   | { kind: "frame"; at: number; out: string; timeline?: string; preset?: string; projectFormat?: string; format?: FrameFormat; quality?: number; final?: true; yes?: true }
   | { kind: "inspect"; at: number; point: { x: number; y: number } | null; px: { x: number; y: number } | null; timeline?: string; segment: boolean }
   | { kind: "script.outline"; file: string }
@@ -707,11 +710,14 @@ function parseBuiltin(
   }
   if (command === "cover") {
     if (rest.length > 0) return null;
-    const { preset, timeline, out, text, format } = options;
+    const { preset, timeline, out, text } = options;
     const at = coverAt("at", options.at);
     const color = coverColor("color", options.color);
-    if (format !== undefined && format !== "png" && format !== "jpg" && format !== "webp") {
-      throw new UsageError(`--format: expected png, jpg or webp, got "${format}".`);
+    // As for `frame`: --format names the image type or, for anything else, a format of the project (#825).
+    const format = options.format === "png" || options.format === "jpg" || options.format === "webp" ? options.format : undefined;
+    const projectFormat = options.format !== undefined && format === undefined ? options.format : undefined;
+    if (projectFormat !== undefined && !FormatIdSchema.safeParse(projectFormat).success) {
+      throw new UsageError(`--format: expected png, jpg, webp or a format id of the project (e.g. 9x16), got "${projectFormat}".`);
     }
     const quality = options.quality === undefined ? undefined : Number(options.quality);
     if (quality !== undefined && (!Number.isInteger(quality) || quality < 1 || quality > 100)) {
@@ -725,6 +731,7 @@ function parseBuiltin(
       ...(out ? { out } : {}),
       ...(timeline ? { timeline } : {}),
       ...(preset ? { preset } : {}),
+      ...(projectFormat ? { projectFormat } : {}),
       ...(format ? { format } : {}),
       ...(quality !== undefined ? { quality } : {}),
     };
@@ -1199,7 +1206,12 @@ async function execute(conn: DaemonConnection, inv: Invocation, flags: Flags, io
     }
     case "cover": {
       const { kind: _kind, out, ...params } = inv;
-      const result = await conn.request("cover", { cwd, ...params, ...(out ? { out: resolve(cwd, out) } : {}) });
+      const result = await conn.request("cover", { cwd, ...params, ...(out ? { out: resolve(cwd, out) } : {}) }).catch((error: unknown) => {
+        if (error instanceof RpcError && error.code === ErrorCode.FormatNotFound) {
+          throw new RpcError(error.code, `${error.message} --format also takes the image types png, jpg and webp.`, error.data);
+        }
+        throw error;
+      });
       if (flags.json) return json(result);
       const ok = result.readability?.readable !== false;
       return (

@@ -97,6 +97,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Finished exports (#825, protocol 193):
+  - `render` without `--preset` names its files by format: `--formats 16x9,9x16` writes `exports/main-16x9.mp4` and
+    `exports/main-9x16.mp4`, and a project whose frame is not the default preset's aspect writes `exports/main-<format>.mp4`,
+    never `main-youtube-1080p-9x16.mp4`. A named preset or `--out` keeps the old names.
+  - `cover` makes a cover in any format of the project: `frameshell cover --format 9x16` (method `cover` param
+    `projectFormat`), as `frame --format` does; `png`, `jpg` and `webp` still name the image type. Default file
+    `exports/<timeline>-<format>-cover.png`.
+  - The app follows a render the agent or a terminal starts: the preview's Export video button shows its progress,
+    then "Exported <file>" with Show file.
+  - A video or image under `exports/` opened from Files plays or shows in its tab instead of "no editor".
+
 - Review mode keeps its bar's place while it is on: with nothing waiting, the project window shows "Review mode is
   on" in the same slot, at the same height as a proposal, so accepting or rejecting no longer moves the layout under
   the next click. Turning review mode off says in the status bar that agent changes now apply at once. While a

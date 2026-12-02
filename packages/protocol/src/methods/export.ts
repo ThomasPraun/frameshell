@@ -619,7 +619,7 @@ export const exportMethods = {
       "and `render` do), checked readable at thumbnail size (180 px wide: the capitals must stay 12 px tall or more). With " +
       "`text` and no `at` the frame is where that word is first spoken; with neither, the first whole picture (after a fade in). The word is " +
       "upper-case in the subtitle face, centered, outlined, as large as the width allows; no subtitles are drawn on a " +
-      "cover. Size: the preset's when `preset` is given, else the project resolution. `readability.readable` false " +
+      "cover. Size: the preset's when `preset` is given, else the format's (`projectFormat`, default the primary: the project resolution). `readability.readable` false " +
       "means the word is too long to read in a grid: shorten it. The same frame can open the exported video: " +
       "`render` with `cover`. Fails with InvalidOperation (`at` outside the timeline, text with nothing to draw), " +
       "ExportUnsupported, PresetNotFound, TimelineNotFound.",
@@ -631,7 +631,11 @@ export const exportMethods = {
         "Absolute image path to write, e.g. `/home/ana/videos/launch/exports/cover.png`; its folder is created. " +
           "Default `<project>/exports/<timeline>-cover.png`.",
       ),
-      preset: z.string().min(1).optional().describe("Export preset id whose width and height to use. Default: project resolution."),
+      preset: z.string().min(1).optional().describe("Export preset id whose width and height to use (it must have the format's aspect). Default: the format's size."),
+      projectFormat: FormatIdSchema.optional().describe(
+        "Format of the project to make the cover in (`format.list`), e.g. `9x16`: laid out as `frame` captures it. Default: the primary " +
+          "format. Default file then `<project>/exports/<timeline>-<format>-cover.png`. Not the image type: that is `format`.",
+      ),
       format: FrameFormatSchema.optional().describe("Image format. Default: from the extension of `out`, else `png`."),
       quality: z
         .int()

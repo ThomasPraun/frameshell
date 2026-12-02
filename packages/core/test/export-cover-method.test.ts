@@ -128,6 +128,20 @@ describe("cover method", () => {
       data: { op: "frame", valid: { min: 0, max: 0.967 } },
     });
   });
+
+  it(
+    "makes the cover in another format of the project, named by it, and refuses a format the project lacks (#825)",
+    async () => {
+      await conn.request("format.add", { cwd: project, id: "9x16" });
+      const result = await conn.request("cover", { cwd: project, at: 0.5, text: "hola", projectFormat: "9x16" });
+      expect(result).toMatchObject({ path: join(project, "exports", "main-9x16-cover.png"), width: 1080, height: 1920, text: "HOLA" });
+      const png = readFileSync(result.path);
+      expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([1080, 1920]);
+      expect(coverPixels(await decode(result.path, "null"))).toBeGreaterThan(5_000);
+      await expect(conn.request("cover", { cwd: project, projectFormat: "4x5", out: join(tempDir(), "x.png") })).rejects.toMatchObject({ code: ErrorCode.FormatNotFound });
+    },
+    MEDIA_TIMEOUT,
+  );
 });
 
 describe("render with a cover frame", () => {

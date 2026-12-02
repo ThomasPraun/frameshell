@@ -191,7 +191,7 @@ describe("formats of a project", () => {
     "renders one file per format from the same edit, named <file>-<format>",
     async () => {
       const result = await conn.request("render", { cwd: project, formats: ["16x9", "9x16", "web-1600x900"] });
-      const names = ["16x9", "9x16", "web-1600x900"].map((id) => join(project, "exports", `main-youtube-1080p-${id}.mp4`));
+      const names = ["16x9", "9x16", "web-1600x900"].map((id) => join(project, "exports", `main-${id}.mp4`));
       expect(result.renders.map((render) => [render.format, render.output, render.width, render.height])).toEqual([
         ["16x9", names[0], 1920, 1080],
         ["9x16", names[1], 1080, 1920],
@@ -281,4 +281,28 @@ describe("formats of a project", () => {
     await conn.request("project.init", { dir: image, kind: "image" });
     await expect(conn.request("format.add", { cwd: image, id: "9x16" })).rejects.toMatchObject({ code: ErrorCode.InvalidOperation, data: { reason: "image project" } });
   });
+
+  it(
+    "names the file by the project's format when no preset is named and the default preset has another aspect (#825)",
+    async () => {
+      const tall = tempDir();
+      await conn.request("project.init", { dir: tall });
+      const config = JSON.parse(readFileSync(join(tall, "frameshell.json"), "utf8"));
+      writeFileSync(join(tall, "frameshell.json"), JSON.stringify({ ...config, resolution: { width: 180, height: 320 } }, null, 2));
+      const footage = join(tempDir(), "tall.mp4");
+      await makeClip(footage, { width: 180, height: 320, durationS: 0.5 });
+      const { imported } = await conn.request("asset.import", { cwd: tall, files: [footage] });
+      const video = (await conn.request("track.add", { cwd: tall, kind: "video" })).changes.added[0]!;
+      await conn.request("clip.add", { cwd: tall, track: video, asset: imported[0]!.asset, start: 0, in: 0, out: 0.5 });
+      const result = await conn.request("render", { cwd: tall, quality: "draft" });
+      expect(result.output).toBe(join(tall, "exports", `main-${result.format}.mp4`));
+      expect(result.output).not.toContain("youtube");
+      await conn.request("job.cancel", { cwd: tall, job: result.job.id }).catch(() => undefined);
+      // A named preset keeps its name in the file.
+      const named = await conn.request("render", { cwd: tall, preset: "vertical-1080x1920", quality: "draft" });
+      expect(named.output).toBe(join(tall, "exports", "main-vertical-1080x1920.mp4"));
+      await conn.request("job.cancel", { cwd: tall, job: named.job.id }).catch(() => undefined);
+    },
+    MEDIA_TIMEOUT,
+  );
 });

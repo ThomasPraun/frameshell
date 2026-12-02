@@ -31,7 +31,16 @@ export function exportView(current: VideoExport | null, starting: boolean, error
   return { kind: "failed", message: job.error ?? job.state };
 }
 
-/** `current` after `job` was heard: the same export with its new state; other jobs, and a reconnect (null), change nothing. */
+/**
+ * `current` after `job` was heard: the same export with its new state. Another `render` job that is queued or
+ * running, started by the agent or a terminal (`frameshell render`), becomes the one followed while this window's own
+ * is not running, so its progress and its file show in the app too (#825). Other jobs, and a reconnect (null),
+ * change nothing.
+ */
 export function heardJob(current: VideoExport | null, job: JobInfo | null): VideoExport | null {
-  return current && job && job.id === current.job.id ? { ...current, job } : current;
+  if (!job) return current;
+  if (current && job.id === current.job.id) return { ...current, job };
+  const busy = current !== null && (current.job.state === "queued" || current.job.state === "running");
+  if (busy || job.kind !== "render" || !job.output || (job.state !== "queued" && job.state !== "running")) return current;
+  return { output: job.output, warnings: [], job };
 }

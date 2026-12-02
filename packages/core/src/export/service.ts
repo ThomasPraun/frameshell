@@ -203,7 +203,11 @@ export interface RenderRequest {
   quality?: "draft" | "final" | undefined;
   /** Absolute output file; with `formats`, `-<format>` goes before its extension. */
   out?: string | undefined;
-  /** Absolute output path without extension, used when `out` is absent: the preset's container is added. Default `exports/<timeline>-<preset>`. */
+  /**
+   * Absolute output path without extension, used when `out` is absent: the preset's container is added. Default
+   * `exports/<timeline>-<preset>`; without `preset`, `exports/<timeline>-<format>` for each of `formats`, or when the
+   * default preset's aspect is not the project's (#825).
+   */
   stem?: string | undefined;
   cover?: CoverChoice | undefined;
   formats?: readonly string[] | undefined;
@@ -437,7 +441,10 @@ export class ExportService {
         ? new Map(layered.map((id) => [id, { path: "", hasAlpha: true, width: format.width, height: format.height }]))
         : new Map<string, GeneratedSource>();
       const plan = compileRender({ ...input, generated: standIn, audioFx: standInBakes, mattes: standInMattes });
-      const output = params.formats ? withSuffix(base, format.id) : base;
+      // No preset named: the format sets the frame, so the file is named by it, not by a default preset of
+      // another aspect (`main-9x16.mp4`, never `main-youtube-1080p-9x16.mp4`; #825).
+      const byFormat = params.out === undefined && params.stem === undefined && params.preset === undefined && (params.formats !== undefined || !sameAspect(preset.video, format));
+      const output = byFormat ? `${join(root, "exports", `${params.timeline}-${format.id}`)}.${preset.container}` : params.formats ? withSuffix(base, format.id) : base;
       // ADR 0035: a draft export says which clips have a better render; a final one lists the finals it would wait for.
       const finals = layered.length > 0 ? ((await this.#options.clips?.finals?.(root, own, renderSize)) ?? []) : [];
       const drafts = params.quality === "draft" ? finals.map((final) => draftWarning(final)) : [];
@@ -659,18 +666,26 @@ export class ExportService {
       timeline: string;
       out?: string | undefined;
       preset?: string | undefined;
+      projectFormat?: string | undefined;
       format?: FrameFormat | undefined;
       quality?: number | undefined;
     },
-    loaded?: { timeline: Timeline; fps: number },
+    loaded?: LoadedTimeline,
   ): Promise<Omit<CoverResult, "view" | "proposal">> {
-    const size = params.preset ? (await this.#preset(root, params.preset)).video : ((await readEnclosingProject(root))?.config.resolution ?? DEFAULT_RESOLUTION);
-    const resolved = await this.#resolved(root, params.timeline, loaded);
+    const shape = params.projectFormat === undefined ? null : await this.#formatOf(root, params.projectFormat, loaded?.formats);
+    const size = params.preset
+      ? (await this.#preset(root, params.preset)).video
+      : shape
+        ? { width: shape.width, height: shape.height }
+        : ((await readEnclosingProject(root))?.config.resolution ?? DEFAULT_RESOLUTION);
+    const resolved = await this.#frameTimeline(root, params, loaded);
     const cover = await this.#coverFrame(root, resolved.timeline, resolved.fps, size, params);
-    const out = params.out ?? join(root, "exports", `${params.timeline}-cover.png`);
+    // A cover of another format than the primary is named by it, beside the primary's (#825).
+    const named = shape && !shape.primary ? `${params.timeline}-${shape.id}-cover.png` : `${params.timeline}-cover.png`;
+    const out = params.out ?? join(root, "exports", named);
     const shot = await this.#capture(
       root,
-      { timeline: params.timeline, at: cover.at, out, preset: params.preset, format: params.format, quality: params.quality },
+      { timeline: params.timeline, at: cover.at, out, preset: params.preset, projectFormat: params.projectFormat, format: params.format, quality: params.quality },
       resolved,
       cover.layout,
     );
