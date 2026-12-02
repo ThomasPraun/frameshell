@@ -102,16 +102,26 @@ export function viewOf(state: ReviewState): TimelineViewName | undefined {
   return state.proposal && state.side === "after" ? "proposal" : undefined;
 }
 
-/** What the proposal bar shows; null: no bar. */
+/** What the proposal bar shows; null: no bar. `idle`: review mode is on and nothing waits (#824). */
 export type BarModel =
   | { kind: "building" | "ready"; proposal: OpenProposal; side: ReviewSide }
-  | { kind: "stale"; notice: StaleNotice };
+  | { kind: "stale"; notice: StaleNotice }
+  | { kind: "idle" };
 
-/** The bar for `state`: the open proposal wins over a stale notice. */
-export function barOf(state: ReviewState): BarModel | null {
+/**
+ * The bar for `state`: the open proposal wins over a stale notice. With `idle` (the project window's own bar), review
+ * mode on with nothing open keeps the bar's slot as a one-line "review mode is on": the layout does not jump when a
+ * proposal comes and goes, and the next click does not land on what moved into its place (#824).
+ */
+export function barOf(state: ReviewState, idle = false): BarModel | null {
   if (state.proposal) return { kind: state.proposal.state, proposal: state.proposal, side: state.side };
   if (state.stale) return { kind: "stale", notice: state.stale };
-  return null;
+  return idle && state.enabled ? { kind: "idle" } : null;
+}
+
+/** True when review mode went from on to off between `previous` and `next`: the window says so (#824). */
+export function turnedOff(previous: ReviewState, next: ReviewState): boolean {
+  return previous.enabled && !next.enabled;
 }
 
 /** One config change as the bar lists it: a format added (with its size), removed, or resized. */

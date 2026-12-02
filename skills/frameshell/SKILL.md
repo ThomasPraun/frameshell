@@ -65,7 +65,7 @@ The person can turn on review mode (`frameshell status` prints `Review mode: on`
 
 ## In the app: what the human sees
 
-When you guide the human through the app, name only these places; do not invent controls.
+When you guide the human through the app, name only these places; do not invent controls. Name them in the language the person writes in: the app shows its UI in that language. In Spanish: Explorer = Archivos, History = Cambios, Timeline = Línea de tiempo, Preview = Vista previa, Transcript = Transcripción, Layers = Capas, Angles = Ángulos, People = Personas, Shoot = Rodaje; Editor, Plugins and Teleprompter keep their names.
 
 - **Transcript view.** Opened by the `Transcript` button in the editor tab strip, or by clicking a `transcripts/*.words.json` file in the Explorer sidebar. It lists the words of every asset on the timeline, in source order. Each asset section shows "N of M words on the timeline" and an `Open JSON` link to the raw file. A word you cut is **struck through**; clicking it restores it (a `ui` operation in history). Clicking or dragging over kept words selects them and moves the playhead there; right-click offers "Chat about this".
 - **Timeline panel.** Clips per track. A cut removes the range and closes the gap: the clip splits at the cut and later clips move earlier. Markers (`marker add`) show on a lane under the ruler; the person adds, renames and deletes them from the ruler's menu, and dragged clips snap to them. A tempo (`tempo set`) draws a beat grid, bars stronger than beats, that dragged clips snap to too.
