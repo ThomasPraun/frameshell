@@ -326,7 +326,7 @@ class Edit {
     const { kind, name, follows, index, style } = args;
     if (kind === "subtitles") {
       if (follows === undefined) {
-        throw this.invalid("a subtitle track needs `follows`: the video or audio track whose words it shows.", {
+        throw this.invalid("a subtitle track needs `follows`: the video, audio or program track whose words it shows.", {
           field: "follows",
           hint: `Clip tracks here: ${this.mediaTracks().map((t) => t.id).join(", ") || "none, add one first"}.`,
         });
@@ -514,13 +514,11 @@ class Edit {
     });
   }
 
-  /** `follows` must name an existing video or audio track. */
+  /** `follows` must name an existing video, audio or program track (ADR 0052). */
   checkFollows(follows: string): void {
     const { kind } = this.track(follows);
-    if (kind === "subtitles" || kind === "program") {
-      throw this.invalid(`\`follows\` must name a video or audio track; ${follows} is a ${kind === "program" ? "program" : "subtitle"} track.`, {
-        field: "follows",
-      });
+    if (kind === "subtitles") {
+      throw this.invalid(`\`follows\` must name a video, audio or program track; ${follows} is a subtitle track.`, { field: "follows" });
     }
   }
 
@@ -1982,6 +1980,7 @@ class Edit {
     };
     this.draft.groups = [...(this.draft.groups ?? []), group];
     this.draft.tracks.push(track);
+    this.warnings.push(...groupLeavesBehind(this.draft.tracks, track, [...angles, ...mics].map((source) => source.asset)));
   }
 
   /**
@@ -3355,3 +3354,52 @@ function indexIds(timeline: Timeline): { tracks: Map<string, Track>; clips: Map<
     markers: new Set((timeline.markers ?? []).map((marker) => marker.id)),
   };
 }
+
+/** Effects of a media clip that a multicam shot does not take (ADR 0031 decision 5, ADR 0043 decision 9), by name. */
+function shotlessEffects(clip: Clip): string[] {
+  if (clip.type !== "media") return [];
+  const names: string[] = [];
+  if (clip.grade) names.push("grade");
+  if (clip.vignette) names.push("vignette");
+  if (clip.grain) names.push("grain");
+  const audio = clip.audio;
+  if (audio && "effects" in audio && audio.effects && audio.effects.length > 0) names.push("audio effects");
+  if (clip.dissolve !== undefined || clip.fadeIn !== undefined || clip.fadeOut !== undefined) names.push("transition");
+  return names;
+}
+
+/**
+ * What a new multicam group made from `assets` leaves behind (#823, ADR 0052): the effects on clips of other tracks
+ * that play those files, which its shots do not carry, and the subtitle tracks that follow such a track, which can
+ * follow the new program track instead. One warning each.
+ */
+export function groupLeavesBehind(tracks: readonly Track[], program: Extract<Track, { kind: "program" }>, assets: readonly string[]): string[] {
+  const files = new Set(assets);
+  const warnings: string[] = [];
+  const sources = new Set<string>();
+  for (const track of tracks) {
+    if (track.kind !== "video" && track.kind !== "audio") continue;
+    const playing = track.clips.filter((clip) => clip.type === "media" && "asset" in clip && files.has(clip.asset));
+    if (playing.length === 0) continue;
+    sources.add(track.id);
+    const effects = playing.flatMap((clip) => {
+      const names = shotlessEffects(clip);
+      return names.length > 0 ? [`${clip.id} (${names.join(", ")})`] : [];
+    });
+    if (effects.length > 0) {
+      warnings.push(
+        `the group's shots do not use the effects on ${track.id}: ${effects.join("; ")}. Shots take no effects in this version; ` +
+          `they stay on those clips, which play only if ${track.id} stays visible and unmuted.`,
+      );
+    }
+  }
+  for (const track of tracks) {
+    if (track.kind !== "subtitles" || !sources.has(track.follows)) continue;
+    warnings.push(
+      `subtitle track ${track.id} follows ${track.follows}, not the group: its words keep ${track.follows}'s times, off by each angle's offset. ` +
+        `\`frameshell track set ${track.id} --follows ${program.id}\` makes it follow the program track (ADR 0052).`,
+    );
+  }
+  return warnings;
+}
+

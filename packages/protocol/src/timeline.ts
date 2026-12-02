@@ -261,7 +261,7 @@ export const operationArgs = {
       .string()
       .min(1)
       .optional()
-      .describe("Subtitle tracks only, required for them: id of the video or audio track whose clips' transcript words it shows."),
+      .describe("Subtitle tracks only, required for them: id of the video, audio or program track whose clips' transcript words it shows (a program track: the words of the sound it plays, ADR 0052)."),
     index: z
       .int()
       .nonnegative()
@@ -276,7 +276,7 @@ export const operationArgs = {
       .string()
       .min(1)
       .optional()
-      .describe("Subtitle tracks only: id of the video or audio track whose clips' transcript words it shows."),
+      .describe("Subtitle tracks only: id of the video, audio or program track whose clips' transcript words it shows (a program track: the words of the sound it plays, ADR 0052)."),
     style: SubtitleStyleArgSchema.optional().describe("Subtitle tracks only: the fields given change, the others keep their value."),
     gaps: z
       .array(CaptionGapSchema)

@@ -848,7 +848,7 @@ export const SubtitleTrackSchema = z.strictObject({
   id: Id,
   kind: z.literal("subtitles"),
   name: z.string().optional(),
-  follows: Id.describe("Id of the video or audio track whose clips supply the words."),
+  follows: Id.describe("Id of the video, audio or program track whose clips supply the words; a program track's are those of the sound it plays, at each angle's offset (ADR 0052)."),
   style: SubtitleTrackStyleSchema.optional(),
   formats: z
     .record(FormatIdSchema, z.strictObject({ style: SubtitleTrackStyleSchema.describe("Fields in this format, field by field over the track's `style`.") }))
@@ -1093,10 +1093,10 @@ export const TimelineSchema = z
       if (track.kind !== "subtitles") return;
       checkCaptions(track, t, ctx);
       const followed = timeline.tracks.find((other) => other.id === track.follows);
-      if (!followed || (followed.kind !== "video" && followed.kind !== "audio")) {
+      if (!followed || followed.kind === "subtitles") {
         ctx.addIssue({
           code: "custom",
-          message: `must name a video or audio track, got "${track.follows}"`,
+          message: `must name a video, audio or program track, got "${track.follows}"`,
           path: ["tracks", t, "follows"],
         });
       }

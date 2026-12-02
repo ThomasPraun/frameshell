@@ -1890,7 +1890,6 @@ function TimelineCanvas({
     // Selected clips stay selected (#757): the menu acts on the track by id, and Chat about this then speaks of them.
     if (selection.get().clips.length === 0)
       selection.selectTrack(row.id, "timeline");
-    const clipTrack = row.kind === "video" || row.kind === "audio";
     // The track as the person named it; the A1 / V1 label only when it has no name (#757).
     const title = row.name ?? row.label;
     const clips = row.kind === "subtitles" ? 0 : row.clips.length;
@@ -1930,7 +1929,7 @@ function TimelineCanvas({
           windowOf(event.target),
         ),
         // Once a subtitle track follows this one the menu stops offering it; the toolbar still adds a second.
-        ...(clipTrack && unsubtitled(latest.current.layout).includes(row)
+        ...(unsubtitled(latest.current.layout).includes(row)
           ? [
               {
                 label: t.timeline.addSubtitlesOf(title),
@@ -2751,9 +2750,9 @@ function subtitleSource(
   return (picked ?? transcribed ?? base)?.id ?? null;
 }
 
-/** Video and audio tracks: the ones subtitles follow. */
+/** Video, audio and program tracks: the ones subtitles follow (a program track since ADR 0052). */
 function isClipTrack(row: TrackRow): boolean {
-  return row.kind === "video" || row.kind === "audio";
+  return row.kind === "video" || row.kind === "audio" || row.kind === "program";
 }
 
 /** Clip tracks that no subtitle track follows yet, in row order. */

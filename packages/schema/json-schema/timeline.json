@@ -3284,7 +3284,7 @@
               "follows": {
                 "type": "string",
                 "minLength": 1,
-                "description": "Id of the video or audio track whose clips supply the words."
+                "description": "Id of the video, audio or program track whose clips supply the words; a program track's are those of the sound it plays, at each angle's offset (ADR 0052)."
               },
               "style": {
                 "type": "object",

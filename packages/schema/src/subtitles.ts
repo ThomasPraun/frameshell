@@ -1,9 +1,10 @@
 // Subtitle tracks (SPEC §3.4, §5.3): which words show when, in which style. Pure and shared: the export compiler
 // burns exactly these cues (as ASS), the preview draws exactly these cues over the picture.
-import type { Size } from "./composite.js";
+import { type Size, programGroup, programSound } from "./composite.js";
 import type { FontMetrics } from "./font-file.js";
 import type { ResolvedStyle, StyleFont } from "./style.js";
-import { type CaptionGap, type CaptionPhrase, type Clip, SUBTITLE_ENTRIES, type SubtitleEntry, type SubtitleTrack, type Timeline } from "./timeline.js";
+import { type CaptionGap, type CaptionPhrase, type Clip, type ClipTrack, type ProgramTrack, SUBTITLE_ENTRIES, type SubtitleEntry, type SubtitleTrack, type Timeline } from "./timeline.js";
+import { normalizeToken } from "./spoken.js";
 import { type Transcript, wordSpeaker } from "./transcript.js";
 
 /** Where a subtitle line sits in the frame. */
@@ -310,13 +311,52 @@ export type TranscriptLookup = (asset: string) => Transcript | null;
  * the transcript's `edits` when a word has one; a word edited to nothing is
  * not shown. `timeline` must be flattened (nested clips resolved). Clip
  * edges round to frames like export's; an overlapping later clip wins.
+ * A followed program track (ADR 0052) speaks through its group's sounds
+ * ({@link followedSounds}); a word two of them hear shows once.
  */
 export function subtitleWords(timeline: Timeline, trackId: string, transcripts: TranscriptLookup, fps: number): SubtitleWord[] {
   const track = timeline.tracks.find((candidate) => candidate.id === trackId);
   if (!track || track.kind !== "subtitles") return [];
-  const followed = timeline.tracks.find((candidate) => candidate.id === track.follows);
+  const sounds = followedSounds(timeline, track.follows);
+  if (sounds.length === 1) return trackWords(sounds[0]!, transcripts, fps);
+  return heardOnce(sounds.map((sound) => trackWords(sound, transcripts, fps)));
+}
+
+/**
+ * The tracks whose media clips speak the words of a subtitle track following `followedId` (ADR 0052): the followed
+ * video or audio track itself, or for a program track the sound it plays ({@link programSound}: each angle's own
+ * sound and each mic under every shot, at the group clock, so each angle's offset is applied), muted sounds left out.
+ * Empty when the track is missing, a subtitle track, or a program track without its group.
+ */
+export function followedSounds(timeline: Pick<Timeline, "tracks" | "groups">, followedId: string): (ClipTrack | ProgramTrack)[] {
+  const followed = timeline.tracks.find((candidate) => candidate.id === followedId);
   if (!followed || followed.kind === "subtitles") return [];
-  return trackWords(followed, transcripts, fps);
+  if (followed.kind !== "program") return [followed];
+  const group = programGroup(timeline, followed);
+  if (!group) return [];
+  return programSound(followed, group).map((sound) => ({ ...sound, clips: sound.clips.filter((clip) => !("audio" in clip && clip.audio?.muted === true)) }));
+}
+
+/** Project-relative assets whose transcripts a subtitle track following `followedId` reads ({@link followedSounds}). */
+export function followedAssets(timeline: Pick<Timeline, "tracks" | "groups">, followedId: string): string[] {
+  const assets = followedSounds(timeline, followedId).flatMap((track) => track.clips.flatMap((clip) => (clip.type === "media" && "asset" in clip ? [clip.asset] : [])));
+  return [...new Set(assets)];
+}
+
+/**
+ * Words of several sounds of one room merged in time order, each spoken word once: a word that another sound,
+ * listed earlier, already has at an overlapping time with the same spelling (two mics hearing one voice) is left out.
+ */
+function heardOnce(bySound: SubtitleWord[][]): SubtitleWord[] {
+  const kept: (SubtitleWord & { sound: number; key: string })[] = [];
+  bySound.forEach((words, sound) => {
+    for (const word of words) {
+      const key = normalizeToken(word.text);
+      const twin = kept.some((other) => other.sound !== sound && other.key === key && other.start < Math.max(word.end, word.start + 1) && word.start < Math.max(other.end, other.start + 1));
+      if (!twin) kept.push({ ...word, sound, key });
+    }
+  });
+  return kept.sort((a, b) => a.start - b.start || a.sound - b.sound).map(({ sound: _sound, key: _key, ...word }) => word);
 }
 
 /**
@@ -629,9 +669,7 @@ export function subtitleTracks(timeline: Timeline, transcripts: TranscriptLookup
   for (const track of timeline.tracks) {
     if (track.kind !== "subtitles") continue;
     const { style, unknownPreset } = resolveSubtitleStyle(track.style, tokens);
-    const followed = timeline.tracks.find((candidate) => candidate.id === track.follows);
-    const assets = followed && followed.kind !== "subtitles" ? followed.clips.flatMap((clip) => ("asset" in clip && clip.type === "media" ? [clip.asset] : [])) : [];
-    const missing = [...new Set(assets)].filter((asset) => transcripts(asset) === null);
+    const missing = followedAssets(timeline, track.follows).filter((asset) => transcripts(asset) === null);
     const cues = subtitleCues(subtitleWords(timeline, track.id, transcripts, fps), style, fps, { phrases: track.phrases, gaps: track.gaps });
     out.push({ track: track.id, follows: track.follows, style, unknownPreset, cues, fps, missing });
   }

@@ -38,6 +38,7 @@ import {
   sameAspect,
   scaledCaptions,
   showsPicture,
+  followedAssets,
   subtitleTracks,
 } from "@frameshell/schema";
 import type { ClipEnsureOptions, FinalRenderState } from "../clips/renderer.js";
@@ -1003,14 +1004,14 @@ export class ExportService {
   async #transcripts(root: string, timeline: Timeline, which: "followed" | "all" = "followed"): Promise<Map<string, Transcript>> {
     const read = this.#options.readTranscript ?? readTranscriptFile;
     const found = new Map<string, Transcript>();
-    const followed = new Set(timeline.tracks.flatMap((track) => (track.kind === "subtitles" ? [track.follows] : [])));
-    for (const track of timeline.tracks) {
-      if (track.kind === "subtitles" || (which === "followed" && !followed.has(track.id))) continue;
-      for (const clip of track.clips) {
-        if (clip.type !== "media" || !("asset" in clip) || found.has(clip.asset)) continue;
-        const transcript = await read(root, clip.asset);
-        if (transcript) found.set(clip.asset, transcript);
-      }
+    // A followed program track speaks through its group's angles and mics (ADR 0052).
+    const assets =
+      which === "followed"
+        ? timeline.tracks.flatMap((track) => (track.kind === "subtitles" ? followedAssets(timeline, track.follows) : []))
+        : timeline.tracks.flatMap((track) => (track.kind === "subtitles" ? [] : track.clips.flatMap((clip) => (clip.type === "media" && "asset" in clip ? [clip.asset] : []))));
+    for (const asset of new Set(assets)) {
+      const transcript = await read(root, asset);
+      if (transcript) found.set(asset, transcript);
     }
     return found;
   }

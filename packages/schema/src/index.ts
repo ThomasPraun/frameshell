@@ -566,6 +566,8 @@ export {
   entryEnd,
   resolveSubtitleStyle,
   subtitleWords,
+  followedSounds,
+  followedAssets,
   trackWords,
   cleanSubtitleText,
   subtitleCues,
