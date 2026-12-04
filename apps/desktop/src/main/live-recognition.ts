@@ -24,6 +24,8 @@ export const LIVE_SLOW_MS = 350;
 const IDLE_MS = 10 * 60_000;
 /** Model load and first-run shader compile (Metal: ~16 s cold) must fit. */
 const READY_TIMEOUT_MS = 120_000;
+/** One recognition (the first runs, model load included, take about 16 s on Metal): longer means the server hangs (#744). */
+const INFERENCE_TIMEOUT_MS = 60_000;
 
 /** One of {@link LIVE_MODELS}. */
 export type LiveModel = (typeof LIVE_MODELS)[number];
@@ -148,6 +150,8 @@ export interface LiveDeps {
   choiceFile: string;
   spawn?: typeof spawn;
   fetch?: typeof fetch;
+  /** Milliseconds one recognition may take before it fails; tests shorten it. */
+  inferenceTimeoutMs?: number;
 }
 
 /** The one whisper-server of the app: installs, starts, warms, picks the model, and recognizes windows of audio. */
@@ -161,6 +165,8 @@ export class LiveRecognizer {
   #port = 0;
   #language = "auto";
   #warming: Promise<void> | null = null;
+  /** Bumped by {@link LiveRecognizer.dispose}: a start begun before it never sets the status again (#744). */
+  #run = 0;
   #busy = false;
   #idle: NodeJS.Timeout | undefined;
 
@@ -199,7 +205,13 @@ export class LiveRecognizer {
         return this.#status;
       }
     }
-    this.#warming ??= this.#start().finally(() => (this.#warming = null));
+    if (!this.#warming) {
+      const started: Promise<void> = this.#start().finally(() => {
+        // A start that `dispose` overtook may end after a newer one began: only clear our own.
+        if (this.#warming === started) this.#warming = null;
+      });
+      this.#warming = started;
+    }
     await this.#warming;
     return this.#status;
   }
@@ -227,6 +239,8 @@ export class LiveRecognizer {
   /** Stop the server. */
   dispose(): void {
     clearTimeout(this.#idle);
+    this.#run++;
+    this.#warming = null;
     this.#kill();
     this.#set({ state: "off", model: null, detail: null, progress: null });
   }
@@ -243,15 +257,26 @@ export class LiveRecognizer {
   }
 
   async #start(): Promise<void> {
+    const run = this.#run;
+    // After `dispose` (idle, quit) a start still in flight, e.g. a stalled download, must neither bring back
+    // "preparing" nor launch a server: it stops at its next step and says nothing (#744).
+    const current = () => run === this.#run;
+    const check = <T>(value: T): T => {
+      if (!current()) throw new Superseded();
+      return value;
+    };
+    const say = (status: LiveStatus) => {
+      if (current()) this.#set(status);
+    };
     let model: LiveModel = LIVE_MODELS[0];
     try {
-      const chosen = await this.#readChoice();
+      const chosen = check(await this.#readChoice());
       model = chosen ?? LIVE_MODELS[0];
-      const progress = (fraction: number | null) => this.#set({ state: "installing", model, detail: null, progress: fraction });
+      const progress = (fraction: number | null) => say({ state: "installing", model, detail: null, progress: fraction });
       progress(null);
-      const server = await this.#deps.server(progress);
-      await this.#launch(server, await this.#deps.model(model, progress), model);
-      this.#set({ state: "warming", model, detail: null, progress: null });
+      const server = check(await this.#deps.server(progress));
+      await this.#launch(server, check(await this.#deps.model(model, progress)), model);
+      say({ state: "warming", model, detail: null, progress: null });
       await this.#recognize(noise(1));
       if (!chosen) {
         const times: number[] = [];
@@ -264,15 +289,18 @@ export class LiveRecognizer {
         const next = nextModel(model, ms);
         if (next !== model) {
           model = next;
+          check(null);
           this.#kill();
-          await this.#launch(server, await this.#deps.model(model, progress), model);
-          this.#set({ state: "warming", model, detail: null, progress: null });
+          await this.#launch(server, check(await this.#deps.model(model, progress)), model);
+          say({ state: "warming", model, detail: null, progress: null });
           await this.#recognize(noise(1));
         }
+        check(null);
         await this.#writeChoice({ model, ms: Math.round(ms), measuredAt: new Date().toISOString() });
       }
-      this.#set({ state: "ready", model, detail: null, progress: null });
+      say({ state: "ready", model, detail: null, progress: null });
     } catch (error) {
+      if (!current()) return;
       this.#kill();
       this.#set({ state: "unavailable", model: null, detail: (error as Error).message, progress: null });
     }
@@ -312,9 +340,13 @@ export class LiveRecognizer {
   }
 
   async #recognize(samples: Int16Array): Promise<LiveHeard> {
+    const timeout = this.#deps.inferenceTimeoutMs ?? INFERENCE_TIMEOUT_MS;
     const response = await (this.#deps.fetch ?? fetch)(`http://127.0.0.1:${this.#port}/inference`, {
       method: "POST",
       body: inferenceForm(samples, this.#language),
+      signal: AbortSignal.timeout(timeout),
+    }).catch((error: unknown) => {
+      throw (error as Error).name === "TimeoutError" ? new Error(`whisper-server did not answer in ${timeout / 1000} s`) : error;
     });
     if (!response.ok) throw new Error(`whisper-server answered ${response.status}`);
     return heardWords(await response.json(), samples.length / LIVE_SAMPLE_RATE);
@@ -340,6 +372,9 @@ export class LiveRecognizer {
     await writeFile(this.#deps.choiceFile, `${JSON.stringify(choice, null, 2)}\n`);
   }
 }
+
+/** A start that `dispose` overtook: it stops quietly. */
+class Superseded extends Error {}
 
 /** What the app's IPC uses of a live recognizer: {@link LiveRecognizer}, or {@link standInLive} in e2e. */
 export type LiveSource = Pick<LiveRecognizer, "status" | "onStatus" | "onHeard" | "warm" | "audio" | "reset" | "dispose">;

@@ -196,6 +196,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- A download of a managed binary or model that receives nothing for 60 s fails like an unreachable mirror (the next
+  mirror is tried), instead of waiting forever after a dropped connection. Live recognition for the teleprompter
+  gives up on a recognition after 60 s, and a start it stopped while idle no longer brings back "Preparing speech
+  recognition…": the Shoot view no longer shows it for days with nothing running (#744).
+
 - Connect your AI finds Claude Desktop installed from the Microsoft Store on Windows. Recent builds (6.28899 seen on
   2026-11-22) keep their settings in `%LOCALAPPDATA%\Claude-Data\claude_<id>`, earlier ones in
   `%LOCALAPPDATA%\Packages\Claude_<id>\LocalCache\Roaming\Claude`; neither shows through `%APPDATA%`, so the card said
