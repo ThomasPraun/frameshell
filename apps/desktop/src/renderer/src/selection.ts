@@ -247,6 +247,19 @@ export function revealSeek(
   return clip && !transport.playing ? clip.start : null;
 }
 
+/**
+ * Where a click that selects `clip` on the timeline puts the paused playhead (#746 round 3): the clip's first frame
+ * when the playhead is outside it, so a look or vignette changed in the inspector shows in the preview at once;
+ * null to leave it (inside the clip, or playing).
+ */
+export function selectSeek(
+  clip: { readonly start: number; readonly end: number },
+  transport: { readonly time: number; readonly playing: boolean },
+): number | null {
+  if (transport.playing) return null;
+  return transport.time >= clip.start && transport.time < clip.end ? null : clip.start;
+}
+
 /** Smallest range holding every range; null for none. */
 export function unionRange(ranges: readonly (TimeRange | null)[]): TimeRange | null {
   let from = Infinity;

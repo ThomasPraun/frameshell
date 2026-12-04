@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type SelectedWord, revealSeek, selection } from "../src/renderer/src/selection.js";
+import { type SelectedWord, revealSeek, selectSeek, selection } from "../src/renderer/src/selection.js";
 
 // Seam under test: the renderer's one selection store, as panels call it.
 
@@ -314,5 +314,18 @@ describe("revealSeek", () => {
     expect(revealSeek({ clip: "c_a" }, { start: 4 }, paused)).toBe(4);
     expect(revealSeek({ clip: "c_a" }, { start: 4 }, playing)).toBeNull();
     expect(revealSeek({ clip: "c_gone" }, null, paused)).toBeNull();
+  });
+});
+
+describe("selectSeek", () => {
+  const clip = { start: 4, end: 6 };
+  it("puts a paused playhead outside the clip on its first frame (#746)", () => {
+    expect(selectSeek(clip, { time: 1, playing: false })).toBe(4);
+    expect(selectSeek(clip, { time: 6, playing: false })).toBe(4);
+  });
+  it("leaves a playhead already inside the clip, and never moves playback", () => {
+    expect(selectSeek(clip, { time: 4, playing: false })).toBeNull();
+    expect(selectSeek(clip, { time: 5.5, playing: false })).toBeNull();
+    expect(selectSeek(clip, { time: 1, playing: true })).toBeNull();
   });
 });
