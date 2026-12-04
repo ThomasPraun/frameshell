@@ -36,7 +36,10 @@ export function SubtitleInspector({ track, format = null }: { track: string; for
   if (!row || !stored || stored.kind !== "subtitles" || !layout) return null;
   const override = format !== null ? stored.formats?.[format]?.style : undefined;
   const { style } = resolveSubtitleStyle(override ? { ...stored.style, ...override } : stored.style);
-  const missing = tracks.find((candidate) => candidate.track === track)?.missing ?? [];
+  const resolved = tracks.find((candidate) => candidate.track === track);
+  const missing = resolved?.missing ?? [];
+  // Names come from the transcript's speakers: with none named, the switch would change nothing visible (#746).
+  const named = resolved?.cues.some((cue) => cue.words.some((word) => word.speakerName !== undefined)) ?? false;
   const send = (args: Extract<TimelineEdit, { op: "track.set" }>["args"]) => {
     setError(null);
     sendClipEdit({ op: "track.set", args }).catch((failure: unknown) => setError((failure as Error).message));
@@ -74,10 +77,18 @@ export function SubtitleInspector({ track, format = null }: { track: string; for
         value={style.position}
         onPick={(position) => restyle({ position: position as SubtitlePosition })}
       />
-      <label className="clip-field" data-tip={t.inspector.speakerNamesTitle}>
-        <input type="checkbox" aria-label={t.inspector.speakerNames} checked={style.speakerNames} onChange={(event) => restyle({ speakerNames: event.target.checked })} />
+      <label className="clip-field" data-tip={named ? t.inspector.speakerNamesTitle : t.inspector.speakerNamesNoneTitle}>
+        <input
+          type="checkbox"
+          aria-label={t.inspector.speakerNames}
+          checked={style.speakerNames}
+          // Turning it off stays possible; turning it on waits for a named speaker.
+          disabled={!named && !style.speakerNames}
+          onChange={(event) => restyle({ speakerNames: event.target.checked })}
+        />
         <span className="clip-field-label is-static">{t.inspector.speakerNames}</span>
       </label>
+      {!named && missing.length === 0 && (resolved?.cues.length ?? 0) > 0 && <span className="clip-inspector-hint">{t.inspector.speakerNamesNone}</span>}
       {format !== null && (
         <>
           <span className="clip-inspector-format" data-testid="inspector-format" data-tip={t.inspector.inFormatTitle(format)}>
