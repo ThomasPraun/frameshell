@@ -334,13 +334,16 @@ describe("export render (real ffmpeg)", () => {
     async () => {
       const width = 801;
       const centre = 400;
+      // gblur's SIMD path reads memory it never wrote on a 1-row frame (garbage on some runs, #834): a vertical line
+      // on a few rows blurs to the same row, measured on the first.
+      const height = 4;
       for (const sigma of [20, 46]) {
-        const impulse = new Float32Array(width);
-        impulse[centre] = 1;
+        const impulse = new Float32Array(width * height);
+        for (let y = 0; y < height; y++) impulse[y * width + centre] = 1;
         const input = join(dir, `impulse-${sigma}.raw`);
         await writeFile(input, impulse);
         const raw = await runBuffer(ffmpeg, [
-          ...["-hide_banner", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "grayf32le", "-s", `${width}x1`, "-i", input],
+          ...["-hide_banner", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "grayf32le", "-s", `${width}x${height}`, "-i", input],
           ...["-vf", backdropBlur(sigma), "-f", "rawvideo", "-pix_fmt", "grayf32le", "-"],
         ]);
         const row = Array.from({ length: width }, (_, i) => raw.readFloatLE(i * 4));
