@@ -210,3 +210,15 @@ test("right-click on an entry selects it and offers Chat about this, Revert and 
   await expect(menu.getByRole("menuitem", { name: "Revert" })).toBeDisabled();
   await page.keyboard.press("Escape");
 });
+
+test("an entry that warned is marked, and selecting it shows the warnings (#829)", async () => {
+  await runInTerminal(page, "frameshell tempo clear");
+  await expect(lanes()).toHaveAttribute("data-revision", "9", { timeout: 30_000 });
+  const warned = rows().first();
+  await expect(warned.locator(".history-warned")).toHaveText("1 warning");
+  await expect(warned.getByRole("list", { name: "Warnings" })).toHaveCount(0);
+  await clickLaidOut(warned.locator(".history-main"));
+  await expect(warned.getByRole("list", { name: "Warnings" })).toHaveText("the timeline has no tempo: nothing to clear.");
+  // Entries that warned nothing carry no mark.
+  await expect(row("tighten intro").locator(".history-warned")).toHaveCount(0);
+});

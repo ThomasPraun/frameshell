@@ -147,6 +147,14 @@ export function changesConfig(tx: HistoryTransaction): boolean {
   return tx.operations.some((op) => op.doc !== undefined);
 }
 
+/**
+ * What `tx`'s operations warned when they ran (#829: e.g. effects a new multicam group leaves behind), in order,
+ * without repeats; empty when none.
+ */
+export function warningsOf(tx: Pick<HistoryTransaction, "operations">): string[] {
+  return [...new Set(tx.operations.flatMap((op) => op.warnings ?? []))];
+}
+
 /** A history row: one run of a transaction, keyed uniquely (a transaction interleaved with others' operations shows as several runs). */
 export interface HistoryRow {
   key: string;

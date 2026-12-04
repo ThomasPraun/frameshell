@@ -10,6 +10,7 @@ import {
   entryTitles,
   newestFirst,
   operationTitle,
+  warningsOf,
 } from "../history/model.js";
 import { lang, t } from "../i18n.js";
 import { selectHistoryEntry, useHistoryDiff, useTimelineHistory } from "../history/useHistory.js";
@@ -187,6 +188,7 @@ export function HistoryPanel() {
                       )}
                     </div>
                     {selected === op.id && diff && <DiffSummary diff={diff.clips} />}
+                    {selected === op.id && <Warnings warnings={warningsOf({ operations: [op] })} />}
                     {notice && notice.target === op.id && <NoticeBox notice={notice} titleOf={titleOf} onShow={(id) => void select(id)} />}
                   </li>
                 ))}
@@ -228,6 +230,7 @@ function TransactionRow({
 }) {
   const author = authorOf(tx.author);
   const count = tx.operations.length;
+  const warnings = warningsOf(tx);
   return (
     <>
       <div className={`history-row${active ? " is-active" : ""}${aborted ? " is-aborted" : ""}`} onContextMenu={onMenu}>
@@ -249,6 +252,11 @@ function TransactionRow({
               {author.kind === "plugin" && author.detail && <span className="history-author-detail">{author.detail}</span>}
             </span>
             <span className="history-count">{t.history.opCount(count)}</span>
+            {warnings.length > 0 && (
+              <span className="history-warned" data-tip={t.history.warnedTitle}>
+                {t.history.warned(warnings.length)}
+              </span>
+            )}
             {changesConfig(tx) && (
               <span className="history-config" data-tip={t.history.configTitle}>
                 {t.history.config}
@@ -273,6 +281,7 @@ function TransactionRow({
         </div>
       </div>
       {diff && <DiffSummary diff={diff} />}
+      {active && <Warnings warnings={warnings} />}
     </>
   );
 }
@@ -300,6 +309,18 @@ function DiffSummary({ diff }: { diff: readonly ClipDiff[] }) {
         </span>
       ))}
     </p>
+  );
+}
+
+/** What the selected entry warned when it ran (#829): daemon text, as the agent read it. */
+function Warnings({ warnings }: { warnings: readonly string[] }) {
+  if (warnings.length === 0) return null;
+  return (
+    <ul className="history-warnings" aria-label={t.history.warningsLabel}>
+      {warnings.map((warning) => (
+        <li key={warning}>{warning}</li>
+      ))}
+    </ul>
   );
 }
 

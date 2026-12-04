@@ -112,6 +112,20 @@ describe("operation journal", () => {
     expect(unknown.data).toMatchObject({ target: "tx_ffffffff", timeline: "main" });
   });
 
+  it("keeps an operation's warnings in the journal and lists them in history, so the app shows them later (#829)", async () => {
+    const { root, timelines, add, apply } = setup();
+    await add("cli:agent", "tx_000000c1", 0);
+    const cleared = await apply("cli:agent", "tx_000000c2", { op: "tempo.set", args: { clear: true } });
+    expect(cleared.warnings).toEqual(["the timeline has no tempo: nothing to clear."]);
+
+    const entries = readFileSync(join(root, ".frameshell", "history", "main.jsonl"), "utf8").trimEnd().split("\n").map((line) => JSON.parse(line));
+    expect(entries[0]).not.toHaveProperty("warnings");
+    expect(entries[1].warnings).toEqual(["the timeline has no tempo: nothing to clear."]);
+
+    const history = await timelines.history(root, "main", {});
+    expect(history.transactions.map((t) => t.operations.map((o) => o.warnings))).toEqual([[undefined], [["the timeline has no tempo: nothing to clear."]]]);
+  });
+
   it("returns an empty history for a timeline that has no journal yet", async () => {
     const { root, timelines } = setup();
     expect(await timelines.history(root, "main", {})).toEqual({ timeline: "main", revision: null, since: null, transactions: [], proposals: [] });

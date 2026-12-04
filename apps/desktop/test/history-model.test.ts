@@ -10,6 +10,7 @@ import {
   newestFirst,
   transactionTitle,
   undoneTitle,
+  warningsOf,
 } from "../src/renderer/src/history/model.js";
 
 // Seam under test: the History panel's pure model (what rows say, what a click selects).
@@ -111,6 +112,22 @@ describe("changesConfig", () => {
     expect(changesConfig(mixed)).toBe(true);
     expect(changesConfig(tx("tx_clip", null, [op("op_7", "clip.move")]))).toBe(false);
     expect(transactionTitle(mixed)).toBe("Move, add format");
+  });
+});
+
+describe("warningsOf", () => {
+  it("collects what a transaction's operations warned, in order and once each (#829)", () => {
+    const left = "the group's shots do not use the effects on t_v: c_a (grade).";
+    const warned: HistoryTransaction = {
+      ...tx("tx_w", null, []),
+      operations: [
+        { ...op("op_1", "multicam.create"), warnings: [left, "subtitle track t_s follows t_v, not the group."] },
+        op("op_2", "clip.move"),
+        { ...op("op_3", "clip.set"), warnings: [left] },
+      ],
+    };
+    expect(warningsOf(warned)).toEqual([left, "subtitle track t_s follows t_v, not the group."]);
+    expect(warningsOf(tx("tx_quiet", null, [op("op_4", "clip.move")]))).toEqual([]);
   });
 });
 

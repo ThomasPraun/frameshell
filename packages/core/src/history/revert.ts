@@ -142,6 +142,7 @@ export function historyView(
         revisionBefore: entry.revisionBefore,
         revision: entry.revision,
         touched: touchedIds(entry.inverse.args),
+        ...(entry.warnings && entry.warnings.length > 0 ? { warnings: entry.warnings } : {}),
       },
     });
   }

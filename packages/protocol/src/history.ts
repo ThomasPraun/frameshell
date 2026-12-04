@@ -22,6 +22,10 @@ export const JournalEntrySchema = OperationRecordObject.extend({
     .describe("Content hash of the timeline the operation was applied to; must equal the previous entry's `hash`, else the file changed outside the journal."),
   hash: z.string().describe("Content hash of the timeline the operation wrote. `revert` compares it to the file."),
   proposal: TxIdSchema.optional().describe("Set when the operation was accepted from a proposal (ADR 0019): the proposal's id, its `tx`."),
+  warnings: z
+    .array(z.string())
+    .optional()
+    .describe("The operation's `warnings` (applied anyway, worth fixing), kept so `history` and the app show them later (#829); absent when none."),
 });
 
 /** See {@link JournalEntrySchema}. */
@@ -102,6 +106,13 @@ export const HistoryOperationSchema = z.object({
     "Set on a project-config operation (ADR 0036), which changes no timeline: listed in every timeline's history, " +
       "`revisionBefore` = `revision` = the timeline's revision at the time.",
   ),
+  warnings: z
+    .array(z.string())
+    .optional()
+    .describe(
+      "What the operation warned when it ran (e.g. effects a new multicam group leaves behind); absent when none or " +
+        "journaled before protocol 195.",
+    ),
 });
 
 /** Consecutive-in-time operations of one transaction, oldest first. */

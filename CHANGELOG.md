@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- The journal keeps each operation's warnings and `history` lists them (protocol 195). The History panel marks an
+  entry that warned ("2 warnings") and shows the warnings when it is selected, so a person who did not read the
+  agent's chat sees, for example, which effects a new multicam group leaves behind (#829).
+
 - Subtitle tracks can follow a program track (protocol 194, ADR 0052): the words are those of every sound of the
   group, each angle's and mic's at its offset, so captions land on the voice after a multicam group replaces a camera
   track; a word two mics hear shows once. The app's subtitle inspector and track menu offer the program track
