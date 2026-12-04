@@ -33,7 +33,7 @@ import type {
   TrackSummary,
 } from "@frameshell/protocol";
 import { timeRefOf } from "@frameshell/protocol";
-import { findLook, glassOf, lookGrade, lookNames, parseAspect, resolveStyle, resolveSubtitleStyle, voiceChainOf } from "@frameshell/schema";
+import { VOICE_PRESET_NAMES, findLook, glassOf, lookGrade, lookNames, parseAspect, resolveStyle, resolveSubtitleStyle, voiceChainOf, voicePreset } from "@frameshell/schema";
 
 /** Usage text of the timeline commands, appended to the CLI help. */
 export const TIMELINE_USAGE = `Timeline (all accept --timeline <id>, default main; times in seconds, snapped to the frame grid;
@@ -153,7 +153,8 @@ mutations print the new revision):
                                the clip set command that keeps each variant's props. Changes nothing
   clip set <clip> [--speed x] [--gain dB] [--muted | --unmuted] [--audio-fade-in ms] [--audio-fade-out ms]
            [--x px] [--y px] [--scale k] [--opacity 0-1] [--props json] [--elements json | --clear-elements]
-           [--voice | --audio-effects json | --clear-audio-effects] [--script-ref ref | --clear-script-ref]
+           [--voice | --voice-preset name | --audio-effects json | --clear-audio-effects]
+           [--script-ref ref | --clear-script-ref]
            [--glass] [--backdrop-blur px] [--backdrop-saturate x] [--backdrop-dim 0-1] [--clear-backdrop]
            [--grade-exposure stops] [--grade-temperature -1..1] [--grade-tint -1..1] [--grade-contrast x]
            [--grade-look name] [--grade-saturation x] [--grade-lut file.cube | none] [--grade-lut-mix 0-1] [--clear-grade]
@@ -171,7 +172,9 @@ mutations print the new revision):
                                --voice writes the style's voice chain (style.json sound.voice; by default high-pass
                                85 Hz, denoise floor -30 dB reduction 8 dB, compressor -20 dB 2.5:1 attack 8 ms
                                release 140 ms makeup +2 dB) as explicit audio effects; --audio-effects replaces the list, e.g.
-                               '[{"kind":"highpass","frequency":90}]'. Media clips only; baked in the background.
+                               '[{"kind":"highpass","frequency":90}]'. --voice-preset clear|podcast|noisy-room writes a
+                               named chain instead: clear (easier to follow), podcast (denser, steady), noisy-room
+                               (twice the noise reduction). Media clips only; baked in the background.
                                --glass gives a generated clip on an upper track the style's glass backdrop (style.json
                                glass; by default blur 46 px, saturate 1.45, dim 0.55): what is below the clip is
                                blurred, saturated and dimmed where the clip shows. Glass is a style choice, never a
@@ -502,6 +505,7 @@ export const TIMELINE_OPTIONS = {
   elements: { type: "string" },
   "clear-elements": { type: "boolean" },
   voice: { type: "boolean" },
+  "voice-preset": { type: "string" },
   "audio-effects": { type: "string" },
   "clear-audio-effects": { type: "boolean" },
   glass: { type: "boolean" },
@@ -687,6 +691,7 @@ const ALLOWED: Record<string, string[]> = {
     "elements",
     "clear-elements",
     "voice",
+    "voice-preset",
     "audio-effects",
     "clear-audio-effects",
     "glass",
@@ -1256,8 +1261,11 @@ export function parseTimelineCommand(positionals: string[], values: Values): Tim
       if (str("elements") !== undefined && values["clear-elements"] === true) {
         throw new UsageError("Pass --elements or --clear-elements, not both.");
       }
-      const effectFlags = [values["voice"] === true, str("audio-effects") !== undefined, values["clear-audio-effects"] === true].filter(Boolean);
-      if (effectFlags.length > 1) throw new UsageError("Pass one of --voice, --audio-effects or --clear-audio-effects.");
+      const effectFlags = [values["voice"] === true, str("voice-preset") !== undefined, str("audio-effects") !== undefined, values["clear-audio-effects"] === true].filter(Boolean);
+      if (effectFlags.length > 1) throw new UsageError("Pass one of --voice, --voice-preset, --audio-effects or --clear-audio-effects.");
+      const presetName = str("voice-preset");
+      const preset = presetName === undefined ? undefined : voicePreset(presetName);
+      if (preset === null) throw new UsageError(`--voice-preset: no preset "${presetName}"; one of ${VOICE_PRESET_NAMES.join(", ")}.`);
       const backdropFlags = (["backdrop-blur", "backdrop-saturate", "backdrop-dim"] as const).filter((flag) => str(flag) !== undefined);
       if (values["clear-backdrop"] === true && (values["glass"] === true || backdropFlags.length > 0)) {
         throw new UsageError("Pass --clear-backdrop alone, without --glass or --backdrop-*.");
@@ -1324,7 +1332,7 @@ export function parseTimelineCommand(positionals: string[], values: Values): Tim
         audioFadeInMs: num("audio-fade-in"),
         audioFadeOutMs: num("audio-fade-out"),
         audioEffects:
-          values["voice"] === true ? undefined : values["clear-audio-effects"] === true ? null : jsonList("audio-effects"),
+          values["voice"] === true ? undefined : preset ?? (values["clear-audio-effects"] === true ? null : jsonList("audio-effects")),
         backdrop,
         grade,
         motionBlur,

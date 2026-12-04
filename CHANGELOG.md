@@ -9,6 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Voice presets (#746): `clip set --voice-preset clear|podcast|noisy-room` writes a named voice chain (a phone or
+  laptop voice made easier to follow, a denser steady podcast voice, twice the noise reduction for a noisy room) as
+  explicit audio effects, from one table `VOICE_PRESETS` the app shares. The inspector's Voice section has a preset
+  menu (with the style's chain) and keeps the effects and their numbers under Advanced.
+
 - The journal keeps each operation's warnings and `history` lists them (protocol 195). The History panel marks an
   entry that warned ("2 warnings") and shows the warnings when it is selected, so a person who did not read the
   agent's chat sees, for example, which effects a new multicam group leaves behind (#829).

@@ -1,5 +1,6 @@
 import { voiceChainOf } from "@frameshell/schema";
-import type { NormalizedAudioEffect } from "@frameshell/schema/effects";
+import { type NormalizedAudioEffect, VOICE_PRESET_NAMES, type VoicePresetName, voicePreset } from "@frameshell/schema/effects";
+import { useState } from "react";
 import type { EditOptions, TimelineEdit } from "../../../shared/api.js";
 import { t } from "../i18n.js";
 import { projectStyle } from "../project-style.js";
@@ -13,12 +14,23 @@ const EFFECT_NAMES: Record<EffectKind, () => { name: string; title: string }> = 
   highpassSweep: () => ({ name: t.inspector.effectSweep, title: t.inspector.effectSweepTitle }),
 };
 
+/** Named chains as the person reads them (#746); what each is for is in the menu's tooltip. */
+const PRESET_NAMES: Record<VoicePresetName, () => string> = {
+  clear: () => t.inspector.voicePresetClear,
+  podcast: () => t.inspector.voicePresetPodcast,
+  "noisy-room": () => t.inspector.voicePresetNoisy,
+};
+
+/** Advanced (the effects and their numbers) open in this window: one switch for every clip, closed at first. */
+let advancedOpen = false;
+
 /**
  * A media clip's voice chain (ADR 0031): a switch that sets the style's voice chain or bypasses the chain, and
  * while there is one, each effect in processing order with its numbers, a move-earlier and a remove button, and a
  * menu to add a kind the chain lacks. Every change writes the whole list through `clip.set audioEffects`; a bypassed
  * chain comes back from this window's memory (`bypass`), the saved clip holds no flag. The switch, the preset and a
- * bypass only replace voice effects: the builds of `music shape` stay in the list.
+ * bypass only replace voice effects: the builds of `music shape` stay in the list. A preset menu writes the style's
+ * chain or a named one (`VOICE_PRESETS`); the effects and their numbers wait under Advanced (#746).
  */
 export function VoiceControl({
   clip,
@@ -40,6 +52,16 @@ export function VoiceControl({
     );
   const on = hasVoice(effects);
   const addable = missingKinds(effects);
+  const [advanced, setAdvanced] = useState(advancedOpen);
+  const toggleAdvanced = () => {
+    advancedOpen = !advanced;
+    setAdvanced(advancedOpen);
+  };
+  const pickPreset = (name: string) => {
+    if (name === "style") return void styleChain("Set voice chain");
+    const chain = voicePreset(name);
+    if (chain) write(withVoice(effects, chain), "Set voice chain");
+  };
   return (
     <div className="clip-inspector-group voice-chain" role="group" aria-label={t.inspector.voice}>
       <span className="voice-chain-head">
@@ -62,10 +84,25 @@ export function VoiceControl({
         </button>
         {on && (
           <>
-            <button className="clip-inspector-button" data-tip={t.inspector.voicePresetTitle} onClick={() => void styleChain("Set voice chain")}>
-              {t.inspector.voicePreset}
+            <select
+              className="clip-field-select"
+              aria-label={t.inspector.voicePreset}
+              data-tip={t.inspector.voicePresetTitle}
+              value=""
+              onChange={(event) => pickPreset(event.target.value)}
+            >
+              <option value="">{t.inspector.voicePresetNone}</option>
+              <option value="style">{t.inspector.voicePresetStyle}</option>
+              {VOICE_PRESET_NAMES.map((name) => (
+                <option key={name} value={name}>
+                  {PRESET_NAMES[name]()}
+                </option>
+              ))}
+            </select>
+            <button className="clip-inspector-button" aria-expanded={advanced} data-tip={t.inspector.voiceAdvancedTitle} onClick={toggleAdvanced}>
+              {t.inspector.voiceAdvanced}
             </button>
-            {addable.length > 0 && (
+            {advanced && addable.length > 0 && (
               <select
                 className="clip-field-select"
                 aria-label={t.inspector.voiceAdd}
@@ -80,11 +117,11 @@ export function VoiceControl({
                 ))}
               </select>
             )}
-            <span className="clip-inspector-hint">{t.inspector.voiceHint}</span>
+            {advanced && <span className="clip-inspector-hint">{t.inspector.voiceHint}</span>}
           </>
         )}
       </span>
-      {effects.map((effect, index) => {
+      {(advanced || !on) && effects.map((effect, index) => {
         const { name, title } = EFFECT_NAMES[effect.kind]();
         return (
           <span key={`${effect.kind}-${index}`} className="voice-effect" data-effect={effect.kind}>

@@ -291,6 +291,9 @@ export {
   SWEEP_EPSILON,
   SWEEP_SECONDS,
   VOICE_CHAIN,
+  VOICE_PRESETS,
+  VOICE_PRESET_NAMES,
+  type VoicePresetName,
   type BackdropLayer,
   type EffectParamLimit,
   type NormalizedAudioEffect,
@@ -303,6 +306,7 @@ export {
   isBuild,
   normalizeAudioEffects,
   sweepCutoffAt,
+  voicePreset,
 } from "./effects.js";
 export {
   GRADE_LIMITS,
