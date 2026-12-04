@@ -96,6 +96,10 @@ test("the Voice switch writes the style's voice chain, and the sound is baked fo
   await voice().getByRole("button", { name: "Voice", exact: true }).click();
   await expect.poll(saved).toEqual(VOICE);
   expect(journaled().at(-1)).toEqual({ op: "clip.set", author: "ui" });
+  // The numbers wait under Advanced (#746); it stays open for every clip of the window.
+  await expect(voice().locator("[data-effect]")).toHaveCount(0);
+  await voice().getByRole("button", { name: "Advanced" }).click();
+  await expect(voice().getByRole("button", { name: "Advanced" })).toHaveAttribute("aria-expanded", "true");
   await expect(effect("highpass").getByRole("textbox", { name: "Cutoff (Hz)" })).toHaveValue("85");
   await expect(effect("denoise").getByRole("textbox", { name: "Reduction (dB)" })).toHaveValue("8");
   await expect(effect("compressor").getByRole("textbox", { name: "Ratio (:1)" })).toHaveValue("2.5");
@@ -148,15 +152,23 @@ test("bypass removes the chain and switching on again brings the same chain back
   await voice().getByRole("button", { name: "Voice", exact: true }).click();
   await expect.poll(saved).toEqual([VOICE[0], VOICE[1], { ...VOICE[2], ratio: 4 }]);
 
-  // The preset replaces the edited chain by the style's.
-  await voice().getByRole("button", { name: "Voice preset" }).click();
+  // A named preset replaces the edited chain (#746); the style's chain comes back from the same menu.
+  await voice().getByRole("combobox", { name: "Voice preset" }).selectOption({ label: "Podcast" });
+  await expect.poll(saved).toEqual([
+    { kind: "highpass", frequency: 80 },
+    { kind: "denoise", floor: -30, reduction: 8 },
+    { kind: "compressor", threshold: -24, ratio: 4, attack: 5, release: 120, makeup: 5 },
+  ]);
+  await expect(effect("highpass").getByRole("textbox", { name: "Cutoff (Hz)" })).toHaveValue("80");
+  await voice().getByRole("combobox", { name: "Voice preset" }).selectOption({ label: "Style's chain" });
   await expect.poll(saved).toEqual(VOICE);
 });
 
 test("every edit is one undoable step", async () => {
   expect(new Set(journaled().map((entry) => `${entry.op}:${entry.author}`))).toEqual(new Set(["clip.set:ui"]));
+  // Undo takes back the style's chain: the Podcast preset before it is there again.
   await page.keyboard.press(`${modifier}+z`);
-  await expect.poll(saved).toEqual([VOICE[0], VOICE[1], { ...VOICE[2], ratio: 4 }]);
+  await expect.poll(() => (saved() as { frequency?: number }[])[0]).toEqual({ kind: "highpass", frequency: 80 });
   await expect(effect("compressor").getByRole("textbox", { name: "Ratio (:1)" })).toHaveValue("4");
 });
 
@@ -174,7 +186,7 @@ test("a music build stays through the switch, the preset and Voice off, which co
 
   await voice().getByRole("button", { name: "Voice", exact: true }).click();
   await expect.poll(() => (saved() as { kind: string }[]).map((entry) => entry.kind)).toEqual(["highpass", "denoise", "compressor", "highpassSweep"]);
-  await voice().getByRole("button", { name: "Voice preset" }).click();
+  await voice().getByRole("combobox", { name: "Voice preset" }).selectOption({ label: "Style's chain" });
   await expect.poll(saved).toEqual([...VOICE, build]);
 
   await voice().getByRole("button", { name: "Voice", exact: true }).click();

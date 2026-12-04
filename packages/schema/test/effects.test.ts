@@ -12,12 +12,14 @@ import {
   type NormalizedAudioEffect,
   type Timeline,
   VOICE_CHAIN,
+  VOICE_PRESETS,
   audioEffectsKey,
   audioEffectsOf,
   bakeRef,
   normalizeAudioEffects,
   parseTimeline,
   sweepCutoffAt,
+  voicePreset,
 } from "../src/index.js";
 
 const withClip = (clip: Record<string, unknown>): unknown => ({
@@ -145,4 +147,28 @@ const withVideo = (clip: Record<string, unknown>): unknown => ({
   id: "main",
   revision: 1,
   tracks: [{ id: "v1", kind: "video", clips: [{ id: "c_1", start: 0, ...clip }] }],
+});
+
+describe("voice presets (#746)", () => {
+  it("are complete chains inside every effect's range, already normalized", () => {
+    for (const [name, chain] of Object.entries(VOICE_PRESETS)) {
+      expect(normalizeAudioEffects([...chain]), name).toEqual(chain);
+      for (const effect of chain) {
+        for (const [param, value] of Object.entries(effect)) {
+          if (param === "kind") continue;
+          const limit = (AUDIO_EFFECT_LIMITS[effect.kind] as Record<string, { min: number; max: number }>)[param]!;
+          expect(value, `${name} ${effect.kind}.${param}`).toBeGreaterThanOrEqual(limit.min);
+          expect(value, `${name} ${effect.kind}.${param}`).toBeLessThanOrEqual(limit.max);
+        }
+      }
+    }
+  });
+
+  it("hands out a copy, and null for an unknown name", () => {
+    const chain = voicePreset("clear")!;
+    (chain[0] as { frequency: number }).frequency = 1;
+    expect(VOICE_PRESETS.clear[0]).toEqual({ kind: "highpass", frequency: 100 });
+    expect(voicePreset("loud")).toBeNull();
+    expect(voicePreset("toString")).toBeNull();
+  });
 });

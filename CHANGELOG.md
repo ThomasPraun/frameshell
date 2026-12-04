@@ -9,6 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Voice presets (#746): `clip set --voice-preset clear|podcast|noisy-room` writes a named voice chain (a phone or
+  laptop voice made easier to follow, a denser steady podcast voice, twice the noise reduction for a noisy room) as
+  explicit audio effects, from one table `VOICE_PRESETS` the app shares. The inspector's Voice section has a preset
+  menu (with the style's chain) and keeps the effects and their numbers under Advanced.
+
 - Clicking a clip on the timeline while paused puts the playhead on the clip when it was outside it (its first
   frame, or the first one on screen), so a look or vignette changed in the inspector shows in the preview at once. A
   subtitle track's "Speaker names" switch says when no speaker has a name yet, and where to name them, instead of

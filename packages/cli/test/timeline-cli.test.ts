@@ -495,7 +495,18 @@ describe("audio effects (ADR 0031)", () => {
     }
     expect(frameshell(["clip", "set", clip, "--clear-audio-effects"]).code).toBe(0);
 
-    expect(frameshell(["clip", "set", clip, "--voice", "--clear-audio-effects"]).stderr).toMatch(/one of --voice, --audio-effects or --clear-audio-effects/);
+    // A named preset (#746) is written the same way, from the one table.
+    expect(frameshell(["clip", "set", clip, "--voice-preset", "noisy-room"]).code).toBe(0);
+    expect(audio().effects).toEqual([
+      { kind: "highpass", frequency: 100 },
+      { kind: "denoise", floor: -30, reduction: 16 },
+      { kind: "compressor", threshold: -20, ratio: 2.5, attack: 8, release: 140, makeup: 2 },
+    ]);
+    expect(frameshell(["clip", "set", clip, "--voice-preset", "loud"]).stderr).toMatch(/no preset "loud"; one of clear, podcast, noisy-room/);
+    expect(frameshell(["clip", "set", clip, "--clear-audio-effects"]).code).toBe(0);
+
+    expect(frameshell(["clip", "set", clip, "--voice", "--clear-audio-effects"]).stderr).toMatch(/one of --voice, --voice-preset, --audio-effects or --clear-audio-effects/);
+    expect(frameshell(["clip", "set", clip, "--voice", "--voice-preset", "clear"]).code).toBe(2);
     expect(frameshell(["clip", "set", clip, "--audio-effects", '{"kind":"highpass"}']).stderr).toMatch(/expected a JSON array/);
     expect(frameshell(["clip", "set", clip, "--audio-effects", '[{"kind":"highpass","frequency":2}]']).code).not.toBe(0);
   });

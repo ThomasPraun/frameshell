@@ -58,6 +58,46 @@ export const VOICE_CHAIN: readonly NormalizedAudioEffect[] = [
   { kind: "compressor", threshold: -20, ratio: 2.5, attack: 8, release: 140, makeup: 2 },
 ];
 
+/**
+ * Named voice chains for a recording's situation (#746): starting points to be checked by ear, written into the clip
+ * as explicit entries like {@link VOICE_CHAIN} (`clip set --voice-preset`, the inspector's Voice menu). One table:
+ * never a second copy in the app or the CLI.
+ * - `clear`: a phone or laptop voice made easier to follow: high-pass a little higher (100 Hz, under a man's
+ *   fundamental of about 85-155 Hz only at its bottom), the chain's light denoise, a bit more compression (3:1).
+ * - `podcast`: a steady, close voice for long listening: 80 Hz high-pass (keeps the chest), denser compression
+ *   (4:1 from -24 dB, fast 5 ms attack) and more makeup, so quiet and loud passages sit closer.
+ * - `noisy-room`: steady noise (fan, traffic, room tone) pushed down: the chain's high-pass and compression with
+ *   twice the noise reduction (16 dB), at the cost of a slightly processed sound.
+ */
+export const VOICE_PRESETS: Readonly<Record<"clear" | "podcast" | "noisy-room", readonly NormalizedAudioEffect[]>> = {
+  clear: [
+    { kind: "highpass", frequency: 100 },
+    { kind: "denoise", floor: -30, reduction: 8 },
+    { kind: "compressor", threshold: -20, ratio: 3, attack: 8, release: 140, makeup: 3 },
+  ],
+  podcast: [
+    { kind: "highpass", frequency: 80 },
+    { kind: "denoise", floor: -30, reduction: 8 },
+    { kind: "compressor", threshold: -24, ratio: 4, attack: 5, release: 120, makeup: 5 },
+  ],
+  "noisy-room": [
+    { kind: "highpass", frequency: 100 },
+    { kind: "denoise", floor: -30, reduction: 16 },
+    { kind: "compressor", threshold: -20, ratio: 2.5, attack: 8, release: 140, makeup: 2 },
+  ],
+};
+
+/** Name of a {@link VOICE_PRESETS} entry. */
+export type VoicePresetName = keyof typeof VOICE_PRESETS;
+
+/** Names of {@link VOICE_PRESETS}, in the table's order. */
+export const VOICE_PRESET_NAMES = Object.keys(VOICE_PRESETS) as VoicePresetName[];
+
+/** A fresh copy of preset `name`'s chain (safe to edit); null for a name the table does not have. */
+export function voicePreset(name: string): NormalizedAudioEffect[] | null {
+  return Object.hasOwn(VOICE_PRESETS, name) ? VOICE_PRESETS[name as VoicePresetName].map((effect) => ({ ...effect })) : null;
+}
+
 /** True for a `highpassSweep` that `music.shape` wrote (`auto: "music"`): a build, not a hand-set voice effect. */
 export const isBuild = (effect: { kind: string; auto?: string | undefined }): boolean => effect.kind === "highpassSweep" && effect.auto === "music";
 
