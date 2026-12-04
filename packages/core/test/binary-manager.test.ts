@@ -33,6 +33,11 @@ beforeAll(async () => {
       res.writeHead(404).end();
       return;
     }
+    // A mirror that sends half the bytes, then nothing, never closing (#744).
+    if (req.url?.startsWith("/stall-mid/")) {
+      res.writeHead(200, { "content-length": body.length }).write(body.subarray(0, body.length >> 1));
+      return;
+    }
     const hold = holds.get(req.url ?? "");
     holds.delete(req.url ?? "");
     // Slow first byte so concurrent installs overlap.
@@ -156,6 +161,25 @@ describe("BinaryManager managed install", () => {
       code: ErrorCode.BinaryInstallFailed,
       message: expect.stringContaining("/missing.tar.gz"),
     });
+  });
+
+  it("gives up on a mirror that stops sending, before the answer or mid-file, and takes the next one (#744)", async () => {
+    const archive = goodArchive();
+    const good = pinned(archive);
+    const goodUrl = buildCandidates(good, currentPlatform())[0]!.archives[0]!.urls[0]!;
+    const path = new URL(goodUrl).pathname;
+    files.set(`/stall-mid${path}`, archive);
+    holdRequest(`/held${path}`);
+    files.set(`/held${path}`, archive);
+    const quick = (pkg: BinaryPackage) => new BinaryManager({ dataDir: tempDir(), configDir: tempDir(), packages: [pkg], downloadStallMs: 300 });
+
+    const stuck = pinned(archive, { urls: [`${base}/held${path}`, `${base}/stall-mid${path}`] });
+    const failure = await quick(stuck).ensure("alpha").then(() => null, (error: unknown) => error);
+    expect(failure).toMatchObject({ code: ErrorCode.BinaryInstallFailed });
+    expect((failure as Error).message).toMatch(/held.*no data for 0\.3 s[\s\S]*stall-mid.*no data for 0\.3 s/);
+
+    const recovers = pinned(archive, { urls: [`${base}/stall-mid${path}`, goodUrl] });
+    expect(readFileSync(await quick(recovers).ensure("alpha"), "utf8")).toBe("alpha-bin");
   });
 
   it("reports an archive missing a pinned member instead of installing half a package", async () => {

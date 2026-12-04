@@ -149,6 +149,63 @@ describe("live recognizer", () => {
     recognizer.dispose();
   });
 
+  it("after dispose, a start still downloading neither says it is preparing nor launches a server (#744)", async () => {
+    const server = fakeServer(() => 5);
+    let finish: ((path: string) => void) | null = null;
+    const seen: LiveStatus["state"][] = [];
+    const recognizer = new LiveRecognizer({
+      // The first install stalls until `finish`; a later one is quick.
+      server: async (progress) =>
+        finish
+          ? "/s"
+          : new Promise<string>((resolve) => {
+          progress(0.1);
+          finish = (path) => {
+            progress(0.9);
+            resolve(path);
+          };
+        }),
+      model: async (id) => id,
+      missing: async () => 0,
+      choiceFile: join(await mkdtemp(join(tmpdir(), "fs-live-")), "live-model.json"),
+      spawn: server.spawn,
+      fetch: server.fetch,
+    });
+    recognizer.onStatus((status) => seen.push(status.state));
+    const warming = recognizer.warm("es", true);
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    expect(recognizer.status.state).toBe("installing");
+    recognizer.dispose();
+    finish!("/s");
+    expect(await warming).toMatchObject({ state: "off" });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(recognizer.status.state).toBe("off");
+    expect(seen.at(-1)).toBe("off");
+    expect(server.started).toEqual([]);
+    // A new warm starts afresh instead of waiting on the old start.
+    expect(await recognizer.warm("es", true)).toMatchObject({ state: "ready" });
+    recognizer.dispose();
+  });
+
+  it("says it is unavailable when the server never answers a recognition, instead of warming forever (#744)", async () => {
+    const server = fakeServer(() => 60_000);
+    const recognizer = new LiveRecognizer({
+      server: async () => "/s",
+      model: async (id) => id,
+      missing: async () => 0,
+      choiceFile: join(await mkdtemp(join(tmpdir(), "fs-live-")), "live-model.json"),
+      spawn: server.spawn,
+      fetch: ((url: string, init?: RequestInit) =>
+        new Promise<Response>((resolve, reject) => {
+          init?.signal?.addEventListener("abort", () => reject(init.signal!.reason));
+          void server.fetch(url, init).then(resolve, reject);
+        })) as typeof globalThis.fetch,
+      inferenceTimeoutMs: 50,
+    });
+    expect(await recognizer.warm("es")).toMatchObject({ state: "unavailable", detail: "whisper-server did not answer in 0.05 s" });
+    recognizer.dispose();
+  });
+
   it("says it is unavailable when there is no server build, and why", async () => {
     const recognizer = new LiveRecognizer({
       server: async () => {

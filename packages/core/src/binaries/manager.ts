@@ -84,7 +84,15 @@ export interface BinaryManagerOptions {
    * does not see the machine's own Blender. Default true.
    */
   standardPaths?: boolean;
+  /**
+   * A download that receives no bytes for this long fails like an unreachable mirror (#744: a connection that
+   * dropped while the computer slept left an install "preparing" for days). Default {@link DOWNLOAD_STALL_MS}.
+   */
+  downloadStallMs?: number;
 }
+
+/** How long a download may go without a byte before it fails (see {@link BinaryManagerOptions.downloadStallMs}). */
+export const DOWNLOAD_STALL_MS = 60_000;
 
 /** One progress report of a long install (download, extraction). */
 export interface InstallProgress {
@@ -165,6 +173,7 @@ export class BinaryManager {
   readonly #commandRunner: CommandRunner;
   readonly #env: NodeJS.ProcessEnv;
   readonly #standardPaths: boolean;
+  readonly #stallMs: number;
   /** One in-flight install per package or model (keyed `pkg:` / `model:`); concurrent callers share it. */
   readonly #installing = new Map<string, Install>();
   /** Directories of removals in progress, so a concurrent sweep leaves them to their own removal. */
@@ -181,6 +190,7 @@ export class BinaryManager {
     this.#commandRunner = options.commandRunner ?? runCommand;
     this.#env = options.env ?? process.env;
     this.#standardPaths = options.standardPaths ?? true;
+    this.#stallMs = options.downloadStallMs ?? DOWNLOAD_STALL_MS;
   }
 
   /** Package that ships `tool`. Throws for unknown tools. */
@@ -489,7 +499,7 @@ export class BinaryManager {
         const file = join(staging, `archive-${index}`);
         const label = `Downloading ${pkg.name} ${build.version} (${megabytes(archive.size)} MB)`;
         const facts = { stage: "binary-download", values: { name: pkg.name, version: build.version, size: megabytes(archive.size) } };
-        const url = await download(archive, file, requestedBy, progressReporter(label, archive.size, report, facts));
+        const url = await download(archive, file, requestedBy, progressReporter(label, archive.size, report, facts), this.#stallMs);
         sources.push({ url, sha256: archive.sha256 });
         const extracted = join(staging, `extract-${index}`);
         await mkdir(extracted);
@@ -564,7 +574,7 @@ export class BinaryManager {
       const file = join(staging, model.file);
       const label = `Downloading model ${model.id} (${megabytes(model.size)} MB, one time)`;
       const facts = { stage: "model-download", values: { model: model.id, size: megabytes(model.size) } };
-      await download({ urls: model.urls, sha256: model.sha256, size: model.size, files: {} }, file, model.id, progressReporter(label, model.size, report, facts));
+      await download({ urls: model.urls, sha256: model.sha256, size: model.size, files: {} }, file, model.id, progressReporter(label, model.size, report, facts), this.#stallMs);
       await mkdir(dirname(finalPath), { recursive: true });
       await renameRetrying(file, finalPath);
     } finally {
@@ -712,18 +722,30 @@ function toolFile(pkg: BinaryPackage, tool: string, platform: PlatformKey): stri
   return platform.startsWith("win32") ? `${tool}.exe` : tool;
 }
 
-/** Try each mirror; returns the URL that delivered the pinned bytes. */
+/**
+ * Try each mirror; returns the URL that delivered the pinned bytes. A mirror that sends nothing for `stallMs` (before
+ * the answer or between chunks) fails like an unreachable one.
+ */
 async function download(
   archive: PinnedArchive,
   dest: string,
   binary: string,
   onBytes: (received: number) => void = () => {},
+  stallMs: number = DOWNLOAD_STALL_MS,
 ): Promise<string> {
   let mismatch: RpcError | undefined;
   const failures: string[] = [];
   for (const url of archive.urls) {
+    const stalled = new AbortController();
+    let timer: NodeJS.Timeout | undefined;
+    const wait = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => stalled.abort(), stallMs);
+      timer.unref?.();
+    };
     try {
-      const response = await fetch(url);
+      wait();
+      const response = await fetch(url, { signal: stalled.signal });
       if (!response.ok || !response.body) throw new Error(`HTTP ${response.status}`);
       const hash = createHash("sha256");
       let received = 0;
@@ -731,6 +753,7 @@ async function download(
         Readable.fromWeb(response.body as ReadableStream<Uint8Array>),
         async function* (source: AsyncIterable<Buffer>) {
           for await (const chunk of source) {
+            wait();
             hash.update(chunk);
             received += chunk.length;
             onBytes(received);
@@ -738,6 +761,7 @@ async function download(
           }
         },
         createWriteStream(dest),
+        { signal: stalled.signal },
       );
       const actual = hash.digest("hex");
       if (actual === archive.sha256.toLowerCase()) return url;
@@ -748,7 +772,9 @@ async function download(
         { binary, url, expected: archive.sha256, actual },
       );
     } catch (error) {
-      failures.push(`${url}: ${(error as Error).message}`);
+      failures.push(`${url}: ${stalled.signal.aborted ? `no data for ${stallMs / 1000} s` : (error as Error).message}`);
+    } finally {
+      clearTimeout(timer);
     }
   }
   throw mismatch ?? installFailed(binary, archive.urls[0] ?? "", `download failed:\n  ${failures.join("\n  ")}`);
