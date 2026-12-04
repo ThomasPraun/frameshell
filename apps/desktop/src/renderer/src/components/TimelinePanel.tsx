@@ -1737,7 +1737,12 @@ function TimelineCanvas({
       else if (!event.shiftKey && !event.metaKey && !event.ctrlKey) {
         selection.selectClips([current.grab.clip.id], "timeline");
         // The preview shows the clip just picked, so inspector changes show at once (#746).
-        const time = selectSeek(current.grab.clip, transport.get());
+        const view = state.current;
+        if (scroller.current) view.scrollLeft = scroller.current.scrollLeft;
+        // The first whole frame on screen: the transport floors to a frame, which must not land left of the lanes.
+        const fps = latest.current.fps;
+        const visibleFrom = Math.ceil((view.scrollLeft / view.pxPerSecond) * fps - 1e-6) / fps;
+        const time = selectSeek(current.grab.clip, visibleFrom, transport.get());
         if (time !== null) transport.seek(time);
       }
       return;

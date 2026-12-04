@@ -9,6 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Clicking a clip on the timeline while paused puts the playhead on the clip when it was outside it (its first
+  frame, or the first one on screen), so a look or vignette changed in the inspector shows in the preview at once. A
+  subtitle track's "Speaker names" switch says when no speaker has a name yet, and where to name them, instead of
+  doing nothing visible (#746).
+
 - The journal keeps each operation's warnings and `history` lists them (protocol 195). The History panel marks an
   entry that warned ("2 warnings") and shows the warnings when it is selected, so a person who did not read the
   agent's chat sees, for example, which effects a new multicam group leaves behind (#829).
