@@ -248,16 +248,19 @@ export function revealSeek(
 }
 
 /**
- * Where a click that selects `clip` on the timeline puts the paused playhead (#746 round 3): the clip's first frame
- * when the playhead is outside it, so a look or vignette changed in the inspector shows in the preview at once;
- * null to leave it (inside the clip, or playing).
+ * Where a click that selects `clip` puts the paused playhead (#746 round 3): the clip's first frame when the
+ * playhead is outside it, so a look or vignette changed in the inspector shows in the preview at once. A clip that
+ * starts left of the visible lanes (`visibleFrom`, timeline seconds) gets the first visible point instead, so the
+ * timeline never scrolls for it. Null to leave the playhead (inside the clip, or playing).
  */
 export function selectSeek(
   clip: { readonly start: number; readonly end: number },
+  visibleFrom: number,
   transport: { readonly time: number; readonly playing: boolean },
 ): number | null {
   if (transport.playing) return null;
-  return transport.time >= clip.start && transport.time < clip.end ? null : clip.start;
+  if (transport.time >= clip.start && transport.time < clip.end) return null;
+  return Math.min(Math.max(clip.start, visibleFrom), clip.end);
 }
 
 /** Smallest range holding every range; null for none. */

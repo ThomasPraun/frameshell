@@ -320,12 +320,15 @@ describe("revealSeek", () => {
 describe("selectSeek", () => {
   const clip = { start: 4, end: 6 };
   it("puts a paused playhead outside the clip on its first frame (#746)", () => {
-    expect(selectSeek(clip, { time: 1, playing: false })).toBe(4);
-    expect(selectSeek(clip, { time: 6, playing: false })).toBe(4);
+    expect(selectSeek(clip, 0, { time: 1, playing: false })).toBe(4);
+    expect(selectSeek(clip, 2, { time: 6, playing: false })).toBe(4);
+  });
+  it("takes the first visible point of a clip that starts off-screen, so the timeline does not scroll", () => {
+    expect(selectSeek(clip, 5, { time: 1, playing: false })).toBe(5);
   });
   it("leaves a playhead already inside the clip, and never moves playback", () => {
-    expect(selectSeek(clip, { time: 4, playing: false })).toBeNull();
-    expect(selectSeek(clip, { time: 5.5, playing: false })).toBeNull();
-    expect(selectSeek(clip, { time: 1, playing: true })).toBeNull();
+    expect(selectSeek(clip, 0, { time: 4, playing: false })).toBeNull();
+    expect(selectSeek(clip, 0, { time: 5.5, playing: false })).toBeNull();
+    expect(selectSeek(clip, 0, { time: 1, playing: true })).toBeNull();
   });
 });
