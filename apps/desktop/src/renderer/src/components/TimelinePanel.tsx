@@ -52,6 +52,7 @@ import {
   SELECTION_TIMELINE,
   type SelectedScene,
   revealSeek,
+  selectSeek,
   selection,
   useSelection,
 } from "../selection.js";
@@ -1733,8 +1734,17 @@ function TimelineCanvas({
       // A click (no drag) on a clip of a multi-selection selects just it; Shift on an edge toggles it.
       if (current.toggle)
         selection.toggleClip(current.grab.clip.id, "timeline");
-      else if (!event.shiftKey && !event.metaKey && !event.ctrlKey)
+      else if (!event.shiftKey && !event.metaKey && !event.ctrlKey) {
         selection.selectClips([current.grab.clip.id], "timeline");
+        // The preview shows the clip just picked, so inspector changes show at once (#746).
+        const view = state.current;
+        if (scroller.current) view.scrollLeft = scroller.current.scrollLeft;
+        // The first whole frame on screen: the transport floors to a frame, which must not land left of the lanes.
+        const fps = latest.current.fps;
+        const visibleFrom = Math.ceil((view.scrollLeft / view.pxPerSecond) * fps - 1e-6) / fps;
+        const time = selectSeek(current.grab.clip, visibleFrom, transport.get());
+        if (time !== null) transport.seek(time);
+      }
       return;
     }
     const edits = current.preview ? dragEdits(current.preview) : [];

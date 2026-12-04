@@ -284,6 +284,8 @@ test("dragging one of several selected clips moves them all, as one step (#119)"
   await page.mouse.click(...xy(await at(8, "v1")));
   await page.keyboard.up("Shift");
   await expect(lanes()).toHaveAttribute("data-selected", /^\S+ \S+$/);
+  // Clicks above moved the playhead onto a clip (#746): park it at 0, so the drag lands where aimed, not snapped to it.
+  await playheadTo(0);
   await drag(await at(15, "v2"), await at(17, "v2"), async () => {
     await expect(page.locator(".drag-tooltip")).toContainText("Move 2 clips");
   });
