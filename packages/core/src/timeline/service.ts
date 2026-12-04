@@ -1526,6 +1526,7 @@ export class TimelineService {
       tx: call.tx.id,
       revisionBefore: before.revision,
     };
+    const told = [...warnings, ...applied.warnings];
     const entry: JournalEntry = {
       ...operation,
       txLabel: call.tx.label,
@@ -1534,11 +1535,12 @@ export class TimelineService {
       hashBefore: timelineHash(before),
       hash: timelineHash(applied.timeline),
       ...(accepted ? { proposal: accepted.proposal } : {}),
+      // Kept so a person who did not read the agent's result sees them in History (#829).
+      ...(told.length > 0 ? { warnings: told } : {}),
     };
     await appendJournal(root, id, entry);
     // Only catch-up of edits made while no daemon runs needs it; a lost snapshot must not fail an applied operation.
     await writeHead(root, id, text).catch(() => {});
-    const told = [...warnings, ...applied.warnings];
     this.#options.onChanged?.({
       root: await this.#realRoot(root),
       timeline: id,

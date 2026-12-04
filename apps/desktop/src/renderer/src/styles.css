@@ -992,6 +992,25 @@ code {
   letter-spacing: 0.04em;
 }
 
+/* Applied with warnings (#829): the accent, so a group that left effects behind is seen without reading the agent's chat. */
+.history-warned {
+  flex: none;
+  padding: 0 4px;
+  border: 1px solid var(--accent);
+  border-radius: 3px;
+  color: var(--accent);
+  font-size: 10px;
+}
+
+.history-warnings {
+  margin: 0;
+  padding: 2px 8px 6px 34px;
+  color: var(--text-muted);
+  font-size: 11.5px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
 .history-side {
   flex: none;
   display: flex;
