@@ -1,0 +1,8 @@
+{
+  "name": "generation-plugin",
+  "version": "0.1.0",
+  "description": "Frameshell test plugin: one paid video generation provider.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "main": "index.js"
+}

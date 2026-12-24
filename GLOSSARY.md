@@ -24,6 +24,19 @@ _Avoid_: variable, setting
 The part of the frame a platform's app covers (buttons, captions, profile), in pixels of a reference frame; held once per platform, named by styles and formats.
 _Avoid_: safe area (alone), margin
 
+## Generated footage (ADR 0054)
+
+**Generated take**:
+One video file made by a video model from a prompt, kept in `assets/generated/<name>/` and recorded in `generations.json`.
+_Avoid_: generated clip (a clip rendered from a composition), render
+
+**Generation provider**:
+What talks to one video generation service for `generation create`, contributed by a plugin (`contributes.generationProviders`).
+_Avoid_: model (a provider offers several)
+
+**Open generation**:
+A generation the person confirmed on this machine that has not become a take; kept in the user's data directory, never in the project.
+
 ## Voiceover (ADR 0034)
 
 **Voiceover**:

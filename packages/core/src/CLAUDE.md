@@ -1,6 +1,6 @@
 # Core (daemon)
 
-Area files: `media/`, `timeline/`, `export/`, `batch/`, `clips/`, `review/`, `analyze/`, `music/`, `sound/`, `people/`, `transcripts/`, `voiceover/`, `matte/`, `brand/` (each has a `CLAUDE.md`). Test flags: `packages/core/test/CLAUDE.md`.
+Area files: `media/`, `timeline/`, `export/`, `batch/`, `clips/`, `review/`, `analyze/`, `music/`, `sound/`, `people/`, `transcripts/`, `voiceover/`, `matte/`, `brand/`, `generation/` (each has a `CLAUDE.md`). Test flags: `packages/core/test/CLAUDE.md`.
 
 ## Rules (one helper per job: reuse, never copy)
 

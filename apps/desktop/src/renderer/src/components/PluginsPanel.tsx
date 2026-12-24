@@ -273,7 +273,7 @@ function PluginItem({ row, busy, keyState, onInstall, onRemove, onSaveKey, onRem
       {row.need.kind === "openai-key" && keyState && (
         <OpenAiKeyField state={keyState} met={row.need.met === true} busy={busy} onSave={onSaveKey} onRemove={onRemoveKey} />
       )}
-      <p className="plugins-meta">{row.cost === "free" ? t.plugins.free : row.cost === "cloud-audio" ? t.plugins.paidAudio : t.plugins.paidText}</p>
+      <p className="plugins-meta">{row.cost === "free" ? t.plugins.free : row.cost === "cloud-audio" ? t.plugins.paidAudio : row.cost === "cloud-shots" ? t.plugins.paidShots : t.plugins.paidText}</p>
       <p className="plugins-meta">{downloadText(row)}</p>
       {row.error && <PluginError text={row.error} />}
       {busy === `install:${row.name}` && (
@@ -438,6 +438,8 @@ function needText(row: PluginRow, key: OpenAiKeyState | null): string {
                 : said.keyMissing;
       return `${said.openaiKey} ${where}`;
     }
+    case "higgsfield-key":
+      return `${said.higgsfieldKey} ${row.need.met ? said.keySet : said.keyOnlyFromEnvironment(officialPlugin(row.name)?.need.variable ?? "")}`;
     case "remotion-project":
       return said.remotion;
   }

@@ -428,6 +428,7 @@ describe("plugin manifest", () => {
       registerExportPreset: () => {},
       registerTranscriptionProvider: () => {},
       registerSpeechProvider: () => {},
+      registerGenerationProvider: () => {},
       refreshRenders: () => {},
     });
     const { clipTypes, commands, skills } = manifest.value.contributes;
