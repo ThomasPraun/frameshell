@@ -1,6 +1,6 @@
 {
   "name": "@frameshell/openai-speech",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Official Frameshell speech provider: OpenAI text to speech with your own API key, for voiceovers.",
   "license": "Apache-2.0",
   "author": "Frameshell contributors",
