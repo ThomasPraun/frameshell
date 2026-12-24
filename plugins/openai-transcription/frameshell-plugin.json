@@ -1,7 +1,7 @@
 {
   "$schema": "https://frameshell.dev/schema/v1/plugin.json",
   "name": "@frameshell/openai-transcription",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "apiVersion": "1",
   "main": "dist/index.js",
   "description": "Paid cloud transcription provider: OpenAI gpt-transcribe (word times from local whisper.cpp) with your own API key from OPENAI_API_KEY, asked before every upload (ADR 0046).",

@@ -2,7 +2,7 @@ import { EventEmitter } from "node:events";
 import { mkdtemp, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   LIVE_SLOW_MS,
   LiveRecognizer,
@@ -173,8 +173,8 @@ describe("live recognizer", () => {
     });
     recognizer.onStatus((status) => seen.push(status.state));
     const warming = recognizer.warm("es", true);
-    await new Promise((resolve) => setTimeout(resolve, 10));
-    expect(recognizer.status.state).toBe("installing");
+    // The model choice is read from disk first, so the install starts after a time a busy machine stretches.
+    await vi.waitFor(() => expect(recognizer.status.state).toBe("installing"));
     recognizer.dispose();
     finish!("/s");
     expect(await warming).toMatchObject({ state: "off" });

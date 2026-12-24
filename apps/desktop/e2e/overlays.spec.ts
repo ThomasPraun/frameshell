@@ -200,15 +200,18 @@ test("an audio clip shows its gain; the inspector changes it and mutes it", asyn
   await expect(page.locator('li[data-clip="c_tone"]')).toContainText("-12 dB");
   // The audio lane is the fourth (V3, V2, V1, A1): scroll the lanes to the bottom and click it.
   const scroller = page.locator(".timeline-scroller");
-  const scrollTop = await scroller.evaluate((element) => {
-    element.scrollTop = element.scrollHeight;
-    return element.scrollTop;
-  });
-  const lanesBox = await laidOutBox(scroller);
-  const width = await scroller.evaluate((element) => element.scrollWidth);
-  // Fitted zoom shows 60 s across the content width; the clip spans 0 to 2 s.
-  await page.mouse.click(lanesBox.x + (width / 60) * 1, lanesBox.y + 22 + 3 * 44 + 22 - scrollTop);
-  await expect(lanes()).toHaveAttribute("data-selected", "c_tone");
+  // The timeline can still be redrawing after the replaced image, which puts its scroll back: scroll and click again.
+  await expect(async () => {
+    const scrollTop = await scroller.evaluate((element) => {
+      element.scrollTop = element.scrollHeight;
+      return element.scrollTop;
+    });
+    const lanesBox = await laidOutBox(scroller);
+    const width = await scroller.evaluate((element) => element.scrollWidth);
+    // Fitted zoom shows 60 s across the content width; the clip spans 0 to 2 s.
+    await page.mouse.click(lanesBox.x + (width / 60) * 1, lanesBox.y + 22 + 3 * 44 + 22 - scrollTop);
+    await expect(lanes()).toHaveAttribute("data-selected", "c_tone", { timeout: 1_000 });
+  }).toPass({ timeout: 20_000 });
   await expect(inspector()).toContainText("A1");
 
   const gain = inspector().getByRole("textbox", { name: "Gain (dB)" });

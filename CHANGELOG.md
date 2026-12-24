@@ -9,6 +9,45 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Copy, cut, paste and duplicate clips: Ctrl/Cmd+C, X, V and D, the clip menu, the toolbar and "Paste clip here" on an
+  empty lane. A copy keeps everything set on the clip, and never covers another one: it goes to a free track when there
+  is no room. New operation `clip.copy` (protocol 200), `frameshell clip copy` in the CLI.
+
+- Text button over the timeline: a title, a name and role, or one big word over the picture at the playhead, made from
+  the HyperFrames templates with the project's colours and fonts. The clip settings of any HyperFrames clip have a field
+  for each of its texts.
+
+- Clip speed in the app: the clip settings have a speed field and 0.5×, 1×, 1.5× and 2× buttons for video and audio
+  clips. Later clips of the track follow the clip's end. `clip.set` with `speed` takes `ripple` and `rippleTracks` for it.
+
+- Rotate and crop a video or picture clip (ADR 0055): `transform.rotation` and `transform.crop`, `clip set --rotation` and
+  `--crop-left` to `--crop-bottom` in the CLI, fields and quarter-turn buttons in the clip settings, and a handle on the
+  picture (Shift turns by 15°).
+
+- Source viewer: a video, sound or picture opened in the app plays in its tab, where I and O mark its start and end; the
+  marked stretch goes on the timeline with a drag, at the end of its track, or at the playhead, moving what follows.
+- Media view in the sidebar: the project's media as thumbnails, with search and Import.
+- J, K and L play the timeline or a source backwards, stop it and play it, faster with each press.
+- Freeze a frame and play a clip backwards, from a clip's right-click menu, `clip freeze` and `clip reverse`; the new
+  files go into `assets/`, the source is never changed (ADR 0056).
+- Lock a track so nothing on it changes by mistake, and listen to one track alone in the preview, from its header;
+  `track set --locked` (ADR 0056).
+
+### Changed
+
+- With no file open in the editor, the preview takes the whole row, and the clip settings stand in a column beside the
+  picture, which keeps its size whatever is selected. An open file or the transcript takes its half back.
+- The sidebar shows its views as a column of icons, so none is hidden behind a More button.
+
+### Fixed
+
+- Right-clicking the middle of a short clip opens its menu (copy, split, delete) with the timeline zoomed out, where
+  it only offered transitions.
+
+## [0.20.0] - 2026-12-24
+
+### Added
+
 - Generated footage, first part (protocol 197, ADR 0054): `generation create`, `models`, `list` and `resume` (CLI and
   MCP) make a shot with a video model of a plugin (`contributes.generationProviders`) into
   `assets/generated/<name>/take-<n>.mp4`. Every generation asks the person first, with price and each file that would
@@ -148,29 +187,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - A media file opened from Files offers "Add to timeline" in its tab.
 
-- Copy, cut, paste and duplicate clips: Ctrl/Cmd+C, X, V and D, the clip menu, the toolbar and "Paste clip here" on an
-  empty lane. A copy keeps everything set on the clip, and never covers another one: it goes to a free track when there
-  is no room. New operation `clip.copy` (protocol 200), `frameshell clip copy` in the CLI.
+- `frameshell history sound <tx|op>` (MCP `history_sound`) proves a sound edit touched only what it meant to: per
+  track, the time ranges where the level moved 1 dB or more between right before and right after the transaction,
+  whether sound came in, went or changed level, and by how many dB. Measured like the sound review, from each clip's
+  envelope with its gain and fades, never mixed (#803).
 
-- Text button over the timeline: a title, a name and role, or one big word over the picture at the playhead, made from
-  the HyperFrames templates with the project's colours and fonts. The clip settings of any HyperFrames clip have a field
-  for each of its texts.
-
-- Clip speed in the app: the clip settings have a speed field and 0.5×, 1×, 1.5× and 2× buttons for video and audio
-  clips. Later clips of the track follow the clip's end. `clip.set` with `speed` takes `ripple` and `rippleTracks` for it.
-
-- Rotate and crop a video or picture clip (ADR 0055): `transform.rotation` and `transform.crop`, `clip set --rotation` and
-  `--crop-left` to `--crop-bottom` in the CLI, fields and quarter-turn buttons in the clip settings, and a handle on the
-  picture (Shift turns by 15°).
-
-- Source viewer: a video, sound or picture opened in the app plays in its tab, where I and O mark its start and end; the
-  marked stretch goes on the timeline with a drag, at the end of its track, or at the playhead, moving what follows.
-- Media view in the sidebar: the project's media as thumbnails, with search and Import.
-- J, K and L play the timeline or a source backwards, stop it and play it, faster with each press.
-- Freeze a frame and play a clip backwards, from a clip's right-click menu, `clip freeze` and `clip reverse`; the new
-  files go into `assets/`, the source is never changed (ADR 0056).
-- Lock a track so nothing on it changes by mistake, and listen to one track alone in the preview, from its header;
-  `track set --locked` (ADR 0056).
+- Five particle and light overlays for HyperFrames clips, `fx-sparks`, `fx-confetti`, `fx-glow`, `fx-shockwave` and
+  `fx-rays` (`frameshell hyperframes new <name> --template fx-sparks`): seeded, drawn as a pure function of time on a
+  transparent canvas, coloured by the style's accent and ink, with hits at set times or on the music's beats
+  (`onBeats`), so a sound placed on the same beat lands on the same frame (#802).
 
 ### Changed
 
@@ -251,16 +276,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   three lists (safe to change, changes its character, cannot change), at most five changes a round, one frame first,
   before next to after (#803).
 
-- `frameshell history sound <tx|op>` (MCP `history_sound`) proves a sound edit touched only what it meant to: per
-  track, the time ranges where the level moved 1 dB or more between right before and right after the transaction,
-  whether sound came in, went or changed level, and by how many dB. Measured like the sound review, from each clip's
-  envelope with its gain and fades, never mixed (#803).
-
-- Five particle and light overlays for HyperFrames clips, `fx-sparks`, `fx-confetti`, `fx-glow`, `fx-shockwave` and
-  `fx-rays` (`frameshell hyperframes new <name> --template fx-sparks`): seeded, drawn as a pure function of time on a
-  transparent canvas, coloured by the style's accent and ink, with hits at set times or on the music's beats
-  (`onBeats`), so a sound placed on the same beat lands on the same frame (#802).
-
 - `frameshell analyze` prints a short card first (`card.md`, about 300 tokens): every headline number with its
   MEASURED, ESTIMATED or DECISION label, then the layers to open next with their size (`shots.md`, one line per shot;
   `analysis.json`, every value). `--full` prints every value as before; the result gains `card` and `layers` (#801).
@@ -272,14 +287,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   button of the preview or timeline panel, instead of only with the focus on the lanes. A plain mouse wheel over the
   lanes moves along the time when every track fits.
 
-- With no file open in the editor, the preview takes the whole row, and the clip settings stand in a column beside the
-  picture, which keeps its size whatever is selected. An open file or the transcript takes its half back.
-- The sidebar shows its views as a column of icons, so none is hidden behind a More button.
+- Official plugins: `@frameshell/hyperframes` 0.6.0 (its clips render again, since the version is part of their render
+  key), `@frameshell/openai-transcription` 0.2.0, `@frameshell/openai-speech` 0.1.1 and, new, `@frameshell/higgsfield`
+  0.1.0.
 
 ### Fixed
 
-- Right-clicking the middle of a short clip opens its menu (copy, split, delete) with the timeline zoomed out, where
-  it only offered transitions.
 - A download of a managed binary or model that receives nothing for 60 s fails like an unreachable mirror (the next
   mirror is tried), instead of waiting forever after a dropped connection. Live recognition for the teleprompter
   gives up on a recognition after 60 s, and a start it stopped while idle no longer brings back "Preparing speech
@@ -2964,7 +2977,8 @@ Pick and inspect (ADR 0011): point at a pixel of the preview and the agent gets 
 - `@frameshell/protocol`: Zod method registry declaring every daemon method once (params, result, model-facing description). The daemon rejects invalid params with `InvalidParams` naming each field, and `methodJsonSchemas()` exports per-method JSON Schema for MCP tool generation. Daemon startup errors (bad `FRAMESHELL_IDLE_TIMEOUT_MS`, a non-socket file or an over-long unix socket path) now reach the CLI instead of a generic 10 s timeout.
 - Managed native binaries and `frameshell doctor [--install] [--json]`: the daemon downloads pinned GPL static ffmpeg/ffprobe builds (x264, libvpx VP9 encode and decode) for macOS arm64/x64, Linux x64/arm64 and Windows x64 on first use, verifies SHA-256 and installs atomically under the app data dir. `binaries` in `frameshell.json` or the global `config.json` points at system binaries instead. `doctor` reports sources, versions and encoders/decoders (x264, libvpx, VideoToolbox, NVENC, VAAPI, hardware ones test-encoded). New `doctor` daemon method and binary error codes; protocol version 2. Sources and licences: `docs/binaries.md`.
 
-[Unreleased]: https://github.com/ThomasPraun/frameshell/compare/v0.19.0...HEAD
+[Unreleased]: https://github.com/ThomasPraun/frameshell/compare/v0.20.0...HEAD
+[0.20.0]: https://github.com/ThomasPraun/frameshell/releases/tag/v0.20.0
 [0.19.0]: https://github.com/ThomasPraun/frameshell/releases/tag/v0.19.0
 [0.18.0]: https://github.com/ThomasPraun/frameshell/releases/tag/v0.18.0
 [0.17.0]: https://github.com/ThomasPraun/frameshell/releases/tag/v0.17.0
