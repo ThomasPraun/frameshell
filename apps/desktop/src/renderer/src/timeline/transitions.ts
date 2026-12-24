@@ -178,7 +178,8 @@ export function edgeState(row: TrackRow, clip: ClipBox, side: "in" | "out"): Edg
 
 /**
  * The clip edge of a video or audio lane near a point of the canvas (`x` from the lanes' left edge, `y` from the top,
- * ruler included), within {@link EDGE_GRAB_PX}; null elsewhere. Clips of unknown length have no end edge.
+ * ruler included), within {@link EDGE_GRAB_PX}; null elsewhere. Clips of unknown length have no end edge. Over a short
+ * clip the reach is a third of its width, as in `grabAt`: its middle stays the clip's, and so does its menu.
  */
 export function edgeAt(layout: TimelineLayout, viewport: LaneViewport, x: number, y: number): EdgeHit | null {
   if (y < layout.head) return null;
@@ -186,7 +187,8 @@ export function edgeAt(layout: TimelineLayout, viewport: LaneViewport, x: number
   const row = layout.rows.find((candidate) => contentY >= candidate.top && contentY < candidate.top + candidate.height);
   if (!row || (row.kind !== "video" && row.kind !== "audio")) return null;
   const time = (x + viewport.scrollLeft) / viewport.pxPerSecond;
-  const reach = EDGE_GRAB_PX / viewport.pxPerSecond;
+  const under = row.clips.find((clip) => time >= clip.start && time < clip.end);
+  const reach = Math.min(EDGE_GRAB_PX / viewport.pxPerSecond, under ? (under.end - under.start) / 3 : Infinity);
   let best: number | null = null;
   for (const clip of row.clips) {
     const edges = clip.problem ? [clip.start] : [clip.start, clip.end];

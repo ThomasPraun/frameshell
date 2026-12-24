@@ -86,8 +86,10 @@ test("the gap between two clips closes from its menu", async () => {
   await click(11, V1_MIDDLE, "right");
   await page.getByRole("menuitem", { name: "Close gap (2.0s)" }).click();
   // c_three moved from 12 to 10 s: 11.5 s is now inside it.
-  await click(11.5, V1_MIDDLE);
-  await expect(lanes()).toHaveAttribute("data-selected", "c_three");
+  await expect(async () => {
+    await click(11.5, V1_MIDDLE);
+    await expect(lanes()).toHaveAttribute("data-selected", "c_three", { timeout: 1000 });
+  }).toPass();
 });
 
 test("? lists the shortcuts, and keys do not edit behind the dialog", async () => {

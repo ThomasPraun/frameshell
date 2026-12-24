@@ -169,6 +169,15 @@ describe("edges", () => {
     expect(edgeAt(layout, viewport, 203, RULER_HEIGHT - 5)).toBeNull();
   });
 
+  it("leaves the middle of a short clip to the clip, however far the timeline is zoomed out", () => {
+    // b, 2 to 5 s, is 12 px wide: its middle is 6 px from both edges.
+    const viewport = { pxPerSecond: 4, scrollLeft: 0, scrollTop: 0 };
+    const y = row.top + 10;
+    expect(edgeAt(layout, viewport, 14, y)).toBeNull();
+    expect(edgeAt(layout, viewport, 11, y)).toMatchObject({ at: 2 });
+    expect(edgeAt(layout, viewport, 18, y)).toMatchObject({ at: 5 });
+  });
+
   it("offers no edge on subtitle or program lanes", () => {
     const program: Track = { id: "t_p", kind: "program", name: null, follows: null, group: "g", clips: [{ id: "s", type: "shot", start: 0, end: 2, in: 0, out: 2, shot: "solo", angles: ["x"] }] as Track["clips"] };
     const lanes = layoutTimeline(view([program]));

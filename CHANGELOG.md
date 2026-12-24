@@ -278,6 +278,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Right-clicking the middle of a short clip opens its menu (copy, split, delete) with the timeline zoomed out, where
+  it only offered transitions.
 - A download of a managed binary or model that receives nothing for 60 s fails like an unreachable mirror (the next
   mirror is tried), instead of waiting forever after a dropped connection. Live recognition for the teleprompter
   gives up on a recognition after 60 s, and a start it stopped while idle no longer brings back "Preparing speech
