@@ -144,6 +144,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   button of the preview or timeline panel, instead of only with the focus on the lanes. A plain mouse wheel over the
   lanes moves along the time when every track fits.
 
+- Website: a new section shows, with an animated demo each, what recent versions added: colour looks, shooting with a
+  teleprompter, formats, music, titles and transitions, brand capture, voiceover, reference videos and hand-off to other
+  editors, each linked to its guide. The demos already on the page build themselves as they scroll in, and shared links
+  show a picture.
+
 - Finished exports (#825, protocol 193):
   - `render` without `--preset` names its files by format: `--formats 16x9,9x16` writes `exports/main-16x9.mp4` and
     `exports/main-9x16.mp4`, and a project whose frame is not the default preset's aspect writes `exports/main-<format>.mp4`,
