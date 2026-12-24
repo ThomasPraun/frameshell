@@ -196,7 +196,7 @@ test("right-click takes the painted stretch back to the measured turns", async (
 });
 
 test("the angle panel picks the transcript speaker an angle's turns come from", async () => {
-  await page.locator('.track-head[data-track="t_program"]').click();
+  await page.locator('.track-head[data-track="t_program"] .track-id').click();
   const speaker = page.getByRole("combobox", { name: "Speaker of Ana" });
   await expect(speaker).toBeEnabled();
   await expect(speaker).toHaveValue("s1");

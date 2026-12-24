@@ -6507,6 +6507,11 @@ button.track-head:focus-visible {
   padding-right: 90px;
 }
 
+/* The turn lanes switch sits right of the others. */
+.program-head:has(> .turn-lanes-toggle) > button.track-head {
+  padding-right: 114px;
+}
+
 .track-toggle {
   width: 18px;
   height: 18px;
