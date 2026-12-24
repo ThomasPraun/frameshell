@@ -1,11 +1,11 @@
 /** What an official plugin adds; the wire schema of `plugin.catalog` takes its enum from this list. */
-export const OFFICIAL_PLUGIN_KINDS = ["clip-adapter", "transcription-provider", "speech-provider"] as const;
+export const OFFICIAL_PLUGIN_KINDS = ["clip-adapter", "transcription-provider", "speech-provider", "generation-provider"] as const;
 
 /** What an official plugin adds. */
 export type OfficialPluginKind = (typeof OFFICIAL_PLUGIN_KINDS)[number];
 
 /** What a person must have or do before an official plugin is useful; the wire schema takes its enum from this list. */
-export const PLUGIN_NEED_KINDS = ["none", "blender", "openai-key", "remotion-project"] as const;
+export const PLUGIN_NEED_KINDS = ["none", "blender", "openai-key", "higgsfield-key", "remotion-project"] as const;
 
 /** What a person must have or do before an official plugin is useful. */
 export type PluginNeedKind = (typeof PLUGIN_NEED_KINDS)[number];
@@ -35,11 +35,11 @@ export interface OfficialPlugin {
   provides: readonly string[];
   /** One sentence for a person: what it lets them do. */
   purpose: string;
-  /** What the person must have or do: `text` in words, `variable` the environment variable of a key need (`openai-key`). */
+  /** What the person must have or do: `text` in words, `variable` the environment variable of a key need (`openai-key`, `higgsfield-key`). */
   need: { kind: PluginNeedKind; text: string; variable?: string };
   /** The provider charges per use. */
   paid: boolean;
-  /** Audio or text leaves the machine. */
+  /** Audio, text or project files leave the machine. */
   cloud: boolean;
   /** Downloaded when a feature first runs, not when the plugin is installed. */
   downloads: readonly OfficialDownload[];
@@ -48,6 +48,9 @@ export interface OfficialPlugin {
 /** Equals `KEY_VARIABLE` of both OpenAI plugins; `official-plugins.test.ts` checks it. */
 const OPENAI_VARIABLE = "OPENAI_API_KEY";
 const OPENAI_KEY = `Your own OpenAI API key, saved in the Plugins view of the app or set in the ${OPENAI_VARIABLE} environment variable, paid per use to OpenAI`;
+
+/** Equals `KEY_VARIABLE` of the Higgsfield plugin; same test. */
+const HIGGSFIELD_VARIABLE = "HIGGSFIELD_API_KEY";
 
 /**
  * The one list of official plugins. The daemon's install hints, the `plugin.catalog` method (CLI, MCP and app) and
@@ -84,6 +87,22 @@ export const OFFICIAL_PLUGINS: readonly OfficialPlugin[] = [
     provides: ["openai"],
     purpose: "Generates voiceover narration from text with OpenAI's cloud voices.",
     need: { kind: "openai-key", variable: OPENAI_VARIABLE, text: `${OPENAI_KEY}; the voiceover text is sent to OpenAI, and Frameshell shows the cost and asks first.` },
+    paid: true,
+    cloud: true,
+    downloads: [],
+  },
+  {
+    name: "@frameshell/higgsfield",
+    kind: "generation-provider",
+    provides: ["higgsfield-api"],
+    purpose: "Generates video shots from a prompt and reference files with the video models of the Higgsfield API.",
+    need: {
+      kind: "higgsfield-key",
+      variable: HIGGSFIELD_VARIABLE,
+      text:
+        `Your own Higgsfield API key as \`<key id>:<key secret>\` in the ${HIGGSFIELD_VARIABLE} environment variable, paid per shot from the API balance ` +
+        "(separate from the credits of a Higgsfield plan); the prompt and reference files are uploaded, and Frameshell shows the cost and asks before every shot.",
+    },
     paid: true,
     cloud: true,
     downloads: [],

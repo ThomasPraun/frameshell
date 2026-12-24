@@ -423,7 +423,7 @@ const GENERATION: ProviderKind<GenerationProvider> = {
   registered: (plugin) => plugin.generationProviders,
   declared: (manifest) => manifest.contributes.generationProviders,
   notFound: ErrorCode.GenerationProviderNotFound,
-  hint: () => INSTALL_HINT,
+  hint: (id) => providerHint("generation-provider", id),
 };
 
 /** Link the skills of the plugins that loaded; a failure to link is a warning, never a failed load. */

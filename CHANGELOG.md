@@ -13,7 +13,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   MCP) make a shot with a video model of a plugin (`contributes.generationProviders`) into
   `assets/generated/<name>/take-<n>.mp4`. Every generation asks the person first, with price and each file that would
   be sent; an open one goes on after a restart without paying twice; `generations.json` records how each take was made.
-  No service is connected yet: the Higgsfield plugin comes next.
+- `@frameshell/higgsfield` (protocol 198, ADR 0054): the first video generation provider, `higgsfield-api`. Muse Video
+  2.0, Happy Wan, Happy Wan Prime, MiniMax H3, Kling 4.5 Preview and Seedance 2.5 from a prompt, reference files or a
+  first and last frame, with your own key (`HIGGSFIELD_API_KEY`) and API balance. Prices come from the service at each
+  ask, which also says when a reference video can raise the bill.
 
 - Voice presets (#746): `clip set --voice-preset clear|podcast|noisy-room` writes a named voice chain (a phone or
   laptop voice made easier to follow, a denser steady podcast voice, twice the noise reduction for a noisy room) as

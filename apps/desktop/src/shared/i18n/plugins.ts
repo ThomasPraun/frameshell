@@ -20,6 +20,10 @@ const en = {
       title: "OpenAI voiceover",
       purpose: "Generates voiceover narration from text with OpenAI's cloud voices.",
     },
+    "@frameshell/higgsfield": {
+      title: "Higgsfield",
+      purpose: "Generates video shots from a prompt and reference files with the video models of the Higgsfield API.",
+    },
     "@frameshell/hyperframes": {
       title: "HyperFrames",
       purpose: "Adds animated titles, overlays and graphics written as HTML, rendered to clips with transparency.",
@@ -39,6 +43,8 @@ const en = {
     blenderFound: "Blender found on this computer.",
     blenderMissing: "Blender not found on this computer. Install it from blender.org, then come back here.",
     openaiKey: "Needs your own OpenAI API key.",
+    higgsfieldKey: "Needs your own Higgsfield API key, with API balance.",
+    keyOnlyFromEnvironment: (variable: string) => `Key not set. Set ${variable} in your system environment, then restart Frameshell.`,
     keySet: "Key set. Frameshell never shows it.",
     /** ADR 0050: where the key comes from. */
     keyFromEnvironment: (variable: string) => `Key from the ${variable} environment variable, which wins over a key saved here.`,
@@ -51,6 +57,7 @@ const en = {
   },
   free: "Free, runs on this computer.",
   paidAudio: "Paid, in the cloud: the audio leaves this computer and OpenAI bills your own key per use. Frameshell asks before every upload.",
+  paidShots: "Paid, in the cloud: the prompt and reference files go to the service and each shot is billed to your own account. Frameshell shows the cost and asks first.",
   paidText: "Paid, in the cloud: the text goes to OpenAI and is billed to your own key per use. Frameshell shows the cost and asks first.",
   downloadsFirst: (size: string, names: string) => `Downloads ${size} the first time it runs (${names}).`,
   downloadsFirstUnsized: (names: string) => `Downloads on first use: ${names}.`,
@@ -162,6 +169,10 @@ const es: typeof en = {
       title: "Voz en off con OpenAI",
       purpose: "Genera narración de voz en off a partir de texto con las voces en la nube de OpenAI.",
     },
+    "@frameshell/higgsfield": {
+      title: "Higgsfield",
+      purpose: "Genera tomas de video a partir de un texto y archivos de referencia con los modelos de video de la API de Higgsfield.",
+    },
     "@frameshell/hyperframes": {
       title: "HyperFrames",
       purpose: "Añade títulos animados, superposiciones y gráficos escritos en HTML, renderizados como clips con transparencia.",
@@ -181,6 +192,8 @@ const es: typeof en = {
     blenderFound: "Blender encontrado en esta computadora.",
     blenderMissing: "No se encontró Blender en esta computadora. Instálalo desde blender.org y vuelve aquí.",
     openaiKey: "Necesita tu propia clave de API de OpenAI.",
+    higgsfieldKey: "Necesita tu propia clave de API de Higgsfield, con saldo de API.",
+    keyOnlyFromEnvironment: (variable) => `Clave sin configurar. Define ${variable} en el entorno de tu sistema y reinicia Frameshell.`,
     keySet: "Clave configurada. Frameshell nunca la muestra.",
     keyFromEnvironment: (variable) => `Clave tomada de la variable de entorno ${variable}, que tiene prioridad sobre una clave guardada aquí.`,
     keySaved: "Clave guardada en esta app, cifrada por tu sistema. Frameshell no vuelve a mostrarla.",
@@ -192,6 +205,7 @@ const es: typeof en = {
   },
   free: "Gratis, funciona en esta computadora.",
   paidAudio: "De pago, en la nube: el audio sale de esta computadora y OpenAI cobra cada uso a tu propia clave. Frameshell pregunta antes de cada envío.",
+  paidShots: "De pago, en la nube: el texto y los archivos de referencia van al servicio y cada toma se cobra a tu propia cuenta. Frameshell muestra el costo y pregunta antes.",
   paidText: "De pago, en la nube: el texto va a OpenAI y se cobra cada uso a tu propia clave. Frameshell muestra el costo y pregunta antes.",
   downloadsFirst: (size, names) => `Descarga ${size} la primera vez que se usa (${names}).`,
   downloadsFirstUnsized: (names) => `Descarga en el primer uso: ${names}.`,
