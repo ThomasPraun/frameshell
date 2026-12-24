@@ -4,8 +4,9 @@ import type { DaemonConnection, JobInfo } from "@frameshell/protocol";
 export const JOB_USAGE = `  job list [--active]          Background jobs of the project with state and progress; a queued one shows its place
                                in line (#1 = next) and, for a clip render, whether it waits as background.
                                --active: only queued and running ones
-  job cancel <id>              Cancel a generated-clip render (a clip job): a queued one is dropped, a running one
-                               stops. The clip stays failed until its inputs change or an export renders it again
+  job cancel <id>              Cancel an export (a render job) or a generated-clip render (a clip job): a queued one
+                               is dropped, a running one stops. A canceled clip stays failed until its inputs change
+                               or an export renders it again
 `;
 
 /** Flags each `job` command takes besides the global ones. */

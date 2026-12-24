@@ -1,5 +1,7 @@
 import { type MethodName, methodJsonSchemas } from "@frameshell/protocol";
+import type { ToolAnnotations } from "@modelcontextprotocol/server";
 import { z } from "zod";
+import { annotationsOf } from "./tool-facts.js";
 
 /** Registry methods whose tool name is not the mechanical `a.b` → `a_b`. */
 const RENAMED: Partial<Record<MethodName, string>> = {
@@ -20,6 +22,7 @@ export interface ToolSpec {
   method?: MethodName;
   /** The params take `cwd`; the server fills it in when the caller omits it. */
   takesCwd: boolean;
+  annotations: ToolAnnotations;
 }
 
 /** Largest side of images returned by `frame_capture`: keeps a 4K frame well under model image limits. */
@@ -98,10 +101,10 @@ export function buildTools(defaultCwd: string): ToolSpec[] {
     }
     if (method === "review" || method === "analyze" || method === "analyze.diff") description += SHEETS_SUFFIX;
     if (method === "grade.compare" || method === "clip.compare") description += GRADE_SHEET_SUFFIX;
-    tools.push({ name: toolName(method), description, inputSchema: input.schema, method, takesCwd: input.takesCwd });
+    tools.push({ name: toolName(method), description, inputSchema: input.schema, method, takesCwd: input.takesCwd, annotations: annotationsOf(toolName(method), method) });
   }
   const strip = withDefaultCwd(z.toJSONSchema(FramesStripParams, { target: "draft-2020-12", io: "input" }), defaultCwd);
-  tools.push({ name: "frames_strip", description: STRIP_DESCRIPTION, inputSchema: strip.schema, takesCwd: true });
+  tools.push({ name: "frames_strip", description: STRIP_DESCRIPTION, inputSchema: strip.schema, takesCwd: true, annotations: annotationsOf("frames_strip") });
   return tools;
 }
 

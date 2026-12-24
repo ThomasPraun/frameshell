@@ -83,13 +83,14 @@ export const jobMethods = {
   "job.cancel": {
     mutating: true,
     description:
-      "Cancel a generated-clip render (a `clip` job from `job.list`): a queued one is dropped at once and the next one starts, " +
-      "a running one is stopped and ends `canceled` (follow `job.progress`, or `job.list`). The clip is then `failed` in " +
+      "Cancel an export (a `render` job from `job.list`) or a generated-clip render (a `clip` job): a queued one is dropped at once and the next one starts, " +
+      "a running one is stopped and ends `canceled` (follow `job.progress`, or `job.list`). A canceled export leaves a file already at its `output` as it was; " +
+      "`batch.cancel` stops a whole batch. A canceled clip is then `failed` in " +
       "`clip.renders` with the cancel as its error, and the daemon does not render it again until its inputs change; an " +
       "export or `render` that needs it renders it again. Other kinds of job cannot be canceled (an `ingest` would be " +
       "queued again when the project reopens). Fails with InvalidOperation (data `{ op, reason, field: \"job\" }`; " +
       "`reason`: `unknown-job`, no job of this project has that id (finished ones are dropped after a while), or `not-cancelable`, " +
-      "not a `clip` job). Canceling a finished job changes nothing. Example: `{ job: \"j_c7\" }`.",
+      "neither a `render` nor a `clip` job). Canceling a finished job changes nothing. Example: `{ job: \"j_c7\" }`.",
     params: z.strictObject({
       cwd: CwdParam,
       job: z.string().min(1).describe("Job id from `job.list` or `clip.renders`, e.g. `j_c7`."),
