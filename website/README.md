@@ -43,7 +43,7 @@ Adding a language: copy `es.ts`, add the locale to `i18n` in `astro.config.mjs` 
 
 ## The showcase videos
 
-Every version in the chat is a real export of a Frameshell project that lives outside this repo, one timeline per step. `src/data/film.json` is generated from those timelines, so the lanes under the video are the real ones. After changing the edit, export again, encode for the web (H.264, 1600 px wide, faststart) and regenerate `film.json`; the requests and replies are `showcase.steps` in `src/i18n/`, one per step. Keep media files under 25 MB (Cloudflare Pages limit); these are under 3 MB each. Longer videos go on YouTube or Cloudflare R2, not in the repo.
+Every version in the chat is a real export of a Frameshell project that lives outside this repo, one timeline per step. `src/data/film.json` is generated from those timelines, so the lanes under the video are the real ones. After changing the edit, export again, encode for the web (H.264, 1600 px wide, faststart) and regenerate `film.json`; the requests and replies are `showcase.steps` in `src/i18n/`, one per step. Keep media files under 25 MB (Cloudflare Pages limit); these are about 3 MB or less. Longer videos go on YouTube or Cloudflare R2, not in the repo.
 
 ## Deploy: Cloudflare Pages
 
