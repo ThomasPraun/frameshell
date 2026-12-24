@@ -290,6 +290,7 @@ export type Outcome<T> = { ok: true; value: T } | { ok: false; error: string };
  * `toggleTerminal`: close or reopen the terminal panel (View > Terminal, ADR 0025 decision 8).
  * `toggleReview`: turn review mode on or off (File > Review agent changes before applying, ADR 0019).
  * `showShoot`, `showTeleprompter`: show the sidebar on the Shoot or Teleprompter view (View > Shoot, View > Teleprompter).
+ * `showShortcuts`: open the keyboard shortcuts list (Help > Keyboard Shortcuts).
  */
 export type MenuCommand =
   | "showTranscript"
@@ -300,7 +301,8 @@ export type MenuCommand =
   | "toggleReview"
   | "toggleTerminal"
   | "showShoot"
-  | "showTeleprompter";
+  | "showTeleprompter"
+  | "showShortcuts";
 
 export type { HandoffKind };
 

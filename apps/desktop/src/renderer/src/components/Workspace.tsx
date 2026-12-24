@@ -47,6 +47,7 @@ import { StatusBar } from "./StatusBar.js";
 import { ConnectAiButton } from "./ConnectAi.js";
 import { type AgentTerminal, TerminalPanel } from "./TerminalPanel.js";
 import { TerminalMark } from "./TerminalMark.js";
+import { shortcutsDialog } from "./ShortcutsDialog.js";
 import { TimelinePanel } from "./TimelinePanel.js";
 import { TRANSCRIPT_TAB, type TranscriptFocus } from "./TranscriptView.js";
 import { isTranscriptPath } from "../transcript/useTranscripts.js";
@@ -345,6 +346,7 @@ export function Workspace({ project }: { project: ProjectView }) {
     });
     const offMenu = window.frameshell.menu.onCommand((command) => {
       if (command === "toggleTerminal") toggle("terminal");
+      if (command === "showShortcuts") shortcutsDialog.open();
       if (command === "toggleReview") void setReviewEnabled(!reviewState().enabled);
     });
     return () => {

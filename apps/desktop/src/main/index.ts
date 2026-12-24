@@ -2460,6 +2460,7 @@ function buildMenu(): void {
       label: said.help,
       submenu: [
         { id: "help-welcome", label: said.welcome, click: () => showWelcome(null) },
+        { id: "help-shortcuts", label: said.shortcuts, click: (_item, focused) => command("showShortcuts", focused) },
         { id: "help-copy-diagnostics", label: said.copyDiagnostics, click: () => void copyDiagnostics() },
         { id: "help-report-problem", label: said.reportProblem, click: () => void shell.openExternal(BUG_REPORT_URL) },
         // macOS has them in the app menu.

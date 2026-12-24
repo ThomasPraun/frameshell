@@ -9,6 +9,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- A toolbar over the timeline lanes for editing by hand: undo, redo, **Split** (scissors), cut with a click, trim to the
+  playhead, delete, delete and close the gap, snapping, ripple trim, subtitles and zoom. Cut with a click (B) splits the
+  clip under the pointer, snapping like a dragged edge; Escape goes back to selecting.
+
+- Timeline right-click menu: a clip has "Split here" (at the pointer) and mute or unmute; the empty space between two
+  clips has "Close gap".
+
+- Keyboard shortcuts list: the toolbar's keyboard button, `?` or Help > Keyboard Shortcuts.
+
+- A media file opened from Files offers "Add to timeline" in its tab.
+
 - Voice presets (#746): `clip set --voice-preset clear|podcast|noisy-room` writes a named voice chain (a phone or
   laptop voice made easier to follow, a denser steady podcast voice, twice the noise reduction for a noisy room) as
   explicit audio effects, from one table `VOICE_PRESETS` the app shares. The inspector's Voice section has a preset
@@ -119,6 +130,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   troubleshooting. The header's Docs link goes there instead of the specification.
 
 ### Changed
+
+- The timeline's editing keys (S, B, `[`, `]`, comma, period, M, Delete) also work after a click on the preview or a
+  button of the preview or timeline panel, instead of only with the focus on the lanes. A plain mouse wheel over the
+  lanes moves along the time when every track fits.
 
 - Finished exports (#825, protocol 193):
   - `render` without `--preset` names its files by format: `--formats 16x9,9x16` writes `exports/main-16x9.mp4` and

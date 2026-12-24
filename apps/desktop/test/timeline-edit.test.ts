@@ -1,6 +1,6 @@
 import type { TimelineView } from "@frameshell/protocol";
 import { describe, expect, it } from "vitest";
-import { type Grab, commandEdits, commandOptions, dragEdits, dragPreview, grabAt, historyShortcut, snapPoints, withStarts } from "../src/renderer/src/timeline/edit.js";
+import { type Grab, bladeTime, commandEdits, commandOptions, dragEdits, dragPreview, gapAt, gapEdit, grabAt, historyShortcut, snapPoints, splitEdit, withStarts } from "../src/renderer/src/timeline/edit.js";
 import { layoutTimeline } from "../src/renderer/src/timeline/layout.js";
 
 // Seam under test: the timeline panel's pure editing logic. Pointer and keys in, ghost and daemon edits out.
@@ -45,6 +45,38 @@ describe("grabAt", () => {
   it("keeps the middle of a short clip for moving it", () => {
     const zoomedOut = { ...viewport, pxPerSecond: 2 };
     expect(grabAt(layout, zoomedOut, 42, Y.v2)).toMatchObject({ clip: { id: "c_c" }, part: "body" });
+  });
+});
+
+describe("splitEdit and bladeTime", () => {
+  const clip = grab(70, Y.v1).clip;
+
+  it("splits a clip strictly inside it, and not at its edges", () => {
+    expect(splitEdit(clip, 6, FPS)).toEqual([{ op: "clip.split", args: { clip: "c_b", at: 6 } }]);
+    expect(splitEdit(clip, 4, FPS)).toEqual([]);
+    expect(splitEdit(clip, 10, FPS)).toEqual([]);
+  });
+
+  it("cuts at the nearest snap point in reach, else on the frame under the pointer", () => {
+    const points = snapPoints(layout, 7, new Set());
+    expect(bladeTime(7.2, points, 0.5, FPS)).toBe(7);
+    expect(bladeTime(7.9, points, 0.5, FPS)).toBe(8);
+    expect(bladeTime(6.01, points, 0.5, FPS)).toBe(6);
+    expect(bladeTime(7.2, [], 0.5, FPS)).toBe(7.2);
+  });
+});
+
+describe("gapAt", () => {
+  it("finds the empty time before a track's next clip and closes it on that track alone", () => {
+    const gap = gapAt(layout, Y.v2, 12);
+    expect(gap).toEqual({ track: "v2", from: 0, to: 20 });
+    expect(gapEdit(gap!)).toEqual({ op: "cut", args: { from: 0, to: 20, tracks: ["v2"], snap: false } });
+  });
+
+  it("is null on a clip, after the last clip and off the tracks", () => {
+    expect(gapAt(layout, Y.v1, 5)).toBeNull();
+    expect(gapAt(layout, Y.v1, 12)).toBeNull();
+    expect(gapAt(layout, 900, 12)).toBeNull();
   });
 });
 

@@ -2615,7 +2615,6 @@ code {
 
 .timeline-heads {
   flex: none;
-  /* Fits the six ruler-spacer buttons (zoom x3, snapping, ripple trim, subtitles). */
   width: 144px;
   display: flex;
   flex-direction: column;
@@ -2643,16 +2642,6 @@ code {
   color: var(--text-faint);
   overflow: hidden;
   white-space: nowrap;
-}
-
-.timeline-zoom {
-  display: flex;
-  gap: 2px;
-}
-
-.timeline-zoom .icon-button {
-  width: 20px;
-  height: 18px;
 }
 
 .timeline-heads-rows {
@@ -2993,16 +2982,121 @@ button.track-head:focus-visible {
   flex: none;
 }
 
-.snap-toggle.on {
+/* Hand-editing tools over the lanes, in groups set apart by lines; the row scrolls when the panel is narrow. */
+.timeline-tools {
+  flex: none;
+  display: flex;
+  align-items: center;
+  height: 34px;
+  padding: 0 6px;
+  border-bottom: 1px solid var(--line-soft);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.timeline-tool-group {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 0 6px;
+}
+
+.timeline-tool-group + .timeline-tool-group {
+  border-left: 1px solid var(--line-soft);
+}
+
+.timeline-tool-group.timeline-tools-end {
+  margin-left: auto;
+}
+
+.timeline-tool {
+  width: 28px;
+  height: 26px;
+  color: var(--text-muted);
+}
+
+.timeline-tool svg {
+  width: 16px;
+  height: 16px;
+}
+
+.timeline-tool.with-text {
+  width: auto;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 8px;
+  color: var(--text);
+  font-size: 12px;
+}
+
+.timeline-tool.on {
   color: var(--accent);
+  background: var(--bg-hover);
 }
 
-.timeline-zoom .snap-toggle {
-  margin-left: 4px;
+.timeline-tool:disabled {
+  opacity: 0.4;
+  cursor: default;
+  background: none;
 }
 
-.timeline-zoom .snap-toggle + .snap-toggle {
-  margin-left: 0;
+.timeline-blade {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 0;
+  border-left: 1px dashed var(--text);
+  pointer-events: none;
+}
+
+.voiceover-dialog.shortcuts-dialog {
+  width: min(760px, 100%);
+}
+
+.shortcuts-groups {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 16px 28px;
+}
+
+.shortcuts-groups dl {
+  margin: 6px 0 0;
+}
+
+.shortcuts-row {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 3px 0;
+  font-size: 12.5px;
+}
+
+.shortcuts-row dt {
+  flex: none;
+  width: 128px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.shortcuts-row dd {
+  margin: 0;
+  color: var(--text-muted);
+}
+
+.shortcuts-row kbd {
+  padding: 0 5px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+}
+
+.shortcuts-actions {
+  display: flex;
+  justify-content: flex-end;
 }
 
 .sr-only {

@@ -341,6 +341,50 @@ export function commandEdits(command: EditCommand, context: CommandContext): Tim
   }
 }
 
+/** The split of one clip at `at` (timeline seconds); none when that is not strictly inside it or its length is unknown. */
+export function splitEdit(clip: ClipBox, at: number, fps: number): TimelineEdit[] {
+  const frame = (time: number) => Math.round(time * fps);
+  if (clip.problem || frame(at) <= frame(clip.start) || frame(at) >= frame(clip.end)) return [];
+  return [{ op: "clip.split", args: { clip: clip.id, at: seconds(at) } }];
+}
+
+/** Where the blade cuts for a pointer at `time`: the nearest of `points` within `tolerance` seconds, else the nearest frame. */
+export function bladeTime(time: number, points: readonly SnapPoint[], tolerance: number, fps: number): number {
+  let best: number | null = null;
+  for (const point of points) {
+    const away = Math.abs(point.time - time);
+    if (away <= tolerance && (best === null || away < Math.abs(best - time))) best = point.time;
+  }
+  return Math.max(0, Math.round((best ?? time) * fps) / fps);
+}
+
+/** Empty time before a clip of a track. */
+export interface Gap {
+  track: string;
+  from: number;
+  to: number;
+}
+
+/**
+ * The gap of a video or audio track at content `y` px and `time`: from the clip before (or 0) to the next clip. Null
+ * off those tracks, on a clip, after the last one, and beside a clip of unknown length.
+ */
+export function gapAt(layout: TimelineLayout, y: number, time: number): Gap | null {
+  const row = layout.rows.find((candidate) => y >= candidate.top && y < candidate.top + candidate.height);
+  if (!row || (row.kind !== "video" && row.kind !== "audio")) return null;
+  if (row.clips.some((clip) => clip.start <= time && time < clip.end)) return null;
+  const before = row.clips.filter((clip) => clip.end <= time);
+  const after = row.clips.filter((clip) => clip.start > time);
+  if (after.length === 0 || before.some((clip) => clip.problem)) return null;
+  const from = Math.max(0, ...before.map((clip) => clip.end));
+  return { track: row.id, from, to: Math.min(...after.map((clip) => clip.start)) };
+}
+
+/** Close `gap`: later clips of its own track move left, as a ripple delete of the empty range. */
+export function gapEdit(gap: Gap): TimelineEdit {
+  return { op: "cut", args: { from: seconds(gap.from), to: seconds(gap.to), tracks: [gap.track], snap: false } };
+}
+
 /**
  * `layout` with clips moved to `starts` (clip id to seconds), keeping their
  * length: where clips will be once nudges already sent apply, so a key

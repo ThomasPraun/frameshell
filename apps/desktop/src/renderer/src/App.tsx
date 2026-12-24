@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import type { OpenOutcome, ProjectView } from "../../shared/api.js";
 import { AuditionDialogHost } from "./components/AuditionDialog.js";
+import { ShortcutsDialogHost } from "./components/ShortcutsDialog.js";
 import { ConnectAiHost } from "./components/ConnectAi.js";
 import { ContextMenuHost } from "./components/ContextMenu.js";
 import { TooltipHost } from "./components/Tooltip.js";
@@ -33,6 +34,7 @@ export function App() {
       <ContextMenuHost />
       <VoiceoverDialogHost mediaUrl={project?.mediaUrl ?? null} />
       <ConnectAiHost />
+      {project && <ShortcutsDialogHost />}
       {project && <AuditionDialogHost mediaUrl={project.mediaUrl} />}
       <TooltipHost />
     </>
