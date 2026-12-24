@@ -1,7 +1,9 @@
 /*
  * One chat that improves one video. Each turn types its request, answers, and plays that version of
  * the film, a real render; the timeline below shows that version's tracks. It waits for a click, so
- * the film can play with sound. The project folder below only switches between files.
+ * the film can play with sound. The last turn shows the film going into its project folder: CSS
+ * animations whose time is the film's, so pausing or seeking moves both. The folder below opens one
+ * file after another while on screen, until the visitor picks one.
  *
  * One <video> plays every version: Safari lets an element keep its sound only when the click that
  * started it was on that same element.
@@ -32,6 +34,7 @@ const TYPE_MS = 24;
 const SEND_MS = 350;
 const REPLY_MS = 900;
 const NEXT_MS = 700;
+const FILE_MS = 4200;
 
 const wait = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
 const clock = (s: number) => `0:${String(Math.floor(s)).padStart(2, "0")}`;
@@ -45,6 +48,7 @@ export function startShowcase(): void {
   const video = ref<HTMLVideoElement>("video");
   const short = ref<HTMLVideoElement>("short");
   const hold = ref<HTMLCanvasElement>("hold");
+  const frame = ref("frame");
   const outputs = ref("outputs");
   const start = ref<HTMLButtonElement>("start");
   const play = ref<HTMLButtonElement>("play");
@@ -54,7 +58,9 @@ export function startShowcase(): void {
   const typed = ref("typed");
   const turns = [...log.querySelectorAll<HTMLElement>("[data-turn]")];
   const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const LAST = steps.length - 1;
+  // The last two turns: the short with its thumbnail, then the finished film going into the folder.
+  const TOUR = steps.length - 1;
+  const OUT = TOUR - 1;
 
   // A picked version or a skipped turn cancels the running one: every await checks its own run number.
   let run = 0;
@@ -188,10 +194,10 @@ export function startShowcase(): void {
 
   function apply(i: number) {
     step = i;
-    const last = i === LAST;
-    outputs.hidden = !last;
-    if (last) hold.hidden = true;
-    compare.hidden = last || i < 0;
+    outputs.hidden = i !== OUT;
+    if (i === OUT) hold.hidden = true;
+    frame.classList.toggle("tour", i === TOUR);
+    compare.hidden = i >= OUT || i < 0;
     compare.setAttribute("aria-pressed", "false");
     compare.textContent = compare.dataset.before!;
     drawLanes(i < 0 ? null : steps[i].lanes);
@@ -209,7 +215,7 @@ export function startShowcase(): void {
       reach(i, true);
       freeze();
       apply(i);
-      await show(s.src, s.play[0], s.play[1], own, i === LAST ? short : video);
+      await show(s.src, s.play[0], s.play[1], own, i === OUT ? short : video);
       if (own !== run) return;
       if (!still) await wait(NEXT_MS);
       if (own !== run) return;
@@ -224,9 +230,10 @@ export function startShowcase(): void {
     apply(-1);
     until = RAW_UNTIL;
     if (still) {
-      reach(LAST - 1, true);
-      apply(LAST - 1);
-      void show(steps[LAST - 1].src, 0, steps[LAST - 1].seconds, own);
+      reach(TOUR, true);
+      turns.forEach((turn, n) => turn.classList.toggle("now", n === OUT - 1));
+      apply(OUT - 1);
+      void show(steps[OUT - 1].src, 0, steps[OUT - 1].seconds, own);
       return;
     }
     ended = () => void chat(0, own);
@@ -249,8 +256,9 @@ export function startShowcase(): void {
     if (i >= newest) reach(i, true);
     freeze();
     apply(i);
-    await show(steps[i].src, 0, steps[i].seconds, own, i === LAST ? short : video);
-    if (own === run && i >= newest && i < LAST && !still) void chat(i + 1, own);
+    // Without motion the tour is its last picture: the film open in the app, its folder beside it.
+    await show(steps[i].src, still && i === TOUR ? steps[i].seconds - 0.1 : 0, steps[i].seconds, own, i === OUT ? short : video);
+    if (own === run && i >= newest && i < TOUR && !still) void chat(i + 1, own);
   }
 
   // --- timeline ---
@@ -339,6 +347,11 @@ export function startShowcase(): void {
     requestAnimationFrame(tick);
     const el = active();
     stopInTime();
+    if (step === TOUR)
+      for (const animation of frame.getAnimations({ subtree: true })) {
+        animation.pause();
+        animation.currentTime = el.currentTime * 1000;
+      }
     head.style.left = `${Math.min(100, (el.currentTime / total) * 100)}%`;
     const text = clock(el.currentTime);
     if (clockText.textContent !== text) clockText.textContent = text;
@@ -350,10 +363,29 @@ export function startShowcase(): void {
 
   const tabs = [...root.querySelectorAll<HTMLElement>("[data-file]")];
   const peeks = [...root.querySelectorAll<HTMLElement>("[data-peek]")];
+  let file = 0;
+  function open(i: number) {
+    file = i;
+    tabs.forEach((tab, n) => tab.setAttribute("aria-selected", String(n === i)));
+    peeks.forEach((peek, n) => peek.classList.toggle("on", n === i));
+  }
+  const tree = ref("tree");
+  let turning = 0;
+  const watch = new IntersectionObserver(
+    ([entry]) => {
+      clearInterval(turning);
+      if (!entry.isIntersecting) return;
+      tree.classList.add("seen");
+      if (!still) turning = window.setInterval(() => open((file + 1) % tabs.length), FILE_MS);
+    },
+    { threshold: 0.25 },
+  );
+  watch.observe(tree);
   tabs.forEach((tab, i) =>
     tab.addEventListener("click", () => {
-      tabs.forEach((other, n) => other.setAttribute("aria-selected", String(n === i)));
-      peeks.forEach((peek, n) => (peek.hidden = n !== i));
+      watch.disconnect();
+      clearInterval(turning);
+      open(i);
     }),
   );
 }

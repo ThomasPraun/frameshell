@@ -131,7 +131,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Website: the landing page's demo is now one chat that improves the same video step by step (cut, cameras, title and
   animations, film look, music, sponsor close, vertical short and thumbnail). Every version is a real Frameshell
-  export, with that version's timeline under it.
+  export, with that version's timeline under it. It ends with the film going into its project folder.
 - Website: a new section shows, with an animated demo each, what recent versions added: colour looks, shooting with a
   teleprompter, formats, music, titles and transitions, brand capture, voiceover, reference videos and hand-off to other
   editors, each linked to its guide. The demos already on the page build themselves as they scroll in, and shared links

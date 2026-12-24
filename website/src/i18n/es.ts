@@ -47,6 +47,7 @@ export const es: Dict = {
     thumbAlt: "Miniatura: la anfitriona y el invitado con la palabra MESS detrás",
     foot: "Cada versión es una exportación real de Frameshell. El video original se generó con IA para esta demo.",
     seeProject: "Ver la carpeta del proyecto",
+    explorer: "Explorador",
     lanes: {
       subtitles: "Subtítulos",
       graphics: "Gráficos",
@@ -84,15 +85,20 @@ export const es: Dict = {
         ask: "Dame un short vertical con la respuesta de él y una miniatura.",
         reply: "Los dos salen de la misma edición. El short está encuadrado en él, en 1080 × 1920 y con subtítulos más grandes.",
       },
+      {
+        ask: "¿Dónde quedó todo esto?",
+        reply: "En una carpeta de tu computadora: tu grabación intacta, una línea de tiempo por video y cada exportación. El episodio y el short son dos ediciones de la misma grabación, así que nada se copia ni se pierde.",
+      },
     ],
     project: {
       marker: "Proyecto",
-      title: "Toda la edición es una carpeta tuya",
-      lede: "Tu grabación queda intacta. Los cortes, las palabras y las animaciones son archivos al lado de ella, que pueden leer tú, tu agente y git.",
+      title: "Una grabación se convierte en un proyecto entero.",
+      lede: "Todo vive como archivos simples en una carpeta: tu video, su transcripción, una línea de tiempo por video y las animaciones como código. El short sale de la misma grabación, así que nada se copia ni se pierde.",
       files: [
         { path: "assets/podcast.mp4", by: "tú", note: "Tu grabación. Es el único archivo que traes." },
         { path: "transcripts/podcast.words.json", by: "automático", note: "Cada palabra dicha con su tiempo. De aquí salen los subtítulos y los cortes limpios." },
-        { path: "timelines/main.json", by: "agente y tú", note: "La edición en sí. Arrastrar un clip en la app cambia este archivo, y el agente también lo cambia." },
+        { path: "timelines/main.json", by: "agente y tú", note: "El episodio. Arrastrar un clip en la app cambia este archivo, y el agente también lo cambia." },
+        { path: "timelines/short.json", by: "agente", note: "El short: otra edición de la misma grabación, en la misma escala que el episodio. Cambiar una nunca toca la otra." },
         { path: "compositions/hyperframes/title/index.html", by: "agente", note: "El título, escrito como una página web y renderizado sobre el video." },
         { path: "exports/episode.mp4", by: "exportación", note: "El episodio terminado, con subtítulos y el sonido nivelado." },
         { path: "exports/short-9x16.mp4", by: "exportación", note: "El short vertical. Vuelve a exportarlo cada vez que cambie el episodio." },

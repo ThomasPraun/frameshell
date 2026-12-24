@@ -8,6 +8,22 @@ import { strings } from "../i18n";
 const t = strings(Astro.currentLocale).showcase;
 const p = t.project;
 const steps = t.steps;
+// Who makes each file of p.files, as a colour.
+const makers = ["you", "auto", "agent", "agent", "agent", "render", "render"];
+// The folder as the tour opens it. The short and the episode are the two rows its mouse clicks.
+const tour = [
+  ["▾ assets/"],
+  ["podcast.mp4", "file"],
+  ["▸ transcripts/"],
+  ["▾ timelines/"],
+  ["main.json", "file"],
+  ["short.json", "file", "pick-short"],
+  ["▾ compositions/"],
+  ["title/index.html", "file"],
+  ["▾ exports/"],
+  ["episode.mp4", "file", "pick-film"],
+  ["short-9x16.mp4", "file"],
+];
 // What the script needs of each step: the file it plays and the part of it worth watching.
 const plan = JSON.stringify({ steps: film.steps, total: film.total, files: p.files.length });
 ---
@@ -25,6 +41,24 @@ const plan = JSON.stringify({ steps: film.steps, total: film.total, files: p.fil
               <img src="/media/film-thumb.jpg" alt={t.thumbAlt} loading="lazy" />
               <figcaption>{t.thumb}</figcaption>
             </figure>
+          </div>
+          <!-- Into the project: a mouse pulls the film out of full screen, drops it into its folder and opens it from there. -->
+          <div class="sc-tour" aria-hidden="true">
+            <div class="tour-app">
+              <span class="tour-bar"><i></i><i></i><i></i><b>frameshell</b></span>
+              <span class="tour-side">{t.explorer}</span>
+              <span class="tour-view"></span>
+              <span class="tour-tracks"><i></i><i></i><i></i></span>
+              <span class="tour-folder">
+                <svg viewBox="0 0 64 52"><path d="M2 8a6 6 0 0 1 6-6h16l6 7h26a6 6 0 0 1 6 6v29a6 6 0 0 1-6 6H8a6 6 0 0 1-6-6z" fill="#e3a53c"></path><path d="M2 18h60v26a6 6 0 0 1-6 6H8a6 6 0 0 1-6-6z" fill="#f0b75a"></path></svg>
+                <b>podcast-ep12</b><i class="tour-badge">1</i>
+              </span>
+              <span class="tour-tree">
+                {tour.map(([name, ...cls], i) => <span class:list={["tour-row", ...cls]} style={`--i: ${i}`}><span>{name}</span></span>)}
+              </span>
+              <span class="tour-short"><img src="/media/film-short-poster.jpg" alt="" loading="lazy" /></span>
+            </div>
+            <span class="tour-mouse"><i></i><svg viewBox="0 0 16 20"><path d="M1 1v15l4-4 3 7 3-1.4-3-6.6h6z" fill="#fff" stroke="#000"></path></svg></span>
           </div>
           <button type="button" class="sc-start" data-ref="start">
             <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 2.5l9 5.5-9 5.5z" fill="currentColor"></path></svg>
@@ -71,26 +105,45 @@ const plan = JSON.stringify({ steps: film.steps, total: film.total, files: p.fil
   </section>
 
   <section id="project" class="sc-wrap sc-project" data-marker={p.marker}>
-    <h2>{p.title}</h2>
+    <h2 class="display">{p.title}</h2>
     <p class="sc-lede">{p.lede}</p>
     <div class="sc-folder">
-      <ul class="sc-tree" role="tablist" aria-label={p.title}>
+      <ul class="sc-tree" role="tablist" aria-label={p.title} data-ref="tree">
+        <li role="presentation" class="dir root">podcast-ep12/</li>
         {
-          p.files.map((file, i) => (
-            <li role="presentation">
-              <button type="button" role="tab" aria-selected={i === 0 ? "true" : "false"} aria-controls="sc-file" data-file={i}>
-                <span>{file.path}</span>
-                <small>{file.by}</small>
-              </button>
-            </li>
-          ))
+          p.files.map((file, i) => {
+            const [dir, ...rest] = file.path.split("/");
+            return (
+              <Fragment>
+                {p.files[i - 1]?.path.split("/")[0] !== dir && <li role="presentation" class="dir">{dir}/</li>}
+                <li role="presentation">
+                  <button type="button" role="tab" class={makers[i]} aria-selected={i === 0 ? "true" : "false"} aria-controls="sc-file" data-file={i}>
+                    <span>{rest.join("/")}</span>
+                    <small>{file.by}</small>
+                  </button>
+                </li>
+              </Fragment>
+            );
+          })
         }
       </ul>
       <div class="sc-peek" id="sc-file" role="tabpanel">
         {
           p.files.map((file, i) => (
-            <div data-peek={i} hidden={i !== 0}>
-              {film.peeks[i].image && <img src={film.peeks[i].image} alt="" loading="lazy" class={film.peeks[i].tall ? "tall" : undefined} />}
+            <div data-peek={i} class:list={{ on: i === 0 }}>
+              {film.peeks[i].image && <img src={film.peeks[i].image} alt="" loading="lazy" class:list={{ tall: film.peeks[i].tall, small: film.peeks[i].step !== undefined }} />}
+              {film.peeks[i].step !== undefined && (
+                <div class="sc-edit">
+                  {film.steps[film.peeks[i].step].lanes.map((lane) => (
+                    <Fragment>
+                      <span>{t.lanes[lane.name as keyof typeof t.lanes]}</span>
+                      <div class={`sc-lane ${lane.kind}`}>
+                        {lane.clips.map((clip) => <span style={`left: ${(clip.from / film.total) * 100}%; width: ${((clip.to - clip.from) / film.total) * 100}%`}>{clip.text}</span>)}
+                      </div>
+                    </Fragment>
+                  ))}
+                </div>
+              )}
               {film.peeks[i].code && <pre tabindex="0"><code>{film.peeks[i].code}</code></pre>}
               <p>{file.note}</p>
             </div>

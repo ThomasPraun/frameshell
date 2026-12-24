@@ -15,7 +15,7 @@
 
 .sc-app { display: grid; grid-template-columns: minmax(0, 2.15fr) minmax(300px, 1fr); border: 1px solid var(--sc-line); border-radius: 10px; overflow: hidden; background: var(--sc-panel); }
 .sc-stage { display: flex; flex-direction: column; min-width: 0; background: #0f1011; }
-.sc-frame { position: relative; aspect-ratio: 16 / 9; background: #000; overflow: hidden; }
+.sc-frame { position: relative; aspect-ratio: 16 / 9; background: #000; overflow: hidden; container-type: inline-size; }
 .sc-frame > video, .sc-frame > canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .sc-start { position: absolute; left: 20px; bottom: 20px; display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 0 22px 0 18px; border: 0; border-radius: 6px; background: var(--sc-accent); color: #1a1408 !important; font-weight: 700 !important; font-size: 17px; }
 .sc-start svg { width: 18px; height: 18px; }
@@ -71,20 +71,129 @@
 .sc-foot { margin: 16px 0 0; color: var(--sc-muted); font-size: 15px; }
 .sc-foot a { color: var(--sc-text); text-underline-offset: 4px; }
 
-.sc-project h2 { max-width: 18ch; margin: 0; font-family: var(--display, var(--sans)); font-size: clamp(36px, 5vw, 64px); line-height: 1; }
+.sc-project h2 { max-width: 15ch; margin: 0; font-size: clamp(2.3rem, 6vw, 5rem); }
 .sc-lede { max-width: 62ch; margin: 20px 0 36px; color: var(--sc-muted); }
 .sc-folder { display: grid; grid-template-columns: minmax(280px, 1fr) minmax(0, 1.6fr); border: 1px solid var(--sc-line); border-radius: 10px; overflow: hidden; background: var(--sc-panel); }
-.sc-tree { margin: 0; padding: 10px; list-style: none; border-right: 1px solid var(--sc-line); }
-.sc-tree button { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; width: 100%; min-height: 44px; padding: 10px 12px; border: 0; border-radius: 6px; background: none; text-align: left; font-size: 15px; }
-.sc-tree button span { overflow-wrap: anywhere; }
-.sc-tree button small { flex: none; color: var(--sc-muted); font-size: 13px; }
+.sc-tree { margin: 0; padding: 14px 10px 14px 14px; list-style: none; border-right: 1px solid var(--sc-line); font-family: var(--mono); font-size: 14px; }
+.sc-tree .dir { padding: 7px 8px 7px 20px; color: var(--sc-muted); }
+.sc-tree .root { padding-left: 8px; color: var(--sc-text); }
+.sc-tree button { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 40px; padding: 6px 10px 6px 34px; border: 0; border-radius: 6px; background: none; text-align: left; }
+.sc-tree button::before { content: ""; flex: none; width: 7px; height: 7px; border-radius: 2px; background: var(--maker); }
+.sc-tree button span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.sc-tree button small { flex: none; color: var(--maker); font-size: 12px; }
+.sc-tree .you { --maker: #e3a53c; }
+.sc-tree .auto { --maker: #a3a49f; }
+.sc-tree .agent { --maker: #66c2e0; }
+.sc-tree .render { --maker: #6fae8b; }
 .sc-tree button:hover { background: var(--sc-raised); }
-.sc-tree button[aria-selected="true"] { background: var(--sc-raised); color: #fff; }
-.sc-peek { min-width: 0; padding: 20px; }
+.sc-tree button[aria-selected="true"] { background: rgba(227, 165, 60, 0.14); color: #fff; }
+/* Every file's preview takes the same cell, so the page keeps its height while they take turns. */
+.sc-peek { display: grid; min-width: 0; padding: 20px; }
+.sc-peek > div { grid-area: 1 / 1; min-width: 0; visibility: hidden; opacity: 0; }
+.sc-peek > .on { visibility: visible; opacity: 1; transition: opacity 0.35s ease; }
+.sc-edit { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 12px; padding: 16px; border-radius: 6px; background: #0f1011; color: var(--sc-muted); font-size: 13px; line-height: 24px; }
 .sc-peek img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 6px; }
 .sc-peek img.tall { width: auto; height: 380px; aspect-ratio: 9 / 16; }
+.sc-peek img.small { width: auto; height: clamp(120px, 16vw, 190px); aspect-ratio: auto; margin-bottom: 14px; }
 .sc-peek pre { max-height: 380px; margin: 0; padding: 16px; overflow: auto; border-radius: 6px; background: var(--sc-deep); color: var(--sc-text); font-size: 14px; line-height: 1.6; }
 .sc-peek p { margin: 16px 0 0; color: var(--sc-muted); }
+
+/* The tour, 9.75 s like the film: it leaves full screen, goes into its folder and comes back from the
+   tree on the last hit of the music. The script sets every animation's time from the film's. */
+.sc-tour { display: none; }
+.sc-frame.tour > .sc-tour { display: block; }
+.sc-tour, .sc-frame > video { --side: 22%; --px: 25%; --ps: 0.7; --fs: 1.3cqw; --row: 2.7cqw; --back: 69%; }
+.sc-tour, .sc-tour * { box-sizing: border-box; }
+.sc-tour { position: absolute; inset: 0; font-size: var(--fs); line-height: 1.2; }
+.tour-app { position: absolute; inset: 0; background: var(--sc-panel); animation: tour-in 9.75s linear both; }
+.tour-app > span { position: absolute; }
+.tour-bar { inset: 0 0 auto; height: 5%; display: flex; align-items: center; gap: 0.6cqw; padding: 0 1.2cqw; background: #19191b; border-bottom: 1px solid var(--sc-line); }
+.tour-bar i { width: 0.9cqw; height: 0.9cqw; border-radius: 50%; background: #45464b; }
+.tour-bar b { flex: 1; text-align: center; color: var(--sc-muted); font-weight: 400; font-size: 0.85em; }
+.tour-side { left: 0; top: 5%; bottom: 0; width: var(--side); padding: 1.2cqw; background: #18191b; border-right: 1px solid var(--sc-line); color: var(--sc-muted); }
+.tour-view, .tour-short { left: var(--px); top: 9%; width: calc(var(--ps) * 100%); height: calc(var(--ps) * 100%); background: #0b0b0c; }
+.tour-view { box-shadow: inset 0 0 0 1px var(--sc-line); }
+.tour-tracks { left: var(--px); right: 5%; top: calc(12% + var(--ps) * 100%); display: grid; gap: 0.5cqw; }
+.tour-tracks i { width: 78%; height: 1.6cqw; border-radius: 0.3cqw; background: #5b4569; }
+.tour-tracks i:nth-child(2) { width: 88%; background: #3f5373; }
+.tour-tracks i:nth-child(3) { width: 98%; background: #2f5a45; }
+.tour-folder { left: 1.4%; top: 13%; width: calc(var(--side) - 2.6%); height: 11%; display: flex; align-items: center; gap: 0.8cqw; padding: 0 0.8cqw; border-radius: 0.6cqw; animation: tour-folder 9.75s ease both; }
+.tour-folder svg { flex: none; width: 4.2cqw; height: 3.4cqw; }
+.tour-badge { display: grid; place-items: center; margin-left: auto; min-width: 1.5em; height: 1.5em; border-radius: 1em; background: #e0675f; color: #fff; font-size: 0.85em; font-weight: 700; font-style: normal; animation: tour-badge 9.75s ease both; }
+.tour-tree { left: 1cqw; width: calc(var(--side) - 2cqw); top: 26%; font-family: var(--mono); font-size: 0.88em; }
+.tour-row { position: relative; display: block; height: var(--row); border-radius: 0.4cqw; line-height: var(--row); white-space: nowrap; color: #c9c9c4; }
+.tour-row span { display: block; padding: 0 0.5cqw; animation: tour-row 0.35s ease calc(5s + var(--i) * 0.05s) both; }
+.tour-row.file span { padding-left: 2.4em; color: var(--sc-text); }
+.pick-short { animation: tour-pick-short 9.75s linear both; }
+.pick-film { animation: tour-pick-film 9.75s linear both; }
+.tour-short { display: flex; align-items: center; justify-content: center; overflow: hidden; animation: tour-short 9.75s linear both; }
+.tour-short img { height: 92%; aspect-ratio: 9 / 16; object-fit: cover; border-radius: 0.8cqw; box-shadow: 0 0 0 0.2cqw var(--sc-accent); }
+.tour-mouse { position: absolute; z-index: 4; width: 2.2cqw; min-width: 14px; aspect-ratio: 4 / 5; animation: tour-mouse 9.75s cubic-bezier(0.45, 0, 0.25, 1) both; }
+.tour-mouse svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.tour-mouse i { position: absolute; left: -55%; top: -45%; width: 110%; aspect-ratio: 1; border-radius: 50%; background: rgba(227, 165, 60, 0.55); animation: tour-press 9.75s ease both; }
+/* The mouse has to pass over the film, so the layer's box must not stack on its own. */
+.sc-frame.tour > video { z-index: 3; transform-origin: 0 0; animation: tour-film 9.75s cubic-bezier(0.5, 0, 0.2, 1) both; }
+.sc-frame.tour > canvas { display: none; }
+@keyframes tour-in { 0%, 9% { opacity: 0; } 15%, 100% { opacity: 1; } }
+@keyframes tour-film {
+  0%, 9.5% { transform: none; opacity: 1; }
+  21%, 24.5% { transform: translate(var(--px), 9%) scale(var(--ps)); opacity: 1; }
+  27.5% { transform: translate(calc(var(--px) - 1%), 7%) scale(calc(var(--ps) * 0.92)) rotate(-2deg); opacity: 1; }
+  40% { transform: translate(4%, 15%) scale(0.09) rotate(-6deg); opacity: 1; }
+  42%, 71% { transform: translate(6%, 17%) scale(0.03); opacity: 0; }
+  72% { transform: translate(3%, var(--back)) scale(0.05); opacity: 1; }
+  79%, 100% { transform: translate(var(--px), 9%) scale(var(--ps)); opacity: 1; }
+}
+@keyframes tour-folder {
+  0%, 12% { opacity: 0; transform: scale(0.6); }
+  15%, 34% { opacity: 1; transform: none; background: transparent; }
+  39% { transform: scale(1.12); background: rgba(227, 165, 60, 0.12); }
+  41% { transform: scale(0.94); }
+  44%, 50% { transform: none; background: transparent; }
+  52%, 100% { transform: none; background: rgba(227, 165, 60, 0.1); }
+}
+@keyframes tour-badge { 0%, 41% { opacity: 0; transform: scale(0); } 44% { opacity: 1; transform: scale(1.3); } 46%, 51% { opacity: 1; transform: none; } 53%, 100% { opacity: 0; transform: scale(0); } }
+@keyframes tour-row { from { opacity: 0; transform: translateY(30%); } to { opacity: 1; transform: none; } }
+@keyframes tour-pick-short { 0%, 61% { background: transparent; } 62.5%, 71% { background: rgba(227, 165, 60, 0.2); } 72%, 100% { background: transparent; } }
+@keyframes tour-pick-film { 0%, 71% { background: transparent; } 72.5%, 100% { background: rgba(227, 165, 60, 0.2); } }
+@keyframes tour-short { 0%, 62% { opacity: 0; } 64%, 100% { opacity: 1; } }
+@keyframes tour-mouse {
+  0% { left: 80%; top: 85%; opacity: 0; }
+  3% { opacity: 1; }
+  11% { left: 60%; top: 50%; }
+  21% { left: 62%; top: 44%; }
+  27.5% { left: 61%; top: 42%; }
+  40%, 52% { left: 8%; top: 19%; }
+  60%, 63% { left: 12%; top: calc(26% + 5.5 * var(--row)); }
+  69%, 73% { left: 12%; top: calc(26% + 9.5 * var(--row)); }
+  86% { left: 70%; top: 62%; opacity: 1; }
+  100% { left: 72%; top: 64%; opacity: 0; }
+}
+@keyframes tour-press {
+  0%, 22%, 42%, 49%, 53%, 60%, 64%, 70%, 74%, 100% { opacity: 0; transform: scale(0.4); }
+  24%, 40%, 50.5%, 61.5%, 71.5% { opacity: 1; transform: none; }
+}
+@container (max-width: 520px) {
+  .sc-tour, .sc-frame > video { --side: 43%; --px: 46%; --ps: 0.5; --fs: 2.9cqw; --row: 3.6cqw; --back: 85%; }
+  .tour-folder svg { width: 6cqw; height: 5cqw; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .sc.live .sc-tree:not(.seen) li { opacity: 0; }
+  .sc.live .sc-tree.seen li { animation: tour-row 0.5s cubic-bezier(0.2, 0.7, 0.1, 1) both; }
+  .sc-tree.seen li:nth-child(2) { animation-delay: 0.07s !important; }
+  .sc-tree.seen li:nth-child(3) { animation-delay: 0.14s !important; }
+  .sc-tree.seen li:nth-child(4) { animation-delay: 0.21s !important; }
+  .sc-tree.seen li:nth-child(5) { animation-delay: 0.28s !important; }
+  .sc-tree.seen li:nth-child(6) { animation-delay: 0.35s !important; }
+  .sc-tree.seen li:nth-child(7) { animation-delay: 0.42s !important; }
+  .sc-tree.seen li:nth-child(8) { animation-delay: 0.49s !important; }
+  .sc-tree.seen li:nth-child(9) { animation-delay: 0.56s !important; }
+  .sc-tree.seen li:nth-child(10) { animation-delay: 0.63s !important; }
+  .sc-tree.seen li:nth-child(11) { animation-delay: 0.70s !important; }
+  .sc-tree.seen li:nth-child(12) { animation-delay: 0.77s !important; }
+  .sc-tree.seen li:nth-child(13) { animation-delay: 0.84s !important; }
+}
 
 @media (max-width: 860px) {
   .sc-app { grid-template-columns: minmax(0, 1fr); }

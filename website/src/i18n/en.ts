@@ -45,6 +45,7 @@ export const en = {
     thumbAlt: "Thumbnail: the host and the guest with the word MESS behind them",
     foot: "Every version is a real export from Frameshell. The footage was generated with AI for this demo.",
     seeProject: "See the project folder",
+    explorer: "Explorer",
     lanes: {
       subtitles: "Subtitles",
       graphics: "Graphics",
@@ -82,15 +83,20 @@ export const en = {
         ask: "Give me a vertical short of his answer and a thumbnail.",
         reply: "Both come from the same edit. The short is framed on him at 1080 × 1920 with larger subtitles.",
       },
+      {
+        ask: "Where is all of this now?",
+        reply: "In one folder on your computer: your recording untouched, one timeline per video, and every export. The episode and the short are two edits of the same recording, so nothing is copied or lost.",
+      },
     ],
     project: {
       marker: "Project",
-      title: "The whole edit is a folder you own",
-      lede: "Your footage stays untouched. The cuts, the words and the animations are files next to it, which you, your agent and git can all read.",
+      title: "One recording becomes a whole project.",
+      lede: "Everything lives as plain files in one folder: your video, its transcript, one timeline per video, and the animations as code. The short comes from the same recording, so nothing is copied or lost.",
       files: [
         { path: "assets/podcast.mp4", by: "you", note: "Your recording. It is the only file you bring." },
         { path: "transcripts/podcast.words.json", by: "automatic", note: "Every spoken word with its time. Subtitles and clean cuts start here." },
-        { path: "timelines/main.json", by: "agent and you", note: "The edit itself. Dragging a clip in the app changes this file, and so does the agent." },
+        { path: "timelines/main.json", by: "agent and you", note: "The episode. Dragging a clip in the app changes this file, and so does the agent." },
+        { path: "timelines/short.json", by: "agent", note: "The short: a second edit of the same recording, on the same scale as the episode. Changing one never touches the other." },
         { path: "compositions/hyperframes/title/index.html", by: "agent", note: "The title, written as a web page and rendered over the video." },
         { path: "exports/episode.mp4", by: "export", note: "The finished episode, with subtitles and levelled sound." },
         { path: "exports/short-9x16.mp4", by: "export", note: "The vertical short. Export it again whenever the episode changes." },
