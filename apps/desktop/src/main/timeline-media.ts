@@ -73,7 +73,7 @@ export async function addMediaClips(dir: string, timeline: string, assets: reado
       const { tracks } = await deps.request("track.list", { cwd: dir, timeline });
       const targetKind = target?.track ? tracks.find((track) => track.id === target.track)?.kind : undefined;
       const trackFor = new Map<string, string>();
-      for (const track of tracks) if ((track.kind === "video" || track.kind === "audio") && !trackFor.has(track.kind)) trackFor.set(track.kind, track.id);
+      for (const track of tracks) if ((track.kind === "video" || track.kind === "audio") && !track.locked && !trackFor.has(track.kind)) trackFor.set(track.kind, track.id);
       let next = target?.start;
       if (target?.insert) await splitAt(dir, timeline, target.start, deps);
       for (const { asset, kind } of media) {
@@ -110,11 +110,12 @@ export async function addMediaClips(dir: string, timeline: string, assets: reado
   });
 }
 
-/** Split every clip that plays across second `at`, so a ripple there moves its second half too and tracks stay in sync. */
+/** Split every clip of an unlocked track that plays across second `at`, so a ripple there moves its second half too and tracks stay in sync. */
 async function splitAt(dir: string, timeline: string, at: number, deps: TimelineMediaDeps): Promise<void> {
   const view = await deps.request("timeline.show", { cwd: dir, timeline });
   const frame = (seconds: number) => Math.round(seconds * view.fps);
-  for (const { clips } of view.tracks) {
+  for (const { clips, locked } of view.tracks) {
+    if (locked) continue;
     for (const clip of clips) {
       if (clip.end !== null && frame(clip.start) < frame(at) && frame(at) < frame(clip.end)) await deps.request("clip.split", { cwd: dir, timeline, clip: clip.id, at });
     }

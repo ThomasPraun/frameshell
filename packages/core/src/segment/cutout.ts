@@ -5,7 +5,6 @@ import { isAbsolute, join, relative, resolve, sep } from "node:path";
 import { promisify } from "node:util";
 import { ErrorCode, RpcError } from "@frameshell/protocol";
 import { type AnyClip, type MediaClip, type Transform, placementOf } from "@frameshell/schema";
-import { exists } from "../fs-util.js";
 import { runTool } from "../media/ffmpeg.js";
 import type { PixelSize } from "./segmenter.js";
 
@@ -107,14 +106,6 @@ export function cutoutTransform(photo: PixelSize, box: PixelBox, project: PixelS
     scale: (placed.scale * photoFit) / boxFit,
     opacity: placed.opacity,
   };
-}
-
-/** First `<stem>-cutout-<n>.png` (n from 1) that is not in `assets/` of `projectDir`. */
-export async function freeCutoutName(projectDir: string, stem: string): Promise<string> {
-  for (let n = 1; ; n++) {
-    const name = `${stem}-cutout-${n}.png`;
-    if (!(await exists(join(projectDir, "assets", name)))) return name;
-  }
 }
 
 /**

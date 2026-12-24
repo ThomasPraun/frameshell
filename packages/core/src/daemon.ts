@@ -70,6 +70,7 @@ import {
   subtitleWords,
   DEFAULT_TRANSCRIPTION_PROVIDER,
 } from "@frameshell/schema";
+import { clipTime, keyedValueAt, placementAt } from "@frameshell/schema/composite";
 import { parseCaptionText, readCaptionFile, resolveCaptions } from "./timeline/captions.js";
 import { runDoctor } from "./binaries/doctor.js";
 import { CreditsService, readCredits } from "./credits/service.js";
@@ -125,7 +126,8 @@ import { fullMatteSize } from "./matte/video.js";
 import { MATTE_MODEL_PIN } from "./matte/models.js";
 import { workerSegmentEngine } from "./segment/engine.js";
 import type { SegmentEngine } from "./segment/segmenter.js";
-import { checkMask, cutoutTransform, freeCutoutName, isMediaClip, renderCutout, resolveMask } from "./segment/cutout.js";
+import { MAX_REVERSED_S, freeAssetName, keysFrom, renderReversed, renderStill } from "./media/derive.js";
+import { checkMask, cutoutTransform, isMediaClip, renderCutout, resolveMask } from "./segment/cutout.js";
 import { SEGMENT_MODEL_PIN, SegmentService } from "./segment/service.js";
 import { type GallerySource, galleryReport, planGallery } from "./multicam/gallery-plan.js";
 import { projectFormat, type ProjectFormat } from "./media/format.js";
@@ -1431,6 +1433,35 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
         await settle(key, tx);
       }
     };
+  /** Media clip `id` of `timeline` and its track, for `op`; refused when it is another kind of clip or its track is locked. */
+  const mediaClipOf = (timeline: Timeline, id: string, op: string) => {
+    for (const track of timeline.tracks) {
+      if (track.kind === "subtitles") continue;
+      const clip = (track.clips as AnyClip[]).find((candidate) => candidate.id === id);
+      if (!clip) continue;
+      const invalid = (reason: string) => new RpcError(ErrorCode.InvalidOperation, `${op}: ${reason}`, { op, reason, field: "clip" });
+      if (!isMediaClip(clip)) throw invalid(`${id} is a ${clip.type} clip: only clips that play a media file directly.`);
+      if (track.locked) throw invalid(`track ${track.id} is locked: its clips cannot be changed. With the person's agreement: "frameshell track set ${track.id} --unlocked".`);
+      return { track, clip };
+    }
+    throw new RpcError(ErrorCode.ClipNotFound, `${op}: no clip "${id}" in timeline ${timeline.id}. List clip ids with "frameshell timeline show".`, { clip: id });
+  };
+  /** Import a file made for a clip into `assets/` of `dir`; its project-relative path. */
+  const importDerived = async (dir: string, made: { file: string; cleanup(): Promise<void> }): Promise<string> => {
+    try {
+      return (await media.import(dir, [made.file], "copy")).imported[0]!.asset;
+    } finally {
+      await made.cleanup();
+    }
+  };
+  /** Per-format overrides of a frame held still: the placement at clip-clock second `at` in place of the keys. */
+  const frozenFormats = (formats: NonNullable<MediaClip["formats"]>, at: number): NonNullable<MediaClip["formats"]> =>
+    Object.fromEntries(
+      Object.entries(formats).map(([id, { keys, ...own }]) => {
+        const held = Object.fromEntries(Object.entries(keys ?? {}).map(([prop, list]) => [prop, keyedValueAt(list, at)]));
+        return [id, keys ? { ...own, transform: { ...own.transform, ...held } } : own];
+      }),
+    );
   /** Results of jobs queued by {@link inJob}, by job id: a request that finds one running for its input waits it out. */
   const awaitedJobs = new Map<string, Promise<unknown>>();
   /**
@@ -2943,7 +2974,7 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
       const ffmpeg = await projectFfmpeg(dir);
       const box = await checkMask(ffmpeg, maskFile, picture);
       const stem = basename(photo.asset, extname(photo.asset));
-      const rendered = await renderCutout(ffmpeg, join(dir, ...photo.asset.split("/")), maskFile, box, await freeCutoutName(dir, stem));
+      const rendered = await renderCutout(ffmpeg, join(dir, ...photo.asset.split("/")), maskFile, box, await freeAssetName(dir, stem, "cutout", ".png"));
       let asset: string;
       try {
         asset = (await media.import(dir, [rendered.file], "copy")).imported[0]!.asset;
@@ -2982,6 +3013,132 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
         const warnings =
           dropped.length > 0 ? [`image.cutout: the photo's ${dropped.join(", ")} were not copied; the cut-out lies over the photo as its static transform places it.`] : [];
         return { ...result, asset, track: newTrack, clip: result.changes.added[0]!, warnings: [...result.warnings, ...warnings] };
+      } finally {
+        await settle(key, tx);
+      }
+    },
+    "clip.freeze": async ({ cwd, timeline, clip: clipId, at, duration }, caller) => {
+      const dir = await root(cwd);
+      const invalid = (reason: string, field: string) => new RpcError(ErrorCode.InvalidOperation, `clip.freeze: ${reason}`, { op: "clip.freeze", reason, field });
+      const { track, clip } = mediaClipOf((await loadFor(dir, timeline, caller)).timeline, clipId, "clip.freeze");
+      const { video } = await media.probe(dir, clip.asset);
+      if (track.kind !== "video" || !video || video.still) throw invalid(`${clipId} shows no moving picture to freeze.`, "clip");
+      const end = clip.start + (clip.out - clip.in) / (clip.speed ?? 1);
+      if (at < clip.start || at >= end) throw invalid(`${at} is not inside ${clipId} (${clip.start}–${Math.round(end * 1000) / 1000}).`, "at");
+      const stem = basename(clip.asset, extname(clip.asset));
+      const project = (await readEnclosingProject(dir))?.config;
+      const still = await renderStill(
+        await projectFfmpeg(dir),
+        join(dir, ...clip.asset.split("/")),
+        clipTime(clip, at),
+        video.fps ?? project?.fps ?? 30,
+        await freeAssetName(dir, stem, "frame", ".png"),
+      );
+      const asset = await importDerived(dir, still);
+      const key = authorOf(caller);
+      const next = transactions.next(key, { standalone: true });
+      const tx = transactions.isOpen(key, next) ? next : { id: next.id, label: "Freeze frame" };
+      const author = journalAuthorOf(caller);
+      const apply = async (request: OperationRequest) => {
+        const result = await timelines.apply({ root: dir, cwd, timeline, request, author, tx });
+        await transactions.applied(key, tx);
+        return result;
+      };
+      await transactions.touching(key, tx, { root: dir, timeline });
+      try {
+        const fps = project?.fps ?? 30;
+        const inside = Math.round(at * fps) > Math.round(clip.start * fps);
+        const split = inside ? await apply({ op: "clip.split", args: { clip: clipId, at } } as OperationRequest) : null;
+        const { x, y, scale, opacity } = placementAt(clip, at);
+        const content: MediaClip = {
+          id: clip.id,
+          type: "media",
+          asset,
+          start: at,
+          in: 0,
+          out: Math.max(1, Math.round(duration * fps)) / fps,
+          transform: { ...clip.transform, x, y, scale, opacity },
+          ...(clip.grade ? { grade: clip.grade } : {}),
+          ...(clip.vignette ? { vignette: clip.vignette } : {}),
+          ...(clip.grain ? { grain: clip.grain } : {}),
+          ...(clip.formats ? { formats: frozenFormats(clip.formats, clipTime(clip, at)) } : {}),
+        };
+        try {
+          const result = await apply({ op: "clip.copy", args: { content, track: track.id, start: inside ? at : clip.start, ripple: true } } as OperationRequest);
+          return { ...result, asset, clip: result.changes.added[0]! };
+        } catch (error) {
+          if (split) await timelines.revert({ root: dir, cwd, timeline, author, tx, target: split.operation.id }).catch(() => undefined);
+          throw error;
+        }
+      } finally {
+        await settle(key, tx);
+      }
+    },
+    "clip.reverse": async ({ cwd, timeline, clip: clipId }, caller, request) => {
+      const dir = await root(cwd);
+      const invalid = (reason: string, field = "clip") => new RpcError(ErrorCode.InvalidOperation, `clip.reverse: ${reason}`, { op: "clip.reverse", reason, field });
+      const { clip } = mediaClipOf((await loadFor(dir, timeline, caller)).timeline, clipId, "clip.reverse");
+      const { video, audio } = await media.probe(dir, clip.asset);
+      if (video?.still) throw invalid(`${clip.asset} is a still picture: it plays the same both ways.`);
+      if (video?.alpha) throw invalid(`${clip.asset} has transparency, which the reversed copy would lose.`);
+      const length = clip.out - clip.in;
+      if (length > MAX_REVERSED_S) throw invalid(`${clipId} plays ${Math.round(length)} s of its file; at most ${MAX_REVERSED_S} s are reversed. Split it first.`);
+      const stem = basename(clip.asset, extname(clip.asset));
+      const warnings: string[] = [];
+      if (video?.colorTransfer === "smpte2084" || video?.colorTransfer === "arib-std-b67") warnings.push(`${clip.asset} is HDR: its reversed copy has 8 bits per colour.`);
+      const rendered = await renderReversed(
+        await projectFfmpeg(dir),
+        {
+          path: join(dir, ...clip.asset.split("/")),
+          from: clip.in,
+          to: clip.out,
+          picture: video ? { width: video.width, height: video.height, fps: video.fps ?? (await readEnclosingProject(dir))?.config.fps ?? 30 } : null,
+          sound: audio !== null,
+        },
+        await freeAssetName(dir, stem, "reversed", video ? ".mp4" : ".wav"),
+        (fraction) => {
+          // The caller may be gone: its progress is then dropped.
+          try {
+            request.progress({ message: `Reversing ${stem}: ${Math.round(fraction * 100)} %` });
+          } catch {
+            // Connection closed.
+          }
+        },
+      );
+      const asset = await importDerived(dir, rendered);
+      const key = authorOf(caller);
+      const next = transactions.next(key, { standalone: true });
+      const tx = transactions.isOpen(key, next) ? next : { id: next.id, label: "Reverse clip" };
+      await transactions.touching(key, tx, { root: dir, timeline });
+      try {
+        const swap = (current: Timeline): OperationRequest => {
+          // The clip as it is now: it may have moved while the file was made, but must still play the same stretch.
+          const { track, clip: now } = mediaClipOf(current, clipId, "clip.reverse");
+          if (now.asset !== clip.asset || now.in !== clip.in || now.out !== clip.out) throw invalid(`${clipId} was changed while its reversed copy was made. Try again.`);
+          const formats = now.formats
+            ? Object.fromEntries(Object.entries(now.formats).map(([id, own]) => [id, own.keys ? { ...own, keys: keysFrom(own.keys, now.in) } : own]))
+            : undefined;
+          const reversed: MediaClip = {
+            ...now,
+            asset,
+            in: 0,
+            out: Math.round(length * 1000) / 1000,
+            ...(now.keys ? { keys: keysFrom(now.keys, now.in) } : {}),
+            ...(formats ? { formats } : {}),
+          };
+          return { op: "timeline.patch", args: { clips: [{ track: track.id, id: now.id, clip: reversed }] } };
+        };
+        const result = await timelines.apply({
+          root: dir,
+          cwd,
+          timeline,
+          request: swap((await loadFor(dir, timeline, caller)).timeline),
+          prepare: async (current) => swap(current),
+          author: journalAuthorOf(caller),
+          tx,
+        });
+        await transactions.applied(key, tx);
+        return { ...result, asset, clip: clipId, warnings: [...result.warnings, ...warnings] };
       } finally {
         await settle(key, tx);
       }

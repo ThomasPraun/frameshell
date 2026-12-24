@@ -776,6 +776,15 @@ const TrackMutedSchema = z
   .optional()
   .describe("True: the track plays no sound in export and preview, whatever its clips' (or angles' and mics') own `audio`. Default false.");
 
+/** Track lock: a guard for the person's finished work; export and preview ignore it. */
+const TrackLockedSchema = z
+  .boolean()
+  .optional()
+  .describe(
+    "True: the track's clips are finished. Operations that would change them are refused, and `cut` and ripples over every track leave the track where it is. " +
+      "Default false.",
+  );
+
 const HIDDEN = "True: the track shows no picture in export and preview (the tracks below show through); its sound still plays. Default false.";
 
 /** Video or audio track. Clips are kept sorted by `start` and never overlap. */
@@ -784,6 +793,7 @@ export const ClipTrackSchema = z.strictObject({
   kind: z.enum(["video", "audio"]),
   name: z.string().optional(),
   muted: TrackMutedSchema,
+  locked: TrackLockedSchema,
   hidden: z.boolean().optional().describe(`Video tracks only. ${HIDDEN}`),
   behind: Id.optional().describe(
     "Video tracks only (ADR 0032): id of a video track listed before this one (lower in the stack), the plate. This " +
@@ -804,6 +814,7 @@ export const ProgramTrackSchema = z.strictObject({
   kind: z.literal("program"),
   name: z.string().optional(),
   muted: TrackMutedSchema,
+  locked: TrackLockedSchema,
   hidden: z.boolean().optional().describe(HIDDEN),
   group: Id.describe("Id of the multicam group in the timeline's `groups`; one program track per group."),
   clips: z.array(ShotClipSchema).describe("Shots, sorted by `start`, never overlapping."),

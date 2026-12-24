@@ -45,6 +45,10 @@
                 "description": "True: the track plays no sound in export and preview, whatever its clips' (or angles' and mics') own `audio`. Default false.",
                 "type": "boolean"
               },
+              "locked": {
+                "description": "True: the track's clips are finished. Operations that would change them are refused, and `cut` and ripples over every track leave the track where it is. Default false.",
+                "type": "boolean"
+              },
               "hidden": {
                 "description": "Video tracks only. True: the track shows no picture in export and preview (the tracks below show through); its sound still plays. Default false.",
                 "type": "boolean"
@@ -3375,6 +3379,10 @@
               },
               "muted": {
                 "description": "True: the track plays no sound in export and preview, whatever its clips' (or angles' and mics') own `audio`. Default false.",
+                "type": "boolean"
+              },
+              "locked": {
+                "description": "True: the track's clips are finished. Operations that would change them are refused, and `cut` and ripples over every track leave the track where it is. Default false.",
                 "type": "boolean"
               },
               "hidden": {

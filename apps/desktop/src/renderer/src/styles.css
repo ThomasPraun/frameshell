@@ -2799,7 +2799,7 @@ code {
 
 .timeline-heads {
   flex: none;
-  width: 144px;
+  width: 184px;
   display: flex;
   flex-direction: column;
   border-right: 1px solid var(--line-soft);
@@ -6504,7 +6504,7 @@ button.track-head:focus-visible {
 }
 
 .program-head > button.track-head {
-  padding-right: 52px;
+  padding-right: 90px;
 }
 
 .track-toggle {
@@ -6536,6 +6536,11 @@ button.track-head:focus-visible {
 .track-toggle.on {
   opacity: 1;
   color: var(--danger);
+}
+
+/* Heard alone and locked are choices, not something missing from the film. */
+.track-toggle.on.is-choice {
+  color: var(--accent);
 }
 
 /* The prompt of a video made from an idea, readable and copyable without an agent running (#752). */

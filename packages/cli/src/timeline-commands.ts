@@ -44,10 +44,12 @@ mutations print the new revision):
            [--entry none|chars|words|line] [--keyword-color #rrggbb|none] [--keyword-scale 1-2]
   track set <track> [--name n | --clear-name] [--index n] [--follows <track>] [--preset p] [--position pos]
            [--entry none|chars|words|line] [--keyword-color #rrggbb|none] [--keyword-scale 1-2]
-           [--gap from-to … | --clear-gaps] [--muted | --unmuted] [--hidden | --shown] [--behind <plate track> | none]
+           [--gap from-to … | --clear-gaps] [--muted | --unmuted] [--hidden | --shown] [--locked | --unlocked] [--behind <plate track> | none]
            [--format <id> [--reset]]
                                --muted silences a video, audio or program track; --hidden leaves a video or
                                program track's pictures out of export and preview (its sound still plays);
+                               --locked protects the track's clips: edits to them are refused, cuts and ripples over
+                               every track leave it alone (ask the person before --unlocked);
                                --behind puts a video track's pictures behind the person in front on a lower video
                                track (export makes the plate's subject matte when missing; not in the preview yet).
                                --format <id> (a format other than the primary) sets a subtitle track's style
@@ -99,6 +101,13 @@ mutations print the new revision):
                                shape. Writes scale, x and y keys (replacing the clip's own), one transaction,
                                revert undoes it. Correct the keys with clip key or in the app. A Shoot screen
                                shot: its screen file is placed over it (muted, new track Screen zoom), then zoomed
+  clip freeze <clip> --at <seconds> [--duration 2]
+                               Hold the frame shown at that timeline time: the clip is split there and a still of it
+                               (a new PNG in assets/) goes in between, silent. What starts later on every unlocked
+                               track moves right; music playing across goes on. One transaction, revert undoes it
+  clip reverse <clip>          Play a media clip backwards, picture and sound: its stretch is written reversed as a new
+                               file in assets/ and the clip plays it, same place, length and settings. At most 10
+                               minutes of the file; revert gives the original back
   clip verify <clip> [--probes n] [--tolerance 0-255]
                                Check that a generated clip (a motion clip, any adapter with a live preview) paints
                                a pure function of time: captures --probes frames (default 12, 2 to 48) at
@@ -500,6 +509,8 @@ export const TIMELINE_OPTIONS = {
   "audio-fade-out": { type: "string" },
   muted: { type: "boolean" },
   unmuted: { type: "boolean" },
+  locked: { type: "boolean" },
+  unlocked: { type: "boolean" },
   hidden: { type: "boolean" },
   shown: { type: "boolean" },
   behind: { type: "string" },
@@ -666,7 +677,7 @@ const ALLOWED: Record<string, string[]> = {
   "timeline show": [],
   "track list": [],
   "track add": ["name", "follows", "index", "preset", "position", "entry", "keyword-color", "keyword-scale"],
-  "track set": ["name", "clear-name", "index", "follows", "preset", "position", "entry", "keyword-color", "keyword-scale", "gap", "clear-gaps", "muted", "unmuted", "hidden", "shown", "behind", "format", "reset"],
+  "track set": ["name", "clear-name", "index", "follows", "preset", "position", "entry", "keyword-color", "keyword-scale", "gap", "clear-gaps", "muted", "unmuted", "locked", "unlocked", "hidden", "shown", "behind", "format", "reset"],
   "captions set": ["text", "file", "from", "to", "replace"],
   "track remove": ["force"],
   "clip add": ["type", "source", "start", "in", "out", "duration", "speed", "gain", "muted", "audio-fade-in", "audio-fade-out", "x", "y", "scale", "opacity", "rotation", "crop-left", "crop-top", "crop-right", "crop-bottom", "props", "script-ref", "ripple", "ripple-track", "snap", "snap-window", "snap-to"],
@@ -678,6 +689,8 @@ const ALLOWED: Record<string, string[]> = {
   "clip key": ["prop", "at", "value", "ease", "remove", "clear", "snap-to", "format"],
   "clip reframe": ["format", "person", "anchor"],
   "clip zoom": ["follow", "scale", "pointer"],
+  "clip freeze": ["at", "duration"],
+  "clip reverse": [],
   "clip verify": ["probes", "tolerance"],
   "clip text-fit": ["props", "at"],
   "grade analyze": ["at", "from", "to", "samples"],
@@ -810,6 +823,8 @@ const ARITY: Record<string, [number, number]> = {
   "letterbox clear": [0, 0],
   "clip reframe": [1, 1],
   "clip zoom": [1, 1],
+  "clip freeze": [1, 1],
+  "clip reverse": [1, 1],
   "clip verify": [1, 1],
   "clip text-fit": [1, 1],
   "grade analyze": [1, 1],
@@ -1129,6 +1144,7 @@ export function parseTimelineCommand(positionals: string[], values: Values): Tim
       if (index !== undefined && (!Number.isInteger(index) || index < 0)) throw new UsageError("--index: expected an integer >= 0.");
       if (values["muted"] === true && values["unmuted"] === true) throw new UsageError("Pass --muted or --unmuted, not both.");
       if (values["hidden"] === true && values["shown"] === true) throw new UsageError("Pass --hidden or --shown, not both.");
+      if (values["locked"] === true && values["unlocked"] === true) throw new UsageError("Pass --locked or --unlocked, not both.");
       Object.assign(params, {
         track: args[0],
         name: values["clear-name"] === true ? null : str("name"),
@@ -1137,6 +1153,7 @@ export function parseTimelineCommand(positionals: string[], values: Values): Tim
         style: style(),
         gaps: gaps(),
         muted: values["muted"] === true ? true : values["unmuted"] === true ? false : undefined,
+        locked: values["locked"] === true ? true : values["unlocked"] === true ? false : undefined,
         hidden: values["hidden"] === true ? true : values["shown"] === true ? false : undefined,
         behind: str("behind") === "none" ? null : str("behind"),
         ...inFormat(),
@@ -1505,6 +1522,15 @@ export function parseTimelineCommand(positionals: string[], values: Values): Tim
       if (str("person") !== undefined && str("anchor") !== undefined) throw new UsageError("Pass --person or --anchor, not both: they are two ways to place the picture.");
       Object.assign(params, { clip: args[0], format: str("format"), person: str("person"), anchor: num("anchor") });
       break;
+    case "clip freeze":
+      method = "clip.freeze";
+      if (num("at") === undefined) throw new UsageError("`frameshell clip freeze` needs --at <seconds>: the timeline time of the frame to hold.");
+      Object.assign(params, { clip: args[0], at: num("at"), duration: num("duration") });
+      break;
+    case "clip reverse":
+      method = "clip.reverse";
+      params["clip"] = args[0];
+      break;
     case "clip zoom": {
       method = "clip.zoom";
       const follow = str("follow");
@@ -1811,6 +1837,10 @@ export async function executeTimeline(
   if (inv.method === "grade.compare") return formatGradeCompare(result as GradeCompareResult);
   if (inv.method === "clip.compare") return formatClipCompare(result as ClipCompareResult);
   if (inv.method === "track.duck") return formatTrackDuck(result as TrackDuckResult);
+  if (inv.method === "clip.freeze" || inv.method === "clip.reverse") {
+    const { asset, clip } = result as MethodResult<"clip.reverse">;
+    return `${inv.method === "clip.freeze" ? "Still" : "Reversed copy"} ${asset} · clip ${clip}\n${formatOperation(result as OperationResult)}`;
+  }
   if (inv.method === "image.cutout") {
     const { asset, track, clip } = result as MethodResult<"image.cutout">;
     return `Cut-out ${asset} · layer ${clip} on new track ${track}\n${formatOperation(result as OperationResult)}`;
@@ -2230,9 +2260,9 @@ function formatMarkers(result: MarkerListResult): string {
   return `${lines.join("\n")}\n`;
 }
 
-/** `  muted`, `  hidden`, `  behind <plate>` or several, as a track line ends; empty for a plain track. */
-function trackState(track: { muted?: true | undefined; hidden?: true | undefined; behind?: string | undefined }): string {
-  return `${track.muted ? "  muted" : ""}${track.hidden ? "  hidden" : ""}${track.behind ? `  behind ${track.behind}` : ""}`;
+/** `  muted`, `  locked`, `  hidden`, `  behind <plate>` or several, as a track line ends; empty for a plain track. */
+function trackState(track: { muted?: true | undefined; locked?: true | undefined; hidden?: true | undefined; behind?: string | undefined }): string {
+  return `${track.muted ? "  muted" : ""}${track.locked ? "  locked" : ""}${track.hidden ? "  hidden" : ""}${track.behind ? `  behind ${track.behind}` : ""}`;
 }
 
 /** A subtitle track's look as rendered, e.g. `big-keyword at the bottom`; an unknown preset is named. */

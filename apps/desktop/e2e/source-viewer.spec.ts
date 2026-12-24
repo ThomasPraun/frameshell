@@ -13,7 +13,7 @@ const TAKE = "assets/take.mp4";
 let app: ElectronApplication;
 let page: Page;
 
-const clips = () => JSON.parse(readFileSync(mainFile, "utf8")).tracks[0].clips as { asset: string; start: number; in: number; out: number }[];
+const clips = () => JSON.parse(readFileSync(mainFile, "utf8")).tracks[0].clips as { asset: string; start: number; in: number; out: number; speed?: number }[];
 const time = () => page.getByTestId("source-time");
 
 test.describe.configure({ mode: "serial" });
@@ -92,4 +92,27 @@ test("J, K and L over the preview run the timeline", async () => {
   await expect(page.getByTestId("preview-shuttle")).toHaveText("-2×");
   await page.keyboard.press("k");
   await expect(page.getByTestId("preview-shuttle")).toHaveCount(0);
+});
+
+/** Click the clip playing at second `at` on V1, the lane under V3 and V2. */
+async function clickClip(at: number, button: "left" | "right"): Promise<void> {
+  const lanes = await laidOutBox(page.locator(".timeline-scroller"));
+  const width = await page.locator(".timeline-scroller").evaluate((element) => element.scrollWidth);
+  await page.mouse.click(lanes.x + (at * width) / 60, lanes.y + 22 + 2 * 44 + 22, { button });
+}
+
+test("a clip plays backwards and one of its frames is held, from its menu", async () => {
+  await clickClip(2, "left");
+  // Half speed: 1 to 5 s, wide enough in a small window that its middle is no edge (that menu offers transitions).
+  await page.getByRole("button", { name: "0.5×" }).click();
+  await expect.poll(() => clips().find((clip) => clip.start === 1)?.speed).toBe(0.5);
+  await clickClip(3, "right");
+  await page.getByRole("menuitem", { name: "Play backwards" }).click();
+  await expect.poll(() => clips().find((clip) => clip.start === 1)?.asset, { timeout: 60_000 }).toBe("assets/take-reversed-1.mp4");
+  await clickClip(3, "right");
+  await page.getByRole("menuitem", { name: "Freeze this frame" }).click();
+  await expect.poll(() => clips().filter((clip) => clip.asset?.endsWith("-frame-1.png")).length, { timeout: 60_000 }).toBe(1);
+  await expect(page.locator(".clip-inspector")).toBeVisible();
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect.poll(() => clips().some((clip) => clip.asset?.endsWith(".png"))).toBe(false);
 });

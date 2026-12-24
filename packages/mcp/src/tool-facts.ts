@@ -44,7 +44,7 @@ const OPEN_WORLD: ReadonlySet<MethodName> = new Set<MethodName>([
 export const LONG_RUNNING: ReadonlySet<MethodName> = new Set<MethodName>([
   "render", "batch.render", "review", "analyze", "analyze.diff", "transcribe", "transcribe.verify", "transcribe.speakers",
   "voiceover.generate", "voiceover.captions", "matte.prepare", "beats.measure", "people.scan", "people.suggest",
-  "multicam.create", "multicam.gallery", "multicam.faces", "clip.reframe", "clip.verify", "clip.compare", "brand.capture",
+  "multicam.create", "multicam.gallery", "multicam.faces", "clip.reframe", "clip.reverse", "clip.verify", "clip.compare", "brand.capture",
   "model.add", "plugin.install", "music.candidates", "proposal.wait", "inbox.wait",
 ]);
 

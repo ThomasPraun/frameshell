@@ -183,6 +183,8 @@ export interface TrackRow {
   group: string | null;
   /** The track plays no sound (`track.set` `muted`). */
   muted: boolean;
+  /** The track's clips cannot be changed (`track.set` `locked`). */
+  locked: boolean;
   /** The track shows no picture (`track.set` `hidden`); its sound still plays. */
   hidden: boolean;
   /** Video tracks: id of the plate this track sits behind the person of (`track.set` `behind`, ADR 0032); null otherwise. */
@@ -336,6 +338,7 @@ export function layoutTimeline(
       followsLabel: track.follows ? (labels.get(track.follows) ?? track.follows) : null,
       group: track.kind === "program" ? (track.group ?? null) : null,
       muted: track.muted === true,
+      locked: track.locked === true,
       hidden: track.hidden === true,
       behind: track.kind === "video" ? (track.behind ?? null) : null,
       bottom: lowest,

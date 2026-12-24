@@ -2117,6 +2117,21 @@ function registerIpc(): void {
       return cut.clip;
     }),
   );
+  ipcMain.handle(Channel.timelineFreeze, (event, timeline: string, clip: string, at: number) =>
+    outcome(async () => {
+      const { project } = await requireProject(stateOf(event.sender));
+      const still = await editor.alone(() => daemon.request("clip.freeze", { cwd: project.dir, timeline: String(timeline), clip: String(clip), at: Number(at) }));
+      return still.clip;
+    }),
+  );
+  ipcMain.handle(Channel.timelineReverse, (event, timeline: string, clip: string) =>
+    outcome(async () => {
+      const { project } = await requireProject(stateOf(event.sender));
+      // Not in the edit queue: making the copy may take a minute, and the person goes on editing.
+      await editor.settle();
+      await daemon.request("clip.reverse", { cwd: project.dir, timeline: String(timeline), clip: String(clip) });
+    }),
+  );
   ipcMain.handle(Channel.timelineExportImage, (event, timeline: string) =>
     outcome(async () => {
       const state = stateOf(event.sender);

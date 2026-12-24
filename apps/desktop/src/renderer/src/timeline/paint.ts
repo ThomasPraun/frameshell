@@ -208,6 +208,8 @@ const RANGE_BAR = 3;
 const DRAGGED_ALPHA = 0.35;
 /** Clips of a hidden track are drawn faded: they play their sound but show no picture. */
 const HIDDEN_TRACK_ALPHA = 0.5;
+/** Lines over a locked track: its clips stay readable. */
+const LOCKED_HATCH_ALPHA = 0.35;
 /** Stand-in length of a diff place whose end is unknown, s (as `layout.ts` does for clips). */
 const DIFF_UNKNOWN_LENGTH_S = 2;
 /** Half the width of a key diamond, px. */
@@ -265,6 +267,11 @@ export function paintTimeline<Img>(ctx: Paint2D<Img>, input: PaintInput<Img>): {
       if (paintClip(ctx, input, row, clip, top, colors)) mediaDrawn++;
       ctx.globalAlpha = 1;
       clipsDrawn++;
+    }
+    if (row.locked) {
+      ctx.globalAlpha = LOCKED_HATCH_ALPHA;
+      paintHatch(ctx, 0, width, top, row.height, theme.textFaint);
+      ctx.globalAlpha = 1;
     }
     paintTransitions(ctx, input, row, top, t0, t1);
     if (row.lanes.length > 0) paintTurnLanes(ctx, input, row, scrollTop, t0, t1, colors);

@@ -88,10 +88,10 @@ export function duplicateEdits(copied: CopiedClips, layout: TimelineLayout, fps:
   return pasteEdits(copied, layout, at, fps);
 }
 
-/** Whether no clip of `row` is in `[from, to)`; one of unknown length may reach any later time. */
+/** Whether `row` is open to edits and no clip of it is in `[from, to)`; one of unknown length may reach any later time. */
 function hasRoom(row: TrackRow, from: number, to: number, fps: number): boolean {
   const frame = (time: number) => Math.round(time * fps);
-  return !row.clips.some((clip) => frame(clip.start) < frame(to) && (clip.kind === "timeline" && clip.problem !== null ? true : frame(clip.end) > frame(from)));
+  return !row.locked && !row.clips.some((clip) => frame(clip.start) < frame(to) && (clip.kind === "timeline" && clip.problem !== null ? true : frame(clip.end) > frame(from)));
 }
 
 /** Seconds with 3 decimals, as the daemon stores them. */

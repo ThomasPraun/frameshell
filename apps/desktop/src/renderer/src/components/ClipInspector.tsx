@@ -72,6 +72,7 @@ export function ClipInspector({ format = null, fillOf = null }: { format?: strin
   const view = useMemo(() => (stored && format ? clipsInFormat(stored, format) : stored), [stored, format]);
   const layout = useMemo(() => (view ? layoutTimeline(view) : null), [view]);
   const [error, setError] = useState<string | null>(null);
+  const [reversing, setReversing] = useState(false);
   const target = clips.length === 1 && layout ? find(layout.rows, clips[0]!) : null;
   const renders = useClipRenders(stored, useNestedViews(stored));
 
@@ -113,6 +114,14 @@ export function ClipInspector({ format = null, fillOf = null }: { format?: strin
   // Later clips of the track follow the new end, so a slower clip has room and a faster one leaves no gap.
   const setSpeed = (speed: number) =>
     send({ op: "clip.set", args: { clip: clip.id, speed, ripple: true, rippleTracks: [row.id] } }, { label: "Change speed" });
+  const reverse = () => {
+    setError(null);
+    setReversing(true);
+    window.frameshell.timeline
+      .reverse(SELECTION_TIMELINE, clip.id)
+      .catch((failure: unknown) => setError((failure as Error).message))
+      .finally(() => setReversing(false));
+  };
   const placed = row.kind === "video";
   const override = format !== null ? storedOverride(stored, clip.id, format) : null;
   // An image project has no sound (ADR 0017).
@@ -257,6 +266,9 @@ export function ClipInspector({ format = null, fillOf = null }: { format?: strin
               {speed}×
             </button>
           ))}
+          <button className="clip-inspector-button" disabled={reversing} data-tip={t.inspector.reverseTitle} data-testid="clip-reverse" onClick={reverse}>
+            {reversing ? t.inspector.reversing : t.inspector.reverse}
+          </button>
         </div>
       )}
       {audible && (

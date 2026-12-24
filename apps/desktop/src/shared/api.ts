@@ -530,6 +530,10 @@ export interface FrameshellApi {
      * right above it (`image.cutout`, ADR 0022), as one undoable step. Resolves with the new clip id.
      */
     cutOut(timeline: string, clip: string, mask: string): Promise<string>;
+    /** Hold the frame of `clip` at timeline second `at` still for 2 s (`clip.freeze`), as one undoable step. Resolves with the still's clip id. */
+    freeze(timeline: string, clip: string, at: number): Promise<string>;
+    /** Play `clip` backwards (`clip.reverse`), as one undoable step. Takes about as long as exporting it; other edits go on meanwhile. */
+    reverse(timeline: string, clip: string): Promise<void>;
     /**
      * Save the first frame of `timeline` as an image where the user picks in the OS dialog (PNG, JPEG or WebP
      * by the extension chosen), through the daemon's `frame`: the export of an image project. Resolves with the
@@ -1305,6 +1309,8 @@ export const Channel = {
   timelineAddMedia: "timeline:add-media",
   timelineAddTitle: "timeline:add-title",
   timelineCutOut: "timeline:cut-out",
+  timelineFreeze: "timeline:freeze",
+  timelineReverse: "timeline:reverse",
   timelineExportImage: "timeline:export-image",
   timelineExportHandoff: "timeline:export-handoff",
   timelineExportVideo: "timeline:export-video",

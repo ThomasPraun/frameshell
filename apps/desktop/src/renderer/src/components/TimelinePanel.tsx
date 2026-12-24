@@ -49,6 +49,8 @@ import { useClipRenders } from "../preview/useClipRenders.js";
 import { withRenders } from "../timeline/render-marks.js";
 import { canOpenFiles, openInEditor } from "../editor-opener.js";
 import { useMatteStatus } from "../preview/useSubjectMattes.js";
+import { isImagePath } from "../../../shared/image-files.js";
+import { trackSolo, useTrackSolo } from "../timeline/track-solo.js";
 import {
   SELECTION_TIMELINE,
   type SelectedScene,
@@ -1487,9 +1489,9 @@ function TimelineCanvas({
   /** Select every clip of known or unknown length (not subtitle cues): the start of a group move. */
   const selectAllClips = () => {
     const ids =
-      latest.current.layout?.rows.flatMap((row) =>
-        row.clips.map((clip) => clip.id),
-      ) ?? [];
+      latest.current.layout?.rows
+        .filter((row) => !row.locked)
+        .flatMap((row) => row.clips.map((clip) => clip.id)) ?? [];
     if (ids.length > 0) selection.selectClips(ids, "timeline");
   };
 
@@ -1659,6 +1661,10 @@ function TimelineCanvas({
       return;
     }
     const grab = grabAt(layout, state.current, at.x, at.y);
+    if (grab && isLocked(grab.clip.id) && (blade || grab.part !== "body")) {
+      onStatus({ tone: "info", text: t.timeline.trackLocked });
+      if (blade) return;
+    }
     if (grab && blade) {
       splitAt(grab.clip, bladeAt(at.x, event.altKey));
       return;
@@ -1697,6 +1703,8 @@ function TimelineCanvas({
     // Pressing a selected clip keeps the others selected until release: the press may start a drag.
     if (!toggle && !selected.has(grab.clip.id))
       selection.selectClips([grab.clip.id], "timeline");
+    // A clip of a locked track is selected, to see its settings, but never dragged.
+    if (isLocked(grab.clip.id)) return;
     gesture.current = {
       kind: "clip",
       pointer: event.pointerId,
@@ -1711,6 +1719,34 @@ function TimelineCanvas({
     };
     box.setPointerCapture(event.pointerId);
     setHover(null);
+  };
+
+  /** Whether clip `id` is on a locked track. */
+  const isLocked = (id: string) =>
+    latest.current.layout?.rows.some(
+      (row) => row.locked && row.clips.some((clip) => clip.id === id),
+    ) ?? false;
+
+  /** Hold the frame of `clip` at `at`, or play the clip backwards; both make a file first, so say what is going on. */
+  const derive = async (clip: ClipBox, at: number | null) => {
+    onStatus({
+      tone: "info",
+      text: at === null ? t.timeline.reversing : t.timeline.freezing,
+    });
+    try {
+      if (at === null) await window.frameshell.timeline.reverse(TIMELINE, clip.id);
+      else
+        selection.selectClips(
+          [await window.frameshell.timeline.freeze(TIMELINE, clip.id, at)],
+          "timeline",
+        );
+      onStatus({
+        tone: "info",
+        text: at === null ? t.timeline.reversed : t.timeline.frozen,
+      });
+    } catch (failure) {
+      onStatus({ tone: "error", text: (failure as Error).message });
+    }
   };
 
   /** Time the blade cuts at under canvas `x`: snapped like a dragged edge (Alt inverts), on the frame grid. */
@@ -2027,7 +2063,8 @@ function TimelineCanvas({
       {
         label: t.timeline.splitHere,
         separated: true,
-        disabled: splitEdit(clip, at, current.fps).length === 0,
+        disabled:
+          isLocked(clip.id) || splitEdit(clip, at, current.fps).length === 0,
         run: () => splitAt(clip, at),
       },
       item(t.timeline.splitAtPlayhead, "S", { kind: "split" }),
@@ -2068,6 +2105,27 @@ function TimelineCanvas({
                     args: { clip: box.id, muted: !clip.muted },
                   })),
                 ),
+            },
+          ]
+        : []),
+      ...(!image && clip.kind === "media" && clip.asset && !isImagePath(clip.asset)
+        ? [
+            ...(current.layout?.rows.some(
+              (row) => row.kind === "video" && row.clips.includes(clip),
+            )
+              ? [
+                  {
+                    label: t.timeline.freezeHere,
+                    separated: true,
+                    disabled: isLocked(clip.id),
+                    run: () => void derive(clip, at),
+                  },
+                ]
+              : []),
+            {
+              label: t.timeline.reverseClip,
+              disabled: isLocked(clip.id),
+              run: () => void derive(clip, null),
             },
           ]
         : []),
@@ -2163,10 +2221,10 @@ function TimelineCanvas({
     run: () => addSubtitles(),
   });
 
-  /** Mute or hide a track, or turn it back: the header switches and menu. */
+  /** Mute, hide or lock a track, or turn it back: the header switches and menu. */
   const setTrack = (
     row: TrackRow,
-    change: { muted: boolean } | { hidden: boolean },
+    change: { muted: boolean } | { hidden: boolean } | { locked: boolean },
   ) => send([{ op: "track.set", args: { track: row.id, ...change } }]);
 
   /** Add a video or audio track on top of the stack. */
@@ -2248,6 +2306,26 @@ function TimelineCanvas({
               {
                 label: row.hidden ? t.timeline.showTrack : t.timeline.hideTrack,
                 run: () => setTrack(row, { hidden: !row.hidden }),
+              },
+            ]
+          : []),
+        ...(row.kind !== "subtitles" && !image
+          ? [
+              {
+                label: trackSolo.get().has(row.id)
+                  ? t.timeline.unsoloTrack
+                  : t.timeline.soloTrack,
+                run: () => trackSolo.toggle(row.id),
+              },
+            ]
+          : []),
+        ...(row.kind !== "subtitles"
+          ? [
+              {
+                label: row.locked
+                  ? t.timeline.unlockTrack
+                  : t.timeline.lockTrack,
+                run: () => setTrack(row, { locked: !row.locked }),
               },
             ]
           : []),
@@ -2505,7 +2583,16 @@ function TimelineCanvas({
               {t.timeline.scenes}
             </div>
           )}
-          <div className="timeline-heads-rows">
+          <div
+            className="timeline-heads-rows"
+            // Focus on a switch out of sight makes the browser scroll this box: the lanes scroll instead, heads follow.
+            onScroll={(event) => {
+              const by = event.currentTarget.scrollTop;
+              if (by === 0) return;
+              event.currentTarget.scrollTop = 0;
+              scroller.current?.scrollBy(0, by);
+            }}
+          >
             <div ref={heads}>
               {layout?.rows.map((row) =>
                 row.kind === "program" ? (
@@ -2803,9 +2890,9 @@ function TrackState({ matte }: { matte: MatteBadge | null }) {
 }
 
 /**
- * Sound and picture switches of a track header, always shown: lit while the track is muted or hidden, a click turns
- * them (`track.set`, the same as the header menu). Sound on every clip track (not in image projects), picture on
- * video and program tracks.
+ * Switches of a track header, always shown: sound, heard alone, picture and lock, lit while in force; a click turns
+ * them, the same as the header menu. All are `track.set` but heard alone, which only the preview knows. Sound on every
+ * clip track (not in image projects), picture on video and program tracks, lock on every clip track.
  */
 function TrackToggles({
   row,
@@ -2815,12 +2902,15 @@ function TrackToggles({
 }: {
   row: TrackRow;
   image: boolean;
-  onSet: (change: { muted: boolean } | { hidden: boolean }) => void;
+  onSet: (
+    change: { muted: boolean } | { hidden: boolean } | { locked: boolean },
+  ) => void;
   style?: React.CSSProperties;
 }) {
   const sound = row.kind !== "subtitles" && !image;
   const picture = row.kind === "video" || row.kind === "program";
-  if (!sound && !picture) return null;
+  const alone = useTrackSolo().has(row.id);
+  if (row.kind === "subtitles") return null;
   return (
     <span
       className="track-toggles"
@@ -2828,6 +2918,8 @@ function TrackToggles({
       data-testid="track-toggles"
       data-muted={row.muted}
       data-hidden={row.hidden}
+      data-locked={row.locked}
+      data-solo={alone}
     >
       {sound && (
         <button
@@ -2864,6 +2956,27 @@ function TrackToggles({
                 strokeLinecap="round"
               />
             )}
+          </svg>
+        </button>
+      )}
+      {sound && (
+        <button
+          type="button"
+          className={`track-toggle is-choice${alone ? " on" : ""}`}
+          aria-label={t.timeline.soloTrack}
+          aria-pressed={alone}
+          data-tip={t.timeline.soloToggle(alone)}
+          data-testid="track-solo"
+          onClick={() => trackSolo.toggle(row.id)}
+        >
+          <svg viewBox="0 0 16 16" aria-hidden="true">
+            <path
+              d="M2.5 10V8a5.5 5.5 0 0 1 11 0v2M2.5 9.5h2v4h-2zM11.5 9.5h2v4h-2z"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.4"
+              strokeLinejoin="round"
+            />
           </svg>
         </button>
       )}
@@ -2906,6 +3019,30 @@ function TrackToggles({
           </svg>
         </button>
       )}
+      <button
+        type="button"
+        className={`track-toggle is-choice${row.locked ? " on" : ""}`}
+        aria-label={t.timeline.lockTrack}
+        aria-pressed={row.locked}
+        data-tip={t.timeline.lockToggle(row.locked)}
+        data-testid="track-lock"
+        onClick={() => onSet({ locked: !row.locked })}
+      >
+        <svg viewBox="0 0 16 16" aria-hidden="true">
+          <path
+            d={
+              row.locked
+                ? "M3.5 7.5h9v6h-9zM5.5 7.5V5a2.5 2.5 0 0 1 5 0v2.5"
+                : "M3.5 7.5h9v6h-9zM5.5 7.5V5a2.5 2.5 0 0 1 4.8-1"
+            }
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.4"
+            strokeLinejoin="round"
+            strokeLinecap="round"
+          />
+        </svg>
+      </button>
     </span>
   );
 }

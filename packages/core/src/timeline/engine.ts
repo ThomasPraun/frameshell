@@ -9,6 +9,7 @@ import {
 } from "@frameshell/protocol";
 import { win32 } from "node:path";
 import { basename, normalize } from "node:path/posix";
+import { isDeepStrictEqual } from "node:util";
 import {
   type Angle,
   type AdapterClip,
@@ -354,7 +355,7 @@ class Edit {
     const track = this.track(args.track);
     if (args.format !== undefined) return this.trackSetInFormat(track, args.format, args);
     if (args.reset !== undefined) throw this.invalid("`reset` drops a format's override: give `format` too.", { field: "reset" });
-    const { name, follows, style, gaps, index, muted, hidden, behind } = args;
+    const { name, follows, style, gaps, index, muted, locked, hidden, behind } = args;
     if (
       name === undefined &&
       follows === undefined &&
@@ -362,15 +363,19 @@ class Edit {
       gaps === undefined &&
       index === undefined &&
       muted === undefined &&
+      locked === undefined &&
       hidden === undefined &&
       behind === undefined
     ) {
       throw this.invalid("nothing to change.", {
-        hint: "Pass `name` or `index`, `muted` or `hidden` for clip and program tracks, `behind` for video tracks, or for subtitle tracks `follows`, `style` or `gaps`.",
+        hint: "Pass `name` or `index`, `muted`, `hidden` or `locked` for clip and program tracks, `behind` for video tracks, or for subtitle tracks `follows`, `style` or `gaps`.",
       });
     }
     if (track.kind !== "subtitles") this.refuseSubtitleFields(args);
     if (track.kind === "subtitles" && muted !== undefined) throw this.invalid("subtitle tracks have no sound to mute.", { field: "muted" });
+    if (track.kind === "subtitles" && locked !== undefined) {
+      throw this.invalid("subtitle tracks hold no clips to lock; `locked` is for video, audio and program tracks.", { field: "locked" });
+    }
     if ((track.kind === "subtitles" || track.kind === "audio") && hidden !== undefined) {
       throw this.invalid(`${track.kind} tracks have no picture to hide; \`hidden\` is for video and program tracks.`, { field: "hidden" });
     }
@@ -381,6 +386,8 @@ class Edit {
       // Stored only while true: an unmuted, shown track looks as it did before the fields existed.
       if (muted === true) track.muted = true;
       else if (muted === false) delete track.muted;
+      if (locked === true) track.locked = true;
+      else if (locked === false) delete track.locked;
       if (track.kind !== "audio") {
         if (hidden === true) track.hidden = true;
         else if (hidden === false) delete track.hidden;
@@ -421,7 +428,7 @@ class Edit {
         field: "format",
       });
     }
-    const shared = (["name", "follows", "gaps", "index", "muted", "hidden", "behind"] as const).filter((field) => args[field] !== undefined);
+    const shared = (["name", "follows", "gaps", "index", "muted", "locked", "hidden", "behind"] as const).filter((field) => args[field] !== undefined);
     if (shared.length > 0) {
       throw this.invalid(`${shared.map((field) => `\`${field}\``).join(", ")} ${shared.length > 1 ? "are" : "is"} shared by every format; set it without \`format\`.`, {
         field: shared[0]!,
@@ -838,12 +845,12 @@ class Edit {
   }
 
   /**
-   * Tracks a `ripple` moves: every clip track, or the `rippleTracks` named
+   * Tracks a `ripple` moves: every unlocked clip track, or the `rippleTracks` named
    * plus `own` (the edited clip's track). `rippleTracks` without `ripple` is
    * refused rather than ignored.
    */
   rippleScope(args: { ripple?: boolean | undefined; rippleTracks?: string[] | undefined }, own: AnyClipTrack): AnyClipTrack[] {
-    if (args.rippleTracks === undefined) return this.clipTracks();
+    if (args.rippleTracks === undefined) return this.openTracks();
     if (args.ripple !== true) throw this.invalid("`rippleTracks` needs `ripple: true`.", { field: "rippleTracks" });
     const named = new Set<Track>(args.rippleTracks.map((id) => this.clipTrack(id)));
     named.add(own);
@@ -1356,7 +1363,7 @@ class Edit {
 
   async cut(args: OperationArgs<"cut">): Promise<void> {
     const g = this.grid;
-    const tracks = args.tracks ? args.tracks.map((id) => this.clipTrack(id)) : this.clipTracks();
+    const tracks = args.tracks ? args.tracks.map((id) => this.clipTrack(id)) : this.openTracks();
     if (g.frame(args.to) <= g.frame(args.from)) {
       throw this.invalid(`\`to\` (${g.snap(args.to)}) must be after \`from\` (${g.snap(args.from)}) by at least one frame.`, {
         field: "to",
@@ -1444,7 +1451,7 @@ class Edit {
 
   /** Video and audio tracks a transition op targets: `names`, else every one. Program tracks are skipped with a warning. */
   transitionTargets(names: readonly string[] | undefined): ClipTrack[] {
-    const tracks = names ? names.map((id) => this.clipTrack(id)) : this.clipTracks();
+    const tracks = names ? names.map((id) => this.clipTrack(id)) : this.openTracks();
     const skipped = tracks.filter((track) => track.kind === "program");
     if (skipped.length > 0) {
       this.warnings.push(
@@ -2770,10 +2777,10 @@ class Edit {
     });
   }
 
-  /** True when `tracks` are every video, audio and program track: only then do markers ripple with them. */
+  /** True when `tracks` are every unlocked video, audio and program track: only then do markers ripple with them. */
   coversClipTracks(tracks: readonly AnyClipTrack[]): boolean {
     const named = new Set(tracks);
-    return this.clipTracks().every((track) => named.has(track));
+    return this.openTracks().every((track) => named.has(track));
   }
 
   /**
@@ -2846,6 +2853,7 @@ class Edit {
     this.clearStaleBehind();
     this.clearOrphanTempo();
     for (const track of this.draft.tracks) if (track.kind !== "subtitles") sortClips(track);
+    this.checkLocks();
     if (this.draft.markers) sortMarkers(this.draft.markers);
     if (this.draft.markers?.length === 0) delete this.draft.markers;
     const forward = diffTimelines(this.before, this.draft);
@@ -3263,6 +3271,25 @@ class Edit {
   /** Video, audio and program tracks, in stacking order. */
   clipTracks(): AnyClipTrack[] {
     return this.draft.tracks.filter((track): track is AnyClipTrack => track.kind !== "subtitles");
+  }
+
+  /** {@link Edit.clipTracks} that are not locked: what an operation over "every track" reaches. */
+  openTracks(): AnyClipTrack[] {
+    return this.clipTracks().filter((track) => track.locked !== true);
+  }
+
+  /** Refuse an operation that changed, moved or removed clips of a locked track. Patches pass: they undo and redo. */
+  checkLocks(): void {
+    if (this.op === "timeline.patch") return;
+    for (const before of this.before.tracks) {
+      if (before.kind === "subtitles" || before.locked !== true) continue;
+      const after = this.draft.tracks.find((track) => track.id === before.id);
+      if (after && after.kind !== "subtitles" && isDeepStrictEqual(after.clips, before.clips)) continue;
+      throw this.invalid(`track ${before.id}${before.name ? ` ("${before.name}")` : ""} is locked: its clips cannot be changed.`, {
+        field: "track",
+        hint: `A person locked it to protect it. With their agreement: \`frameshell track set ${before.id} --unlocked\`.`,
+      });
+    }
   }
 
   /** Video and audio tracks, in stacking order. */

@@ -286,6 +286,13 @@ export const operationArgs = {
           "already says it. A cue that overlaps one is hidden whole. Replaces the track's gaps; `[]` clears them.",
       ),
     muted: z.boolean().optional().describe("Video, audio and program tracks: true silences the whole track in export and preview; false plays it again."),
+    locked: z
+      .boolean()
+      .optional()
+      .describe(
+        "Video, audio and program tracks: true protects the track's clips: operations that would change them are refused, and `cut` " +
+          "and `ripple` over every track leave it where it is. false opens it again. A person usually locks a track they finished: ask before unlocking it.",
+      ),
     hidden: z
       .boolean()
       .optional()
@@ -1361,6 +1368,9 @@ const ProgramGroupSchema = z.string().optional().describe("Program tracks: id of
 /** Track mute in track views, as stored. */
 const TrackMutedViewSchema = z.literal(true).optional().describe("True: the track plays no sound (`track.set` `muted`); absent otherwise.");
 
+/** Track lock in track views, as stored. */
+const TrackLockedViewSchema = z.literal(true).optional().describe("True: the track's clips cannot be changed until it is unlocked (`track.set` `locked`); absent otherwise.");
+
 /** Track hide in track views, as stored. */
 const TrackHiddenViewSchema = z.literal(true).optional().describe("True: the track shows no picture, its sound still plays (`track.set` `hidden`); absent otherwise.");
 
@@ -1379,6 +1389,7 @@ export type TrackSummary = {
   group?: string | undefined;
   style?: { preset?: string | undefined; position?: "top" | "center" | "bottom" | undefined; speakerNames?: boolean | undefined; [key: string]: unknown } | undefined;
   muted?: true | undefined;
+  locked?: true | undefined;
   hidden?: true | undefined;
   behind?: string | undefined;
   clips: number;
@@ -1397,6 +1408,7 @@ export const TrackSummarySchema: z.ZodType<TrackSummary> = z.object({
   group: ProgramGroupSchema,
   style: StoredStyleSchema,
   muted: TrackMutedViewSchema,
+  locked: TrackLockedViewSchema,
   hidden: TrackHiddenViewSchema,
   behind: TrackBehindViewSchema,
   clips: z.int().describe("Number of clips (shots on a program track); 0 for subtitle tracks."),
@@ -1450,6 +1462,7 @@ export const TimelineViewSchema = z.object({
       group: ProgramGroupSchema,
       style: StoredStyleSchema,
       muted: TrackMutedViewSchema,
+  locked: TrackLockedViewSchema,
       hidden: TrackHiddenViewSchema,
       behind: TrackBehindViewSchema,
       phrases: z.array(CaptionPhraseSchema).optional().describe("Subtitle tracks: hand-chunked phrases as stored (`captions.set`); absent when none."),

@@ -302,12 +302,12 @@ export interface CommandContext {
  *   clip's range from its own track (exact, no energy snapping: the edges are
  *   existing edit points), latest first so earlier ranges stay put.
  *
- * Clips of unknown length are skipped by all but `delete` without ripple.
+ * Clips of unknown length are skipped by all but `delete` without ripple, clips of locked tracks by all.
  */
 export function commandEdits(command: EditCommand, context: CommandContext): TimelineEdit[] {
   const { layout, selected, playhead, fps } = context;
   const chosen = new Set(selected);
-  const boxes = layout.rows.flatMap((row) => row.clips.map((clip) => ({ row, clip })));
+  const boxes = layout.rows.filter((row) => !row.locked).flatMap((row) => row.clips.map((clip) => ({ row, clip })));
   const picked = boxes.filter(({ clip }) => chosen.has(clip.id));
   const known = picked.filter(({ clip }) => !clip.problem);
   const frame = (time: number) => Math.round(time * fps);
@@ -371,7 +371,7 @@ export interface Gap {
  */
 export function gapAt(layout: TimelineLayout, y: number, time: number): Gap | null {
   const row = layout.rows.find((candidate) => y >= candidate.top && y < candidate.top + candidate.height);
-  if (!row || (row.kind !== "video" && row.kind !== "audio")) return null;
+  if (!row || row.locked || (row.kind !== "video" && row.kind !== "audio")) return null;
   if (row.clips.some((clip) => clip.start <= time && time < clip.end)) return null;
   const before = row.clips.filter((clip) => clip.end <= time);
   const after = row.clips.filter((clip) => clip.start > time);

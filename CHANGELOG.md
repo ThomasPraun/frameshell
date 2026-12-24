@@ -167,6 +167,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   marked stretch goes on the timeline with a drag, at the end of its track, or at the playhead, moving what follows.
 - Media view in the sidebar: the project's media as thumbnails, with search and Import.
 - J, K and L play the timeline or a source backwards, stop it and play it, faster with each press.
+- Freeze a frame and play a clip backwards, from a clip's right-click menu, `clip freeze` and `clip reverse`; the new
+  files go into `assets/`, the source is never changed (ADR 0056).
+- Lock a track so nothing on it changes by mistake, and listen to one track alone in the preview, from its header;
+  `track set --locked` (ADR 0056).
 
 ### Changed
 
