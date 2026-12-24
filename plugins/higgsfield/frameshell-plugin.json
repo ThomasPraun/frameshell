@@ -1,0 +1,12 @@
+{
+  "$schema": "https://frameshell.dev/schema/v1/plugin.json",
+  "name": "@frameshell/higgsfield",
+  "version": "0.1.0",
+  "apiVersion": "1",
+  "main": "dist/index.js",
+  "description": "Paid video generation provider: the video models of the Higgsfield API with your own key from HIGGSFIELD_API_KEY (ADR 0054).",
+  "contributes": {
+    "generationProviders": ["higgsfield-api"],
+    "skills": ["skills/higgsfield/SKILL.md"]
+  }
+}

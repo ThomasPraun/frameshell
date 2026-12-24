@@ -263,6 +263,17 @@ export {
   parseCreditsFile,
 } from "./credits.js";
 export {
+  GENERATIONS_FILE,
+  GENERATIONS_SCHEMA_URL,
+  GENERATION_NAME,
+  type GenerationRecord,
+  GenerationRecordSchema,
+  GenerationReferenceKindSchema,
+  type GenerationsFile,
+  createGenerationsFile,
+  parseGenerationsFile,
+} from "./generations.js";
+export {
   BRAND_COLOR_ROLES,
   BRAND_DIR,
   BRAND_FILE,

@@ -4,6 +4,7 @@ import type { PluginInfo } from "@frameshell/protocol";
 import {
   type ClipAdapter,
   type ExportPreset,
+  type GenerationProvider,
   PLUGIN_API_VERSION,
   type PluginApi,
   type PluginCommand,
@@ -28,6 +29,7 @@ export interface LoadedPlugin {
   clipTypes: Map<string, ClipAdapter>;
   transcriptionProviders: Map<string, TranscriptionProvider>;
   speechProviders: Map<string, SpeechProvider>;
+  generationProviders: Map<string, GenerationProvider>;
 }
 
 /**
@@ -84,6 +86,7 @@ export async function loadPlugin(dir: string, name: string, pin: string, project
     clipTypes: new Map(),
     transcriptionProviders: new Map(),
     speechProviders: new Map(),
+    generationProviders: new Map(),
   };
   try {
     const manifest = await readManifest(dir, name);
@@ -103,6 +106,7 @@ export async function loadPlugin(dir: string, name: string, pin: string, project
     plugin.clipTypes.clear();
     plugin.transcriptionProviders.clear();
     plugin.speechProviders.clear();
+    plugin.generationProviders.clear();
   }
   return plugin;
 }
@@ -157,6 +161,13 @@ async function activate(plugin: LoadedPlugin, manifest: PluginManifest, dir: str
       }
       plugin.speechProviders.set(provider.id, provider);
     },
+    registerGenerationProvider(provider) {
+      guard("generation provider", provider?.id, declared.generationProviders, plugin.generationProviders);
+      for (const name of ["models", "estimate", "submit", "status"] as const) {
+        if (typeof provider[name] !== "function") throw new PluginLoadError(`generation provider "${provider.id}" has no ${name}() function`);
+      }
+      plugin.generationProviders.set(provider.id, provider);
+    },
     refreshRenders() {
       // Never throws into the plugin: a refresh is a hint, and its failures surface as render states.
       try {
@@ -177,6 +188,7 @@ async function activate(plugin: LoadedPlugin, manifest: PluginManifest, dir: str
     ...declared.clipTypes.filter((id) => !plugin.clipTypes.has(id)).map((id) => `clip type "${id}"`),
     ...declared.transcriptionProviders.filter((id) => !plugin.transcriptionProviders.has(id)).map((id) => `transcription provider "${id}"`),
     ...declared.speechProviders.filter((id) => !plugin.speechProviders.has(id)).map((id) => `speech provider "${id}"`),
+    ...declared.generationProviders.filter((id) => !plugin.generationProviders.has(id)).map((id) => `generation provider "${id}"`),
   ];
   if (missing.length > 0) throw new PluginLoadError(`declares but never registered: ${missing.join(", ")}`);
 }

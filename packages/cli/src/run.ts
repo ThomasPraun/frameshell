@@ -39,6 +39,7 @@ import { MODEL_FLAGS, MODEL_USAGE, type ModelInvocation, executeModel, parseMode
 import { BEATS_FLAGS, BEATS_USAGE, type BeatsInvocation, executeBeats, parseBeats } from "./beats-commands.js";
 import { BRAND_FLAGS, BRAND_USAGE, type BrandInvocation, executeBrand, parseBrand } from "./brand-commands.js";
 import { VOICEOVER_FLAGS, VOICEOVER_USAGE, type VoiceoverInvocation, executeVoiceover, parseVoiceover, shellWord } from "./voiceover-commands.js";
+import { GENERATION_FLAGS, GENERATION_USAGE, type GenerationInvocation, executeGeneration, parseGeneration } from "./generation-commands.js";
 import { SOUND_FLAGS, SOUND_USAGE, type SoundInvocation, executeSound, parseSound } from "./sound-commands.js";
 import { JOB_FLAGS, JOB_USAGE, type JobInvocation, executeJob, formatJob, parseJob } from "./job-commands.js";
 import { STYLE_FLAGS, STYLE_USAGE, type StyleInvocation, executeStyle, parseStyle } from "./style-commands.js";
@@ -167,7 +168,7 @@ ${REVIEW_USAGE}${ANALYZE_USAGE}  inspect --at <s> (--point <x,y> | --px <X,Y>) [
                                0 accepted (or nothing to wait for), 3 rejected, 4 stale, 5 aborted, 6 still
                                pending after the timeout (run it again)
   proposal diff [--tx id]      Clips the open proposal adds, removes, moves or changes, per timeline
-${JOB_USAGE}${PEOPLE_USAGE}${SHOOT_USAGE}${VOICEOVER_USAGE}${SOUND_USAGE}${BEATS_USAGE}${STYLE_USAGE}${BRAND_USAGE}  matte <asset>                Compute the subject matte of a video (who is in front, frame by frame), locally,
+${JOB_USAGE}${PEOPLE_USAGE}${SHOOT_USAGE}${VOICEOVER_USAGE}${GENERATION_USAGE}${SOUND_USAGE}${BEATS_USAGE}${STYLE_USAGE}${BRAND_USAGE}  matte <asset>                Compute the subject matte of a video (who is in front, frame by frame), locally,
                                and print its path: a grayscale video in .frameshell/cache/mattes/, white = the
                                person. Once per file content; estimated 2 min per minute of video. First run
                                downloads 0.5 MB (plus ONNX Runtime, 33 MB, if face detection never ran)
@@ -203,13 +204,13 @@ Options:
   --version    Show the CLI version
 `;
 
-const BUILTINS = new Set(["init", "status", "doctor", "import", "credits", "gc", "job", "plugin", "transcribe", "render", "frame", "cover", "review", "analyze", "inspect", "script", "proposal", "people", "shoot", "voiceover", "sound", "beats", "matte", "style", "brand", "skill", "model", "format", "batch", "export", ...TIMELINE_COMMANDS]);
+const BUILTINS = new Set(["init", "status", "doctor", "import", "credits", "gc", "job", "plugin", "transcribe", "render", "frame", "cover", "review", "analyze", "inspect", "script", "proposal", "people", "shoot", "voiceover", "generation", "sound", "beats", "matte", "style", "brand", "skill", "model", "format", "batch", "export", ...TIMELINE_COMMANDS]);
 
 /** Flags every command accepts. */
 export const GLOBAL_FLAGS = ["json", "trust", "help", "version"] as const;
 
 /** Options the parser knows that no timeline command takes (the timeline ones are in `TIMELINE_OPTIONS`). */
-const NON_TIMELINE_FLAGS = ["install", "reprobe", "link", "wait", "no-skill", "no-verify", "quality", "provider", "model", "language", "verify", "speakers", "people", "point", "px", "timeout", "tx", "angle", "face", "on-screen", "onscreen", "reject", "segment", "scene", "recorded-at", "undo", "restore", "dtw", "lines", "tempo", "confirmation", "formats", "rows", "failed", "review", "active", "size", ...PROVENANCE_FLAGS, "cover-frame", "cover-text", "cover-at", "cover-color", "loop", "bars", "sections", "chords", "accents", "no-place", "range", "sheets", "platform", "every", "crop-at", "pop", "onion", "reset-edits", "variant", "seed", "pitch", "length", "role", "tier", "cuts", "which", "typing", "rate", "lag", "max-lag", "snapshots", "no-speech", "no-faces", "full", "from-analysis", "only", "absolute-paths"] as const;
+const NON_TIMELINE_FLAGS = ["install", "reprobe", "link", "wait", "no-skill", "no-verify", "quality", "provider", "model", "language", "verify", "speakers", "people", "point", "px", "timeout", "tx", "angle", "face", "on-screen", "onscreen", "reject", "segment", "scene", "recorded-at", "undo", "restore", "dtw", "lines", "tempo", "confirmation", "formats", "rows", "failed", "review", "active", "size", ...PROVENANCE_FLAGS, "cover-frame", "cover-text", "cover-at", "cover-color", "loop", "bars", "sections", "chords", "accents", "no-place", "range", "sheets", "platform", "every", "crop-at", "pop", "onion", "reset-edits", "variant", "seed", "pitch", "length", "role", "tier", "cuts", "which", "typing", "rate", "prompt", "prompt-file", "resolution", "reference", "lag", "max-lag", "snapshots", "no-speech", "no-faces", "full", "from-analysis", "only", "absolute-paths"] as const;
 
 /** Flags each built-in, non-timeline command takes besides {@link GLOBAL_FLAGS}; enforced when parsing. */
 const BUILTIN_FLAGS: Record<string, readonly string[]> = {
@@ -240,6 +241,7 @@ const BUILTIN_FLAGS: Record<string, readonly string[]> = {
   ...SHOOT_FLAGS,
   ...MODEL_FLAGS,
   ...VOICEOVER_FLAGS,
+  ...GENERATION_FLAGS,
   ...SOUND_FLAGS,
   ...BEATS_FLAGS,
   ...BRAND_FLAGS,
@@ -313,6 +315,7 @@ type Invocation =
   | ShootInvocation
   | ModelInvocation
   | VoiceoverInvocation
+  | GenerationInvocation
   | SoundInvocation
   | BeatsInvocation
   | BrandInvocation
@@ -399,6 +402,10 @@ export async function runCli(argv: string[], io: CliIo): Promise<number> {
           restore: { type: "boolean", default: false },
           dtw: { type: "string" },
           confirmation: { type: "string" },
+          prompt: { type: "string" },
+          "prompt-file": { type: "string" },
+          resolution: { type: "string" },
+          reference: { type: "string", multiple: true },
           lines: { type: "string" },
           tempo: { type: "string" },
           variant: { type: "string" },
@@ -520,7 +527,7 @@ export async function runCli(argv: string[], io: CliIo): Promise<number> {
 function checkBuiltinFlags(positionals: string[], values: Record<string, unknown>): void {
   const [command, sub] = positionals;
   // `credits` alone checks; `credits set` records.
-  const key = command === "credits" ? (sub === "set" ? "credits set" : "credits") : command === "plugin" || command === "script" || command === "proposal" || command === "people" || command === "shoot" || command === "voiceover" || command === "sound" || command === "beats" || command === "style" || command === "job" || command === "brand" || command === "skill" || command === "model" || command === "format" || command === "export" || (command === "review" && (sub === "require" || sub === "waive")) ? `${command} ${sub ?? ""}` : command!;
+  const key = command === "credits" ? (sub === "set" ? "credits set" : "credits") : command === "plugin" || command === "script" || command === "proposal" || command === "people" || command === "shoot" || command === "voiceover" || command === "generation" || command === "sound" || command === "beats" || command === "style" || command === "job" || command === "brand" || command === "skill" || command === "model" || command === "format" || command === "export" || (command === "review" && (sub === "require" || sub === "waive")) ? `${command} ${sub ?? ""}` : command!;
   if (TIMELINE_COMMANDS.has(command!)) {
     // Timeline flags are checked per command by `parseTimelineCommand`; these belong to other commands.
     const foreign = NON_TIMELINE_FLAGS.filter((flag) => values[flag] !== undefined && values[flag] !== false);
@@ -603,6 +610,10 @@ function parseBuiltin(
     lines?: string | undefined;
     tempo?: string | undefined;
     confirmation?: string | undefined;
+    prompt?: string | undefined;
+    "prompt-file"?: string | undefined;
+    resolution?: string | undefined;
+    reference?: string[] | undefined;
     bpm?: string | undefined;
     variant?: string | undefined;
     seed?: string | undefined;
@@ -667,6 +678,7 @@ function parseBuiltin(
 ): Invocation | null {
   const [command, ...rest] = positionals;
   if (command === "voiceover") return parseVoiceover(rest, options);
+  if (command === "generation") return parseGeneration(rest, options);
   if (command === "sound") return parseSound(rest, options);
   if (command === "beats") return parseBeats(rest, options);
   if (command === "people") return parsePeople(rest, options);
@@ -1053,6 +1065,13 @@ async function execute(conn: DaemonConnection, inv: Invocation, flags: Flags, io
     case "brand.importFigma":
     case "brand.show":
       return executeBrand(conn, inv, cwd, flags.json, flags.json ? undefined : progressPrinter(io));
+    case "generation.list":
+      return executeGeneration(conn, inv, cwd, flags.json);
+    case "generation.models":
+    case "generation.create":
+    case "generation.resume":
+      await settleTrust(conn, flags, io);
+      return executeGeneration(conn, inv, cwd, flags.json);
     case "voiceover.place":
       return executeVoiceover(conn, inv, cwd, flags.json, undefined);
     case "voiceover.generate":
@@ -1820,6 +1839,7 @@ function formatContributions(plugin: PluginInfo, indent: string): string {
     ["clip types", c.clipTypes],
     ["transcription providers", c.transcriptionProviders],
     ["speech providers", c.speechProviders],
+    ["generation providers", c.generationProviders],
     ["skills", c.skills],
   ];
   return rows

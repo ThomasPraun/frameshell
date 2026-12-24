@@ -19,7 +19,9 @@ const pluginDirs: PluginDir[] = readdirSync(PLUGINS_DIR, { withFileTypes: true }
   .filter((entry) => entry.isDirectory())
   .map((entry) => ({ dir: entry.name, manifest: JSON.parse(readFileSync(join(PLUGINS_DIR, entry.name, "frameshell-plugin.json"), "utf8")) }));
 
-const CONTRIBUTION = { "clip-adapter": "clipTypes", "transcription-provider": "transcriptionProviders", "speech-provider": "speechProviders" } as const;
+const CONTRIBUTION = { "clip-adapter": "clipTypes", "transcription-provider": "transcriptionProviders", "speech-provider": "speechProviders", "generation-provider": "generationProviders" } as const;
+const CONTRIBUTIONS: readonly string[] = Object.values(CONTRIBUTION);
+const needsKey = (kind: string) => kind.endsWith("-key");
 
 describe("official plugin table", () => {
   it("has an entry for every plugin directory and no other", () => {
@@ -34,7 +36,7 @@ describe("official plugin table", () => {
       expect(entry.name).toBe(pkg.name);
       expect([...entry.provides].sort()).toEqual([...(manifest.contributes[CONTRIBUTION[entry.kind]] ?? [])].sort());
       for (const [field, ids] of Object.entries(manifest.contributes)) {
-        if (field !== CONTRIBUTION[entry.kind] && (field === "clipTypes" || field === "transcriptionProviders" || field === "speechProviders")) expect(ids, `${manifest.name} ${field}`).toEqual([]);
+        if (field !== CONTRIBUTION[entry.kind] && CONTRIBUTIONS.includes(field)) expect(ids, `${manifest.name} ${field}`).toEqual([]);
       }
     }
   });
@@ -68,13 +70,13 @@ describe("official plugin table", () => {
     }
   });
 
-  it("names the key variable the OpenAI plugins read and the Blender versions the manifest supports", () => {
-    for (const plugin of OFFICIAL_PLUGINS.filter((candidate) => candidate.need.kind === "openai-key")) {
+  it("names the key variable each cloud plugin reads and the Blender versions the manifest supports", () => {
+    for (const plugin of OFFICIAL_PLUGINS.filter((candidate) => needsKey(candidate.need.kind))) {
       const source = readFileSync(join(PLUGINS_DIR, plugin.name.replace("@frameshell/", ""), "src", "provider.ts"), "utf8");
       expect(plugin.need.variable, plugin.name).toBe(/export const KEY_VARIABLE = "([^"]+)"/.exec(source)![1]);
       expect(plugin.need.text, plugin.name).toContain(plugin.need.variable!);
     }
-    expect(OFFICIAL_PLUGINS.filter((candidate) => candidate.need.kind !== "openai-key").every((candidate) => candidate.need.variable === undefined)).toBe(true);
+    expect(OFFICIAL_PLUGINS.filter((candidate) => !needsKey(candidate.need.kind)).every((candidate) => candidate.need.variable === undefined)).toBe(true);
     expect(officialPlugin("@frameshell/blender")!.need.text).toContain(BLENDER_PACKAGE.userInstall!.supported);
   });
 
@@ -83,13 +85,14 @@ describe("official plugin table", () => {
     expect(officialPluginProviding("clip-adapter", "hyperframes")?.name).toBe("@frameshell/hyperframes");
     expect(officialPluginProviding("speech-provider", "openai")?.name).toBe("@frameshell/openai-speech");
     expect(officialPluginProviding("transcription-provider", "openai")?.name).toBe("@frameshell/openai-transcription");
+    expect(officialPluginProviding("generation-provider", "higgsfield-api")?.name).toBe("@frameshell/higgsfield");
     expect(officialPluginProviding("clip-adapter", "openai")).toBeUndefined();
   });
 
   it("states a key plugin as paid and cloud, and a free local one as neither", () => {
     for (const plugin of OFFICIAL_PLUGINS) {
-      expect(plugin.paid, plugin.name).toBe(plugin.need.kind === "openai-key");
-      expect(plugin.cloud, plugin.name).toBe(plugin.need.kind === "openai-key");
+      expect(plugin.paid, plugin.name).toBe(needsKey(plugin.need.kind));
+      expect(plugin.cloud, plugin.name).toBe(needsKey(plugin.need.kind));
       expect(plugin.purpose.length, plugin.name).toBeGreaterThan(10);
     }
   });

@@ -7,8 +7,10 @@ export type CatalogPlugin = PluginsView["catalog"]["plugins"][number];
 /** Where an official plugin stands in the project. */
 export type PluginState = "not-installed" | "loaded" | "error" | "untrusted";
 
-/** What using the plugin costs: nothing, or a paid cloud service that receives audio or text. */
-export type PluginCost = "free" | "cloud-audio" | "cloud-text";
+/** What using the plugin costs: nothing, or a paid cloud service that receives audio, text or files. */
+export type PluginCost = "free" | "cloud-audio" | "cloud-text" | "cloud-shots";
+
+const CLOUD_COST: { readonly [kind in CatalogPlugin["kind"]]?: PluginCost } = { "transcription-provider": "cloud-audio", "generation-provider": "cloud-shots" };
 
 /** What the plugin downloads on first use, from this machine's point of view. */
 export type PluginDownload =
@@ -68,7 +70,7 @@ export function pluginRows(catalog: PluginsView["catalog"], first: readonly stri
       version: plugin.version,
       error: plugin.error,
       need: plugin.need,
-      cost: plugin.cloud || plugin.paid ? (plugin.kind === "transcription-provider" ? "cloud-audio" : "cloud-text") : "free",
+      cost: plugin.cloud || plugin.paid ? (CLOUD_COST[plugin.kind] ?? "cloud-text") : "free",
       download,
       install: state === "not-installed",
       installBlocked: state === "not-installed" && !canInstall(catalog.trust),

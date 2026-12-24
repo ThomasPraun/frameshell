@@ -565,6 +565,9 @@ export {
   correlateProfiles,
   planSync,
 } from "./multicam/sync.js";
+export { MAX_TAKE_BYTES, downloadTake } from "./generation/download.js";
+export { GENERATED_DIR, readGenerations } from "./generation/service.js";
+export { STAND_IN_GENERATION_PROVIDER, standInGenerationProvider } from "./generation/stand-in.js";
 export { COMMAND_SPEECH_PROVIDER, commandSpeechProvider, readCommandSpeechProvider } from "./voiceover/command.js";
 export {
   PAID_STAND_IN_PRICE_PER_WORD,

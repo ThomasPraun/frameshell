@@ -1,6 +1,6 @@
 import type { MethodResult } from "@frameshell/protocol";
 
-const KIND_LABEL = { "clip-adapter": "clip type", "transcription-provider": "transcription provider", "speech-provider": "speech provider" } as const;
+const KIND_LABEL = { "clip-adapter": "clip type", "transcription-provider": "transcription provider", "speech-provider": "speech provider", "generation-provider": "video generation provider" } as const;
 
 /** Human text of `plugin.catalog`: one block per official plugin, what it needs and downloads, and whether this project has it. */
 export function formatPluginCatalog(result: MethodResult<"plugin.catalog">): string {

@@ -3,6 +3,7 @@ import { BATCH_SCHEMA_URL, BatchFileSchema } from "./batch.js";
 import { BEATS_SCHEMA_URL, BeatsFileSchema } from "./beats.js";
 import { BRAND_SCHEMA_URL, BrandManifestSchema } from "./brand.js";
 import { CREDITS_SCHEMA_URL, CreditsFileSchema } from "./credits.js";
+import { GENERATIONS_SCHEMA_URL, GenerationsFileSchema } from "./generations.js";
 import { DIRECTOR_SCHEMA_URL, DirectorFileSchema } from "./director.js";
 import { PEOPLE_SCHEMA_URL, PeopleFileSchema } from "./people.js";
 import { PLUGIN_MANIFEST_SCHEMA_URL, PluginManifestSchema } from "./plugin.js";
@@ -34,6 +35,7 @@ export function generateJsonSchemas(): Record<string, object> {
     "style.json": toJson(StyleFileSchema, STYLE_SCHEMA_URL),
     "requirements.json": toJson(RequirementsFileSchema, REQUIREMENTS_SCHEMA_URL),
     "credits.json": toJson(CreditsFileSchema, CREDITS_SCHEMA_URL),
+    "generations.json": toJson(GenerationsFileSchema, GENERATIONS_SCHEMA_URL),
     "beats.json": toJson(BeatsFileSchema, BEATS_SCHEMA_URL),
     "batch.json": toJson(BatchFileSchema, BATCH_SCHEMA_URL),
     "brand.json": toJson(BrandManifestSchema, BRAND_SCHEMA_URL),

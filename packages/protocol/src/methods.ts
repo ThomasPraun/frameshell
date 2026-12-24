@@ -45,6 +45,7 @@ import { jobMethods } from "./methods/jobs.js";
 import { transcriptMethods } from "./methods/transcripts.js";
 import { channelMethods } from "./methods/channels.js";
 import { scriptSoundMethods } from "./methods/script-sound.js";
+import { generationMethods } from "./methods/generation.js";
 import { shootMethods } from "./methods/shoot.js";
 import { timelineMethods } from "./methods/timeline.js";
 import { clipMethods } from "./methods/clips.js";
@@ -58,7 +59,7 @@ import { uiMethods } from "./methods/ui.js";
  * Wire protocol version. Client and daemon must match exactly; bump on any
  * breaking change to a method, param, result or error code.
  */
-export const PROTOCOL_VERSION = 195;
+export const PROTOCOL_VERSION = 198;
 
 export {
   type MethodSpec,
@@ -79,6 +80,7 @@ const merged = {
   ...transcriptMethods,
   ...channelMethods,
   ...scriptSoundMethods,
+  ...generationMethods,
   ...shootMethods,
   ...timelineMethods,
   ...clipMethods,
@@ -116,6 +118,7 @@ export interface MethodRegistry
     TranscriptMethods,
     ChannelMethods,
     ScriptSoundMethods,
+    GenerationMethods,
     ShootMethods,
     TimelineMethods,
     ClipMethods,
@@ -132,6 +135,7 @@ type JobMethods = typeof jobMethods;
 type TranscriptMethods = typeof transcriptMethods;
 type ChannelMethods = typeof channelMethods;
 type ScriptSoundMethods = typeof scriptSoundMethods;
+type GenerationMethods = typeof generationMethods;
 type ShootMethods = typeof shootMethods;
 type TimelineMethods = typeof timelineMethods;
 type ClipMethods = typeof clipMethods;
@@ -779,6 +783,8 @@ export const ErrorCode = {
    * `transcribe` data: `{ provider, model, asset, seconds, cost: { amount, currency } | null, costUnknown, remote, confirmation }`: a
    * cloud or paid transcription (ADR 0046) that would upload the asset's audio; pass the `confirmation` token too. `cost` null
    * with `costUnknown` false = the provider declares itself free but gives no estimate (it charges nothing).
+   * `generation.create` data: `{ provider, model, duration, cost: { amount, currency } | null, uploads: string[], notice, confirmation }`:
+   * every generation asks, free ones too (ADR 0054); `yes` without the `confirmation` token asks again.
    */
   ConfirmationRequired: -32048,
   /**
@@ -792,6 +798,10 @@ export const ErrorCode = {
    * or a transcription run and may use it) or `files-open` (the operating system keeps its files open).
    */
   BinaryInUse: -32050,
+  /** data: `{ provider, available: string[] }`: no built-in or loaded plugin generation provider has this id (ADR 0054). */
+  GenerationProviderNotFound: -32051,
+  /** data: `{ provider, details }`: the generation provider failed before anything was sent (its models, its estimate). */
+  GenerationFailed: -32052,
 } as const;
 
 /** Error raised by the client when the daemon answers with a JSON-RPC error. */
