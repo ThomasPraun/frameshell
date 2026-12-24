@@ -1,7 +1,7 @@
 # Frameshell
 
 IDE for video. Agent edits project from terminal, human corrects in timeline. Open source, Apache 2.0.
-Status: alpha (release in `README.md`). pnpm monorepo: `packages/{schema,protocol,core,cli,mcp,plugin-api,motion}`, `plugins/{whisper-cpp,hyperframes,remotion,blender,openai-speech,openai-transcription}`, `apps/desktop` (Electron). Node >= 22.
+Status: alpha (release in `README.md`). pnpm monorepo: `packages/{schema,protocol,core,cli,mcp,plugin-api,motion}`, `plugins/{whisper-cpp,hyperframes,remotion,blender,openai-speech,openai-transcription,higgsfield}`, `apps/desktop` (Electron). Node >= 22.
 
 ## Doc map
 
@@ -29,6 +29,7 @@ Area rules live in nested `CLAUDE.md` files. Claude Code loads one when you read
 | Transcription, models, cloud consent | `packages/core/src/transcripts/CLAUDE.md` |
 | Voiceover | `packages/core/src/voiceover/CLAUDE.md` |
 | Video subject matte | `packages/core/src/matte/CLAUDE.md` |
+| Generated footage (video model takes, consent, `generations.json`) | `packages/core/src/generation/CLAUDE.md` |
 | Brand capture, Figma import | `packages/core/src/brand/CLAUDE.md` |
 | Core test flags, stand-ins, real-library tests, golden files | `packages/core/test/CLAUDE.md` |
 | Motion runtime | `packages/motion/src/CLAUDE.md` |

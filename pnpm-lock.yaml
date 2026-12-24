@@ -222,6 +222,12 @@ importers:
         specifier: workspace:*
         version: link:../../packages/schema
 
+  plugins/higgsfield:
+    devDependencies:
+      '@frameshell/plugin-api':
+        specifier: workspace:*
+        version: link:../../packages/plugin-api
+
   plugins/hyperframes:
     dependencies:
       '@hyperframes/core':

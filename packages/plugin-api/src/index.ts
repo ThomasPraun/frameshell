@@ -34,6 +34,8 @@ export interface PluginApi {
   registerTranscriptionProvider(provider: TranscriptionProvider): void;
   /** Register a speech provider declared (by `id`) in `contributes.speechProviders` (ADR 0034). */
   registerSpeechProvider(provider: SpeechProvider): void;
+  /** Register a video generation provider declared (by `id`) in `contributes.generationProviders` (ADR 0054). */
+  registerGenerationProvider(provider: GenerationProvider): void;
   /**
    * Ask the host to re-check the render cache keys of the project's
    * generated clips (calling {@link ClipAdapter.inputs} again) and render
@@ -771,6 +773,131 @@ export interface SpeechResult {
   /** What the user should know about this take, one sentence each. Reported back; not written to the take. */
   notes?: string[];
 }
+
+/**
+ * Generation provider contract (ADR 0054): one shot asked of a video model, one video file back. The host asks
+ * the person before every generation, keeps the job across daemon restarts, downloads the result, writes it
+ * under `assets/generated/` and records how it was made; the provider only talks to its service.
+ */
+export interface GenerationProvider {
+  /** Name used by `frameshell generation create --provider`. */
+  readonly id: string;
+  /**
+   * What the person must know before confirming, beyond model, length, cost and files, e.g. that the service may
+   * train on what is sent. One or two sentences, shown with every ask.
+   */
+  readonly notice?: string;
+  /**
+   * `true` when {@link submit} called again with the same `idempotencyKey` returns the first request instead of
+   * charging twice. Only then does the host repeat a submit whose answer was lost.
+   */
+  readonly idempotentSubmit?: boolean;
+  /** The models on offer now and their limits; the first is the default. The host checks every request against them. */
+  models(): readonly GenerationModel[] | Promise<readonly GenerationModel[]>;
+  /**
+   * Price of `request` now, from the service: prices change, so never a constant. Null when it cannot be known,
+   * which the person is told. Uploads nothing. Throw to refuse the request; the message reaches the user.
+   */
+  estimate(request: GenerationRequest): GenerationEstimate | null | Promise<GenerationEstimate | null>;
+  /**
+   * Send one reference file to the service and return the address {@link submit} gets as its `uri`. Called only
+   * after the person confirmed. Absent: `submit` gets `uri: null` and reads `path`.
+   */
+  upload?(reference: GenerationReference, context: GenerationContext): Promise<string>;
+  /**
+   * Start the generation: the step that may charge. Return the service's request id, or `refused` when the service
+   * answered that it will not run it and charged nothing. Throw only when the outcome is unknown (no answer).
+   */
+  submit(request: SubmittedGenerationRequest, context: GenerationSubmitContext): Promise<{ requestId: string } | { refused: string }>;
+  /** Where request `requestId` stands. The host polls it, also after a restart. A throw is retried. */
+  status(requestId: string, context: GenerationContext): Promise<GenerationStatus>;
+  /** Ask the service to stop `requestId`. True once it will not run and will not be charged. Absent: it cannot be stopped. */
+  cancel?(requestId: string, context: GenerationContext): Promise<boolean>;
+}
+
+/** Kind of a file sent along with a prompt. */
+export type GenerationReferenceKind = "image" | "video" | "audio";
+
+/** One model of a {@link GenerationProvider}. */
+export interface GenerationModel {
+  /** Id for `--model`, e.g. `muse-video-2`. */
+  id: string;
+  /** Human name. */
+  label?: string;
+  /** Length it makes, seconds; `default` is used when the request names none. */
+  duration: { min: number; max: number; default: number };
+  /** Aspects it makes, e.g. `16:9`; the first is the default. Empty: the model decides. */
+  aspects: readonly string[];
+  /** Resolutions it makes, e.g. `720p`; the first is the default. Empty: the model decides. */
+  resolutions: readonly string[];
+  /** Most reference files of each kind one request takes; an absent kind is not accepted. */
+  references: { readonly [kind in GenerationReferenceKind]?: number };
+  /** Longest prompt, characters. Absent: not stated. */
+  maxPrompt?: number;
+}
+
+/** One shot to generate, checked by the host against its {@link GenerationModel}. */
+export interface GenerationRequest {
+  /** {@link GenerationModel.id}. */
+  model: string;
+  prompt: string;
+  /** Seconds. */
+  duration: number;
+  /** One of the model's aspects; null when it lists none. */
+  aspect: string | null;
+  /** One of the model's resolutions; null when it lists none. */
+  resolution: string | null;
+  /** In the order the person gave them, which is how a prompt refers to them. */
+  references: readonly GenerationReference[];
+}
+
+/** One project file sent along with a prompt. */
+export interface GenerationReference {
+  kind: GenerationReferenceKind;
+  /** Absolute path. */
+  path: string;
+}
+
+/** {@link GenerationRequest} with its files where {@link GenerationProvider.upload} put them. */
+export interface SubmittedGenerationRequest extends Omit<GenerationRequest, "references"> {
+  references: readonly (GenerationReference & { uri: string | null })[];
+}
+
+/** Price of one generation. */
+export interface GenerationEstimate {
+  /** Amount in {@link currency}; 0 = free. */
+  cost: number;
+  /** ISO 4217 code, or the service's own unit such as `credits`; never converted. */
+  currency: string;
+  /** Set when the bill can be higher than `cost`: why, as the end of a sentence. Shown with the ask. */
+  mayExceed?: string;
+}
+
+/** Host services for one {@link GenerationProvider} call. Valid only until it settles. */
+export interface GenerationContext {
+  /** Empty directory for files the provider makes itself; removed once the host has read them. */
+  readonly outDir: string;
+  /** Aborted when the job is canceled or the daemon stops: stop waiting and reject. */
+  readonly signal: AbortSignal;
+  /** See {@link RenderContext.ensureBinary}. */
+  ensureBinary(name: string): Promise<string>;
+}
+
+/** {@link GenerationContext} of a submit. */
+export interface GenerationSubmitContext extends GenerationContext {
+  /** Same for every try of one generation, new for each generation: 32 hex digits. */
+  readonly idempotencyKey: string;
+}
+
+/** What {@link GenerationProvider.status} reports. */
+export type GenerationStatus =
+  | { state: "queued" | "running"; /** 0..1 when known. */ progress?: number }
+  /** `error` reaches the user: say whether it was charged when the service states it. */
+  | { state: "failed"; error: string }
+  | { state: "canceled" }
+  /** The video: an `https:` address the host downloads, or a file under {@link GenerationContext.outDir}. */
+  | { state: "done"; url: string }
+  | { state: "done"; file: string };
 
 /** Identity helper that type-checks a plugin definition. */
 export function definePlugin(plugin: FrameshellPlugin): FrameshellPlugin {

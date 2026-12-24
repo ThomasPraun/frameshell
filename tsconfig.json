@@ -13,6 +13,7 @@
     { "path": "plugins/remotion" },
     { "path": "plugins/blender" },
     { "path": "plugins/openai-speech" },
-    { "path": "plugins/openai-transcription" }
+    { "path": "plugins/openai-transcription" },
+    { "path": "plugins/higgsfield" }
   ]
 }

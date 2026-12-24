@@ -266,6 +266,7 @@ export const PluginInfoSchema = z.object({
       clipTypes: z.array(z.string()),
       transcriptionProviders: z.array(z.string()),
       speechProviders: z.array(z.string()).describe("Speech providers for `voiceover.generate` (ADR 0034)."),
+      generationProviders: z.array(z.string()).describe("Video generation providers for `generation.create` (ADR 0054)."),
       commands: z.array(z.string()).describe("`<group> <command>`, run as `frameshell <group> <command>`."),
       exportPresets: z.array(z.string()),
       skills: z.array(z.string()).describe("Absolute paths of the plugin's agent skill files."),
@@ -278,7 +279,7 @@ export const PluginInfoSchema = z.object({
 export const JobSchema = z.object({
   id: z.string().describe("Job id, e.g. `j_12`. Unique within one daemon run."),
   kind: z
-    .enum(["ingest", "render", "clip", "faces", "people", "shoot", "audio-fx", "matte", "beats", "analyze", "brand"])
+    .enum(["ingest", "render", "clip", "faces", "people", "shoot", "audio-fx", "matte", "beats", "analyze", "brand", "generate"])
     .describe(
       "`ingest`: probe an asset and build its proxy, PCM sidecar, waveform and thumbnails. " +
         "`audio-fx`: bake one asset through a clip's audio effects into `.frameshell/audio-fx/` (ADR 0031). " +
@@ -290,7 +291,8 @@ export const JobSchema = z.object({
         "`matte`: compute the subject matte of one video asset (`matte.prepare`). " +
         "`beats`: measure the beat grid of one music asset (`beats.measure`). " +
         "`analyze`: measure a reference video's shots, colours, look, rhythm, events, loudness and tempo (`analyze`). " +
-        "`brand`: capture a public web page's logos, colours and fonts into the project (`brand.capture`).",
+        "`brand`: capture a public web page's logos, colours and fonts into the project (`brand.capture`). " +
+        "`generate`: one take of a video model, from the upload to the file in `assets/generated/` (`generation.create`).",
     ),
   project: z.string().describe("Absolute root of the project the job belongs to."),
   asset: z
@@ -298,7 +300,7 @@ export const JobSchema = z.object({
     .describe(
       "Project-relative, `/`-separated input: the asset for `ingest` (e.g. `assets/raw-01.mp4`), the timeline file for " +
         "`render` and `faces` (e.g. `timelines/main.json`), the composition for `clip` (the clip's `source`, else `<type>:<clip id>`), " +
-        "the scanned videos for `people` (comma-separated), the asset for `audio-fx`, the video for `matte`, the music for `beats`, the video for `analyze` (project-relative when inside the project, else absolute), the URL for `brand`.",
+        "the scanned videos for `people` (comma-separated), the asset for `audio-fx`, the video for `matte`, the music for `beats`, the video for `analyze` (project-relative when inside the project, else absolute), the URL for `brand`, the take's file for `generate`.",
     ),
   output: z
     .string()
@@ -328,7 +330,7 @@ export const JobSchema = z.object({
     .enum(["queued", "running", "done", "failed", "canceled"])
     .describe("`canceled`: stopped by `job.cancel`, or the daemon stopped before the job finished; an `ingest` is queued again when the project reopens."),
   step: z
-    .enum(["hash", "probe", "proxy", "sidecar", "waveform", "thumbnails", "clips", "audio-fx", "video", "mux", "render", "faces", "people", "transcribe", "matte", "beats", "analyze", "capture"])
+    .enum(["hash", "probe", "proxy", "sidecar", "waveform", "thumbnails", "clips", "audio-fx", "video", "mux", "render", "faces", "people", "transcribe", "matte", "beats", "analyze", "capture", "upload", "generate", "download"])
     .nullable()
     .describe(
       "Step running now; null when not running. `ingest`: hash, probe, proxy, sidecar, waveform, thumbnails, in this " +
@@ -336,7 +338,7 @@ export const JobSchema = z.object({
         "effects not baked yet), matte (makes the subject mattes of the plates of tracks `behind` one that are not made yet), video (segments " +
         "encoded in parallel, loudness measured alongside), then mux (joins segments, normalizes and encodes audio). " +
         "`clip`: render (the adapter plugin renders the composition). `faces`: faces (one angle after another). `people`: people (one video after another). " +
-        "`shoot`: transcribe. `matte`: matte (every frame through the model, then refined and encoded). `beats`: beats (the whole track through the detector). `analyze`: analyze (shots, colours, every frame for look, rhythm and events, loudness, tempo, then the sheets). `brand`: capture (load, scroll, measure, fetch, save).",
+        "`shoot`: transcribe. `matte`: matte (every frame through the model, then refined and encoded). `beats`: beats (the whole track through the detector). `analyze`: analyze (shots, colours, every frame for look, rhythm and events, loudness, tempo, then the sheets). `brand`: capture (load, scroll, measure, fetch, save). `generate`: upload (reference files), generate (waits for the service), download.",
     ),
   progress: z.number().min(0).max(1).describe("Overall fraction done, 0 to 1."),
   cached: z

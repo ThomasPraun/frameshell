@@ -18,6 +18,7 @@ const PLUGIN_READERS = [
   "packages/core/test/official-plugins.test.ts",
   "packages/core/test/openai-speech.test.ts",
   "packages/core/test/openai-transcription.test.ts",
+  "packages/core/test/higgsfield.test.ts",
   "packages/cli/test/skill-docs.test.ts",
   "apps/desktop/test/whisper-default-model.test.ts",
   "plugins/openai-transcription/test",

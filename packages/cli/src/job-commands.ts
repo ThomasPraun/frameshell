@@ -6,7 +6,8 @@ export const JOB_USAGE = `  job list [--active]          Background jobs of the 
                                --active: only queued and running ones
   job cancel <id>              Cancel an export (a render job) or a generated-clip render (a clip job): a queued one
                                is dropped, a running one stops. A canceled clip stays failed until its inputs change
-                               or an export renders it again
+                               or an export renders it again. Also stops a video generation (a generate job) where
+                               the service can cancel it
 `;
 
 /** Flags each `job` command takes besides the global ones. */

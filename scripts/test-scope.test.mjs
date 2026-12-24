@@ -48,6 +48,7 @@ describe("testScope", () => {
       filter: [
         "apps/desktop/test/whisper-default-model.test.ts",
         "packages/cli/test/skill-docs.test.ts",
+        "packages/core/test/higgsfield.test.ts",
         "packages/core/test/official-plugin-packages.test.ts",
         "packages/core/test/official-plugins.test.ts",
         "packages/core/test/openai-speech.test.ts",
@@ -63,6 +64,7 @@ describe("testScope", () => {
     expect(testScope(["plugins/blender/src/a.ts", "apps/desktop/e2e/x.spec.ts"]).filter).toEqual([
       "apps/desktop/test",
       "packages/cli/test/skill-docs.test.ts",
+      "packages/core/test/higgsfield.test.ts",
       "packages/core/test/official-plugin-packages.test.ts",
       "packages/core/test/official-plugins.test.ts",
       "packages/core/test/openai-speech.test.ts",

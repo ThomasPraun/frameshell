@@ -7,11 +7,13 @@
 // FRAMESHELL_SPEECH_STAND_IN=1 (tests only): a free built-in speech provider `stand-in` that says each word as a tone;
 // `paid` adds `stand-in-paid`, the same voice at 0.01 USD a word, for the app's cost dialog; `slow` adds
 // `stand-in-slow`, 1.5 s a line and stoppable, for its progress and Cancel.
+// FRAMESHELL_GENERATION_STAND_IN=1 (tests only): a free built-in video generation provider `stand-in` that makes a test pattern.
 // FRAMESHELL_MATTE_STAND_IN=1 (tests only): subject mattes take what is brighter than mid-gray, no model download.
 // Startup errors go to stderr: the spawning CLI relays them to the user.
 import { resolveSocketPath } from "@frameshell/protocol";
 import { DEFAULT_IDLE_TIMEOUT_MS, startDaemon } from "../daemon.js";
 import { standInSegmentEngine } from "../segment/stand-in.js";
+import { standInGenerationProvider } from "../generation/stand-in.js";
 import { paidStandInSpeechProvider, slowStandInSpeechProvider, standInSpeechProvider } from "../voiceover/stand-in.js";
 import { DEFAULT_TX_IDLE_GAP_MS } from "../history/transactions.js";
 
@@ -42,6 +44,7 @@ try {
     ...(shootStandIn ? { shootStandIn } : {}),
     ...(matteStandIn ? { matteStandIn } : {}),
     speechProviders,
+    ...(process.env["FRAMESHELL_GENERATION_STAND_IN"] === "1" ? { generationProviders: [standInGenerationProvider()] } : {}),
   });
   for (const signal of ["SIGINT", "SIGTERM"] as const) process.once(signal, () => void daemon.close());
   await daemon.closed;

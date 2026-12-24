@@ -12,7 +12,7 @@ export const READ_ONLY: ReadonlySet<MethodName> = new Set<MethodName>([
   "grade.analyze", "grade.looks", "transcribe.verify", "model.list", "script.outline", "script.check", "audio.inspect",
   "shoot.status", "timeline.show", "track.list", "beats.show", "multicam.turns", "marker.list", "tempo.show", "history",
   "history.diff", "history.sound", "proposal.status", "proposal.wait", "proposal.diff", "style.show", "style.list",
-  "people.list", "people.ranges", "people.tune", "ui.state",
+  "people.list", "people.ranges", "people.tune", "ui.state", "generation.models", "generation.list",
 ]);
 
 /** Methods the registry does not mark `mutating` (a replay is harmless) that still change something. */
@@ -33,7 +33,9 @@ const DESTRUCTIVE: ReadonlySet<MethodName> = new Set<MethodName>([
 ]);
 
 /** Methods that may reach the internet for their work, beyond Frameshell's own pinned downloads. */
-const OPEN_WORLD: ReadonlySet<MethodName> = new Set<MethodName>(["brand.capture", "plugin.install", "plugin.run", "transcribe", "voiceover.generate"]);
+const OPEN_WORLD: ReadonlySet<MethodName> = new Set<MethodName>([
+  "brand.capture", "plugin.install", "plugin.run", "transcribe", "voiceover.generate", "generation.create", "generation.resume",
+]);
 
 /**
  * Methods that can take minutes: a call from a client with the MCP tasks extension becomes a task when it is not done
