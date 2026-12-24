@@ -102,8 +102,8 @@ export class GenerationService {
       ...settings,
       references: files.map(({ kind, path }) => ({ kind, path: join(root, ...path.split("/")) })),
     };
-    const cost = await this.#estimate(provider, request);
-    requireConfirmation(provider, request, files, cost, params);
+    const { cost, mayExceed } = await this.#estimate(provider, request);
+    requireConfirmation(provider, request, files, cost, mayExceed, params);
 
     return this.#serial.run(root, async () => {
       const canonical = await canonicalPath(root);
@@ -188,7 +188,7 @@ export class GenerationService {
     const providers = await this.#options.providers(root);
     if (providers.length === 1) return providers[0]!;
     if (providers.length === 0) {
-      throw new RpcError(ErrorCode.GenerationProviderNotFound, "No video generation provider in this project: install a plugin that provides one with `frameshell plugin install <spec>`.", { provider: null, available: [] });
+      throw new RpcError(ErrorCode.GenerationProviderNotFound, "No video generation provider in this project: `frameshell plugin catalog` lists the official one, what it needs and costs. The person chooses.", { provider: null, available: [] });
     }
     const available = providers.map((provider) => provider.id);
     throw invalidParam("provider", `Name a generation provider (available: ${available.join(", ")}).`);
@@ -201,11 +201,11 @@ export class GenerationService {
     return model;
   }
 
-  async #estimate(provider: GenerationProvider, request: GenerationRequest): Promise<Cost | null> {
+  async #estimate(provider: GenerationProvider, request: GenerationRequest): Promise<{ cost: Cost | null; mayExceed: string | null }> {
     const estimate = await providerCall(provider, () => provider.estimate(request));
-    if (estimate === null) return null;
+    if (estimate === null) return { cost: null, mayExceed: null };
     if (!Number.isFinite(estimate.cost) || estimate.cost < 0) throw failed(provider, `it priced the shot at ${estimate.cost}`);
-    return { amount: estimate.cost, currency: estimate.currency };
+    return { cost: { amount: estimate.cost, currency: estimate.currency }, mayExceed: estimate.mayExceed ?? null };
   }
 
   /** First take number of shot `name` that no file, ledger entry or open generation has. Call inside `#serial`. */
@@ -473,21 +473,21 @@ function checkLimits(provider: string, model: GenerationModel, params: CreatePar
 }
 
 /** Throws the ask unless the call carries the person's yes to exactly this one. */
-function requireConfirmation(provider: GenerationProvider, request: GenerationRequest, files: readonly ReferenceFile[], cost: Cost | null, params: CreateParams): void {
+function requireConfirmation(provider: GenerationProvider, request: GenerationRequest, files: readonly ReferenceFile[], cost: Cost | null, mayExceed: string | null, params: CreateParams): void {
   const { model, prompt, duration, aspect, resolution } = request;
   const notice = provider.notice ?? null;
   const confirmation = createHash("sha256")
-    .update(JSON.stringify([params.name, provider.id, model, prompt, duration, aspect, resolution, files.map((file) => [file.path, file.hash]), cost ? [cost.amount, cost.currency] : null, notice]))
+    .update(JSON.stringify([params.name, provider.id, model, prompt, duration, aspect, resolution, files.map((file) => [file.path, file.hash]), cost ? [cost.amount, cost.currency] : null, mayExceed, notice]))
     .digest("hex")
     .slice(0, 32);
   if (params.yes && params.confirmation === confirmation) return;
   const uploads = files.map((file) => file.path);
   const facts = [
-    `Generating ${duration} s of video with ${model} (${provider.id}) ${cost ? `costs about ${formatCost(cost)}` : "may cost money: the provider gives no price"}.`,
+    `Generating ${duration} s of video with ${model} (${provider.id}) ${cost ? `costs about ${formatCost(cost)}${mayExceed === null ? "" : ` or more: ${mayExceed}`}` : "may cost money: the provider gives no price"}.`,
     uploads.length > 0 ? `It sends the prompt and ${uploads.length === 1 ? "this file" : "these files"} to the service: ${uploads.join(", ")}.` : "It sends the prompt to the service, and no files.",
     ...(notice ? [notice] : []),
   ].join(" ");
-  const data = { provider: provider.id, model, duration, cost, uploads, notice, confirmation };
+  const data = { provider: provider.id, model, duration, cost, mayExceed, uploads, notice, confirmation };
   if (params.yes && params.confirmation !== undefined) {
     const hint = "Show the person the new ask; pass its `confirmation` with `yes` once they agree.";
     throw new RpcError(ErrorCode.ConfirmationStale, `The request, a file or the price changed since the person confirmed: nothing was sent. ${facts} ${hint}`, { ...data, hint });

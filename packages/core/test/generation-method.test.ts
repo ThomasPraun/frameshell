@@ -181,6 +181,20 @@ describe("generation.create asks first", () => {
   });
 });
 
+describe("a price that can grow", () => {
+  it("says so in the ask, and asks again when the reason changes", async () => {
+    let why = "the service prices the video later";
+    provider.estimate = () => ({ cost: 0.8, currency: "USD", mayExceed: why });
+    const params = { cwd: root, name: "opening", prompt: "A slow push in" };
+    const asked = await conn.request("generation.create", params).catch((error: { message: string; data: { confirmation: string } }) => error);
+    expect(asked).toMatchObject({ code: ErrorCode.ConfirmationRequired, message: expect.stringContaining("costs about 0.8000 USD or more: the service prices the video later."), data: { mayExceed: why } });
+    why = "another reason";
+    const { confirmation } = (asked as { data: { confirmation: string } }).data;
+    await expect(conn.request("generation.create", { ...params, yes: true, confirmation })).rejects.toMatchObject({ code: ErrorCode.ConfirmationStale });
+    expect(service.submits).toEqual([]);
+  });
+});
+
 describe("a confirmed generation", () => {
   it("uploads, submits, downloads the take and records how it was made, with no key and no address", async () => {
     const file = reference("cat.png");

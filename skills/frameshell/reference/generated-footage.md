@@ -1,6 +1,6 @@
 # Generated footage
 
-Shots made by a video model, kept as project media with a record of how each was made (ADR 0054). Frameshell ships no model: a generation provider (a plugin) talks to the service. Offer it as an option, never as the plan: what the person's own footage, `hyperframes` or a still can do costs nothing.
+Shots made by a video model, kept as project media with a record of how each was made (ADR 0054). Frameshell ships no model: a generation provider (a plugin) talks to the service; `frameshell plugin catalog` lists the official one (Higgsfield, paid per shot). Offer it as an option, never as the plan: what the person's own footage, `hyperframes` or a still can do costs nothing.
 
 ## Before anything is generated
 
@@ -14,7 +14,7 @@ Shots made by a video model, kept as project media with a record of how each was
 frameshell generation create opening --prompt-file prompts/opening.txt --duration 8 --aspect 16:9 --reference assets/hero.png
 ```
 
-It sends nothing and fails with `ConfirmationRequired`: model, length, price, every file that would leave the computer, and the provider's notice (for example that it may train on what is sent). Show all of it to the person. Once they agree, run the command the refusal prints: the same one with `--yes --confirmation <token>`. If the price or a file changed meanwhile it fails with `ConfirmationStale`: show the new ask.
+It sends nothing and fails with `ConfirmationRequired`: model, length, price, every file that would leave the computer, and the provider's notice (for example that it may train on what is sent). "Or more" after the price means the bill can be higher, with the reason: say it too. Show all of it to the person. Once they agree, run the command the refusal prints: the same one with `--yes --confirmation <token>`. If the price or a file changed meanwhile it fails with `ConfirmationStale`: show the new ask.
 
 A yes is for one take. Another try, a variation or a longer shot is a new ask.
 

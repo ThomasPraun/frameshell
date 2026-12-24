@@ -71,9 +71,10 @@ describe("pluginRows", () => {
         entry("free"),
         entry("asr", { kind: "transcription-provider", paid: true, cloud: true }),
         entry("tts", { kind: "speech-provider", paid: true, cloud: true }),
+        entry("shots", { kind: "generation-provider", paid: true, cloud: true }),
       ]),
     );
-    expect(rows.map((row) => row.cost)).toEqual(["free", "cloud-audio", "cloud-text"]);
+    expect(rows.map((row) => row.cost)).toEqual(["free", "cloud-audio", "cloud-text", "cloud-shots"]);
   });
 
   it("names what the first use downloads, or that it is already on disk", () => {

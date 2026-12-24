@@ -80,6 +80,7 @@ async function needMet(plugin: OfficialPlugin, binaries: BinaryManager, project:
     case "none":
       return true;
     case "openai-key":
+    case "higgsfield-key":
       return (env[plugin.need.variable ?? ""] ?? "").trim() !== "";
     case "blender":
       return (await binaries.locate("blender", project)).installed;

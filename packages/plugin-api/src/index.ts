@@ -869,6 +869,8 @@ export interface GenerationEstimate {
   cost: number;
   /** ISO 4217 code, or the service's own unit such as `credits`; never converted. */
   currency: string;
+  /** Set when the bill can be higher than `cost`: why, as the end of a sentence. Shown with the ask. */
+  mayExceed?: string;
 }
 
 /** Host services for one {@link GenerationProvider} call. Valid only until it settles. */

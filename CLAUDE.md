@@ -1,7 +1,7 @@
 # Frameshell
 
 IDE for video. Agent edits project from terminal, human corrects in timeline. Open source, Apache 2.0.
-Status: alpha (release in `README.md`). pnpm monorepo: `packages/{schema,protocol,core,cli,mcp,plugin-api,motion}`, `plugins/{whisper-cpp,hyperframes,remotion,blender,openai-speech,openai-transcription}`, `apps/desktop` (Electron). Node >= 22.
+Status: alpha (release in `README.md`). pnpm monorepo: `packages/{schema,protocol,core,cli,mcp,plugin-api,motion}`, `plugins/{whisper-cpp,hyperframes,remotion,blender,openai-speech,openai-transcription,higgsfield}`, `apps/desktop` (Electron). Node >= 22.
 
 ## Doc map
 

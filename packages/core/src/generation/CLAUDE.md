@@ -7,5 +7,5 @@
 - Submit gets daemon stop signal, never job signal: cancel mid-submit loses outcome.
 - Take lands under hidden name first, then rename. Never overwrite: next free number.
 - `generations.json` at root, not under `assets/` (watcher ingests all there). No key, no service address, in ledger or errors.
-- Prices from provider `estimate`, never a constant. Units never converted.
+- Prices from provider `estimate`, never a constant. Bill can be higher: `mayExceed`, shown in ask, part of token. Units never converted.
 - Stand-in `FRAMESHELL_GENERATION_STAND_IN=1`. Tests: fake service in memory, never real API.

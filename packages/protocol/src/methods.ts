@@ -59,7 +59,7 @@ import { uiMethods } from "./methods/ui.js";
  * Wire protocol version. Client and daemon must match exactly; bump on any
  * breaking change to a method, param, result or error code.
  */
-export const PROTOCOL_VERSION = 197;
+export const PROTOCOL_VERSION = 198;
 
 export {
   type MethodSpec,
