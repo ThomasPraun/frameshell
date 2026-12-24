@@ -15,7 +15,7 @@ export const BUILTIN_COMMANDS: readonly string[] = [
   "init", "status", "doctor", "import", "track", "clip", "cut", "timeline", "transcribe", "script",
   "tx", "history", "revert", "render", "frame", "mcp", "plugin", "help", "version", "voiceover", "beats", "sound", "analyze", "brand",
   "grade", "captions", "multicam", "shot", "direct", "duck", "cleanup", "music", "transition", "marker", "tempo", "letterbox", "image",
-  "credits", "gc", "job", "cover", "review", "inspect", "proposal", "people", "shoot", "matte", "style", "skill", "model", "format", "batch",
+  "credits", "gc", "job", "cover", "review", "inspect", "proposal", "people", "shoot", "matte", "style", "skill", "model", "format", "batch", "generation",
 ];
 
 /** npm package name, scoped or not. */
@@ -59,12 +59,14 @@ export const PluginManifestSchema = z.strictObject({
       transcriptionProviders: z.array(Id).default([]),
       /** Text-to-speech providers for `voiceover generate` (ADR 0034). Hosts before it reject the key. */
       speechProviders: z.array(Id).default([]),
+      /** Video generation providers for `generation create` (ADR 0054). Hosts before it reject the key. */
+      generationProviders: z.array(Id).default([]),
       commands: z.array(CommandName).default([]),
       exportPresets: z.array(Id).default([]),
       /** Markdown agent skills shipped with the plugin. */
       skills: z.array(RelativePath).default([]),
     })
-    .default({ clipTypes: [], transcriptionProviders: [], speechProviders: [], commands: [], exportPresets: [], skills: [] }),
+    .default({ clipTypes: [], transcriptionProviders: [], speechProviders: [], generationProviders: [], commands: [], exportPresets: [], skills: [] }),
 });
 
 /** Validated `frameshell-plugin.json` content. */

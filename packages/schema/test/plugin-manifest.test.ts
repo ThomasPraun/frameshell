@@ -11,6 +11,7 @@ const specExample = {
     clipTypes: ["hyperframes"],
     transcriptionProviders: [],
     speechProviders: [],
+    generationProviders: [],
     commands: ["hyperframes new"],
     exportPresets: [],
     skills: ["skills/hyperframes/SKILL.md"],
@@ -31,7 +32,7 @@ describe("plugin manifest (frameshell-plugin.json)", () => {
     const result = parsePluginManifest({ name: "tiny", version: "1.0.0", apiVersion: "1", main: "index.js" });
     expect(result).toMatchObject({
       ok: true,
-      value: { contributes: { clipTypes: [], transcriptionProviders: [], speechProviders: [], commands: [], exportPresets: [], skills: [] } },
+      value: { contributes: { clipTypes: [], transcriptionProviders: [], speechProviders: [], generationProviders: [], commands: [], exportPresets: [], skills: [] } },
     });
   });
 

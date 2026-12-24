@@ -26,6 +26,9 @@ Needs Node >= 22.22 (Astro's minimum), pinned in `.node-version`.
 | `public/media/podcast.mp4`, `podcast-poster.jpg` | The clip the chat edits (AI-generated, 9.4 s) |
 | `public/media/film-*.mp4`, `film-*.jpg` | One Frameshell export per chat step, the vertical short, the thumbnail and posters |
 | `src/data/film.json` | Per step: its file, the part the chat plays and its timeline lanes; also the excerpts in the project folder |
+| `src/components/Finish.astro`, `src/scripts/finish.ts` | Nine animated demos (colour, shoot, formats, music, titles, brand, voiceover, reference, hand-off). The markup is each demo's finished state; the script loops it only while on screen, never with reduced motion |
+| `public/media/look-*.jpg` | The poster through each built-in look: `cubeText(gradeTable(...))` of `packages/schema/src/grade.ts` applied with ffmpeg `lut3d`. Render them again when `GRADE_LOOKS` changes |
+| `public/og.png` | Picture shown when a link to the site is shared (1200 × 630) |
 | `src/components/Ruler.astro` | Scroll timecode ruler (wide screens) and progress bar |
 | `src/styles/global.css` | Colour tokens, shared with the app's palette |
 
