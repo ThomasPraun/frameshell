@@ -46,6 +46,23 @@ Honest limits. The ChatGPT desktop app lists MCP servers under its settings and 
 
 Operations are attributed to `FRAMESHELL_SESSION` when set (app terminals set it), else to a session id made for this server run. They are journaled as `agent:<label>:<session>` when `FRAMESHELL_AGENT` names the agent, else when the MCP client's name does (`claude-code` becomes `agent:claude:…`, the same label its app terminals get), or when the app detected one in its terminal. Operations from one session group into transactions until an idle gap, so the model can revert its own work.
 
+## Protocol, tasks and questions (ADR 0053)
+
+One process speaks MCP 2026-07-28 and the earlier `initialize` revisions; the client's first message picks. With `--channel` it speaks only the earlier ones, since Claude Code takes channel events from no other. Built on `@modelcontextprotocol/server` 2 (`packages/mcp/src/stdio.ts`).
+
+**Tasks.** For a client with the MCP tasks extension, a call of a long-running tool (`LONG_RUNNING` in `packages/mcp/src/tool-facts.ts`: `render`, `batch_render`, `transcribe`, `analyze`, `review`, `voiceover_generate`…) that is not done in 1.5 s answers with a task and goes on in the background. The task's message is the daemon's progress (`main.mp4: 42%`); its result is the tool's own. A `render` or `batch_render` task ends when its files are written, failed or canceled, and canceling it cancels their jobs. Canceling any other task drops its result, while the daemon finishes the work. Without the extension nothing changes: `render` answers with its jobs, the others block. Code: `packages/mcp/src/tasks.ts`.
+
+**Questions to the person.** When the client can show a form (MCP elicitation), the server asks them itself (`packages/mcp/src/asks.ts`):
+
+| When | Yes | No | Closed |
+|---|---|---|---|
+| `project_trust` with `trust`, `plugin_install`, `binaries_remove` | the tool runs | error: they said no | error: nothing was done, they can do it in the app |
+| the daemon answers `ConfirmationRequired` or `ConfirmationStale` (paid, cloud or very long work) | the call repeats with `yes` and the exact `confirmation` | error: they said no | the daemon's error, so the model asks in the chat |
+
+A client without forms gets the daemon's error and asks in the chat, as before. `yes: true` from the model is still taken as the person's word.
+
+**Annotations.** Every tool has a `title`, `readOnlyHint`, `destructiveHint` (what `revert` cannot bring back) and `openWorldHint`. A new method that is not `mutating` must go in `READ_ONLY` or `SIDE_EFFECTS`; `packages/mcp/test/modern.test.ts` fails otherwise.
+
 ## Tools
 
 One tool per public method of the daemon registry (`methods` in `packages/protocol/src/methods.ts`), generated at startup:
@@ -234,6 +251,8 @@ The agent skill, as Markdown (`text/markdown`), so a client that never loads the
 | `frameshell://skill/{path}` | Any other skill file by the path its links use, e.g. `frameshell://skill/reference/cli.md`; one resource is listed per file |
 
 The server instructions tell the model to read `frameshell://skill` first and to call `plugin_catalog` to see which options exist, so an MCP-only client sees the same options as the app. Resources, not MCP prompts: the skill is reference text the model reads when it needs a file, not a message the person picks from a menu, and every client that lists resources can offer it; a prompt would need one entry per file or a fixed argument. `packages/mcp/src/skill.ts`; the CLI passes the bundle in (`createMcpServer({ skill })`). Tests: `packages/mcp/test/skill.test.ts`, and the stdio contract test reads it before a project exists.
+
+The same files are also **skills** of the MCP skills extension (ADR 0053), which Claude Code 2.1.331 or later loads like its own: `skill://frameshell/SKILL.md`, plus one skill per kind of work whose description alone tells the model when to use it (`edit-by-transcript`, `make-reel`, `motion-film`, `multicam`, `voiceover`, `video-from-audio`, `match-reference`, `review-film`, `shoot-script`, `fit-music`). Each is built at startup from one reference file of the core skill (`WORK_SKILLS` in `packages/mcp/src/work-skills.ts`), so there is no second text to maintain. Claude Code does not load skills of servers with `claude -p`, nor of those in `claude_desktop_config.json`; there the resources remain the way.
 
 Project resources are compact JSON, the same as the matching `--json` CLI output:
 

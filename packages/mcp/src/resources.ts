@@ -1,7 +1,7 @@
 import { readFile, readdir } from "node:fs/promises";
 import { join, relative, sep } from "node:path";
 import { type DaemonConnection, ErrorCode as RpcErrorCode, type MethodName, RpcError, isMethodName } from "@frameshell/protocol";
-import { ErrorCode, McpError, type Resource, type ResourceTemplate } from "@modelcontextprotocol/sdk/types.js";
+import { ProtocolError, ProtocolErrorCode, type Resource, type ResourceTemplateType } from "@modelcontextprotocol/server";
 import type { ResolvedProject } from "./project.js";
 import { SKILL_FILE_TEMPLATE, SKILL_URI } from "./skill.js";
 
@@ -95,8 +95,8 @@ export class ProjectResources {
   }
 
   /** URI templates, so clients can address resources not listed yet. */
-  templates(): ResourceTemplate[] {
-    const templates: ResourceTemplate[] = [
+  templates(): ResourceTemplateType[] {
+    const templates: ResourceTemplateType[] = [
       { uriTemplate: TIMELINE_TEMPLATE, name: "timeline", description: "Compact dump of a timeline (same as `timeline_show`).", mimeType: JSON_MIME },
       { uriTemplate: HISTORY_TEMPLATE, name: "history", description: "A timeline's operations grouped by transaction (same as `history`).", mimeType: JSON_MIME },
       { uriTemplate: TRANSCRIPT_TEMPLATE, name: "transcript", description: "A transcript file under `transcripts/`, e.g. `raw-01.words.json`: words with ids and source-asset seconds.", mimeType: JSON_MIME },
@@ -107,7 +107,7 @@ export class ProjectResources {
     return templates;
   }
 
-  /** Compact JSON text of `uri`. Throws {@link McpError} for unknown URIs or a missing project. */
+  /** Compact JSON text of `uri`. Throws {@link ProtocolError} for unknown URIs or a missing project. */
   async read(uri: string): Promise<string> {
     if (uri === STATUS_URI) return JSON.stringify(await (await this.#daemon()).request("status", { cwd: await this.#cwd() }));
     const path = uri.startsWith(SCHEME) ? uri.slice(SCHEME.length).split("/") : [];
@@ -119,7 +119,7 @@ export class ProjectResources {
       if (kind === "transcripts" && rest === undefined) return this.#transcript(name);
       if (kind === "scripts" && rest === "outline" && this.#hasMethod(OUTLINE_METHOD)) return this.#call(OUTLINE_METHOD as MethodName, { file: `scripts/${name}` });
     }
-    throw new McpError(ErrorCode.InvalidParams, `Unknown resource ${uri}. List resources, or use the templates under ${SCHEME}.`);
+    throw new ProtocolError(ProtocolErrorCode.InvalidParams, `Unknown resource ${uri}. List resources, or use the templates under ${SCHEME}.`);
   }
 
   async #call(method: MethodName, params: Record<string, unknown>): Promise<string> {
@@ -135,13 +135,13 @@ export class ProjectResources {
     const path = join(dir, file);
     const rel = relative(dir, path);
     if (!file.endsWith(".words.json") || rel.startsWith("..") || rel.split(sep).includes("..")) {
-      throw new McpError(ErrorCode.InvalidParams, `Not a transcript: ${file}. Transcripts are \`transcripts/**/*.words.json\`.`);
+      throw new ProtocolError(ProtocolErrorCode.InvalidParams, `Not a transcript: ${file}. Transcripts are \`transcripts/**/*.words.json\`.`);
     }
     let text: string;
     try {
       text = await readFile(path, "utf8");
     } catch {
-      throw new McpError(ErrorCode.InvalidParams, `No transcript transcripts/${file}. Create it with the \`transcribe\` tool.`);
+      throw new ProtocolError(ProtocolErrorCode.InvalidParams, `No transcript transcripts/${file}. Create it with the \`transcribe\` tool.`);
     }
     return JSON.stringify(JSON.parse(text));
   }
@@ -159,7 +159,7 @@ export class ProjectResources {
     try {
       return await this.#project();
     } catch (error) {
-      if (error instanceof RpcError && error.code === RpcErrorCode.ProjectNotFound) throw new McpError(ErrorCode.InvalidParams, error.message);
+      if (error instanceof RpcError && error.code === RpcErrorCode.ProjectNotFound) throw new ProtocolError(ProtocolErrorCode.InvalidParams, error.message);
       throw error;
     }
   }

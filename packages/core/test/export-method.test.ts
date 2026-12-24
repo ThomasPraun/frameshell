@@ -128,6 +128,17 @@ describe("render and frame methods", () => {
     MEDIA_TIMEOUT,
   );
 
+  it(
+    "cancels an export, leaving no file of it",
+    async () => {
+      const { job } = await conn.request("render", { cwd: project, out: join(project, "exports", "stopped.mp4") });
+      expect((await conn.request("job.cancel", { cwd: project, job: job.id })).job).toMatchObject({ id: job.id, kind: "render" });
+      expect(await finished(job.id)).toMatchObject({ state: "canceled" });
+      expect(readdirSync(join(project, "exports")).filter((file) => file.includes("stopped"))).toEqual([]);
+    },
+    MEDIA_TIMEOUT,
+  );
+
   it("reports the preset's own encoder when no quality is asked for", async () => {
     const result = await conn.request("render", { cwd: project, out: join(tempDir(), "plain.mp4") });
     expect(result).toMatchObject({ quality: null, encoder: "libx264" });

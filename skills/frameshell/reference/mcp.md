@@ -14,6 +14,11 @@ Both reach the same daemon, journal the same operations and take the same argume
 
 Tool results mirror the CLI's `--json`. Mutating tools return `revision` and `operation.tx`; errors come back as `<ErrorCode>: <message>` plus `data` with the fix.
 
+## Long work and questions
+
+- **Background tasks.** In a client with MCP tasks, `render`, `batch_render`, `transcribe`, `analyze`, `review` and other long tools go on in the background and give their result at the end; a `render` task ends when the file is written, so read its result instead of polling `job_list`. Canceling the task stops the export. Without tasks, `render` answers at once with a job: follow it with `job_list`, stop it with `job_cancel`.
+- **The person is asked for you.** `project_trust`, `plugin_install`, `binaries_remove` and runs that cost money or leave the machine put their question to the person when the client can show it. Call the tool without `yes` and let them answer. "The person said no" is final: do not call again unless they ask. A `ConfirmationRequired` error means nobody was asked: ask in the chat, then repeat with `yes` and its `confirmation`.
+
 ## Check what you built
 
 Look after every change the viewer would see: an overlay, a transform, a title, a subtitle style, a cut in the middle of a gesture.
@@ -62,6 +67,6 @@ They fail with `UiNotConnected` when no app window shows the project.
 
 ## Resources
 
-The skill itself: `frameshell://skill` is SKILL.md and `frameshell://skill/{path}` every reference file, `path` as its links give it (`reference/cli.md`). Served from the build, with no project open; it is how a client that never loads `.claude/skills` (Claude Desktop) learns the workflows.
+The skill itself: `frameshell://skill` is SKILL.md and `frameshell://skill/{path}` every reference file, `path` as its links give it (`reference/cli.md`). The same files are MCP skills (`skill://frameshell/SKILL.md`, and one per kind of work such as `make-reel`) in clients that load skills from servers. Served from the build, with no project open; it is how a client that never loads `.claude/skills` (Claude Desktop) learns the workflows.
 
 Read-only views, same content as the CLI's `--json`: `frameshell://status`, `frameshell://timelines/{timeline}`, `frameshell://timelines/{timeline}/history`, `frameshell://transcripts/{file}`, `frameshell://scripts/{file}/outline`. Subscribed timeline resources update on every change from any client.
