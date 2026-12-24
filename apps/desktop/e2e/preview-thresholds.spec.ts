@@ -103,7 +103,7 @@ test("preview meets the ADR 0001 pass thresholds on the spike's cut list", async
 
     await page.keyboard.press("Home");
     await startDrawLog(page);
-    await page.getByRole("button", { name: "Play" }).click();
+    await page.getByRole("button", { name: "Play", exact: true }).click();
     const anchor = await expect
       .poll(() => page.evaluate(() => (window as unknown as { frameshellPreviewProbe: { anchor(): unknown } }).frameshellPreviewProbe.anchor()))
       .not.toBeNull()

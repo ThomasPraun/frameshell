@@ -57,7 +57,7 @@ test("pictures start an image project: layers instead of the timeline, no playhe
     await expect(page.getByTestId("timeline-lanes")).toHaveCount(0);
     await expect(page.getByTestId("playhead")).toHaveCount(0);
     await expect(page.getByTestId("preview-size")).toHaveText("801×601");
-    await expect(page.getByRole("button", { name: "Play" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Play", exact: true })).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Pick" })).toBeVisible();
     // No cameras to cut between (#751).
     await expect(page.getByRole("tab", { name: "Angles" })).toHaveCount(0);

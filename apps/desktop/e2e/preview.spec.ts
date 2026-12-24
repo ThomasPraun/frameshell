@@ -162,7 +162,7 @@ test("clicking the ruler moves the playhead there and the preview follows", asyn
 test("plays across the cuts on the audio clock: only program frames, in order, then stops at the end", async () => {
   await page.keyboard.press("Home");
   await expect(playhead()).toHaveText("00:00:00:00");
-  await page.getByRole("button", { name: "Play" }).click();
+  await page.getByRole("button", { name: "Play", exact: true }).click();
   await expect(frame()).toHaveAttribute("data-playing", "true");
   const { frames } = await sampleWhilePlaying(15_000);
 
@@ -187,7 +187,7 @@ test("plays across the cuts on the audio clock: only program frames, in order, t
 
 test("reflects a timeline change made during playback without restarting it", async () => {
   await page.keyboard.press("Home");
-  await page.getByRole("button", { name: "Play" }).click();
+  await page.getByRole("button", { name: "Play", exact: true }).click();
   await expect(frame()).toHaveAttribute("data-playing", "true");
   // Well before the third clip: it now plays source frames 0-29 instead of 75-104.
   const sampling = sampleWhilePlaying(15_000);

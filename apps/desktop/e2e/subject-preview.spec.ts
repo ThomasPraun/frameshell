@@ -110,7 +110,7 @@ async function playThroughWord(label: string): Promise<{ read: number[]; drawn: 
   await expect(page.getByTestId("preview-frame")).toHaveAttribute("data-shown", "0");
   const before = await engineStats(page);
   await startDrawLog(page);
-  await page.getByRole("button", { name: "Play" }).click();
+  await page.getByRole("button", { name: "Play", exact: true }).click();
   await expect(page.getByTestId("preview-frame")).toHaveAttribute("data-playing", "true");
   // Until playback stops. Drops are counted from the engine's draws, not from these reads (draw-log.ts).
   const read = await page.evaluate(async (limit) => {

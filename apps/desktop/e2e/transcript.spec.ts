@@ -137,7 +137,7 @@ test("clicking a word moves the playhead to it, and playback marks each word as 
   await page.mouse.click(one.x, one.y);
   await expect(lanes()).toHaveAttribute("data-playhead", "0.2");
   await expect(transcript()).toHaveAttribute("data-current", `${TRANSCRIPT}#${id(0)}`);
-  await page.getByRole("button", { name: "Play" }).click();
+  await page.getByRole("button", { name: "Play", exact: true }).click();
   // "five" plays at 3.2 s on the timeline: after the cut, straight after "three".
   await expect(transcript()).toHaveAttribute("data-current", `${TRANSCRIPT}#${id(4)}`, { timeout: 15_000 });
   await page.getByRole("button", { name: "Pause" }).click();
@@ -147,7 +147,7 @@ test("clicking a word while playing seeks to it and plays on", async () => {
   const playhead = async () => Number(await lanes().getAttribute("data-playhead"));
   await page.getByRole("button", { name: "Go to start" }).click();
   await expect(lanes()).toHaveAttribute("data-playhead", "0");
-  await page.getByRole("button", { name: "Play" }).click();
+  await page.getByRole("button", { name: "Play", exact: true }).click();
   // Well past "one" (0.2–0.7 s), with 4 s of the 6.5 s program still to play.
   await expect.poll(playhead, { timeout: 15_000 }).toBeGreaterThan(2.5);
   const one = await middle(0);

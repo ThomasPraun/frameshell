@@ -96,7 +96,7 @@ test("the preview detaches into its own window and shares the playhead and keys 
 test("a detached preview keeps playing at full rate while the project window is minimized", async () => {
   const child = await panelWindow(app, "preview");
   await child.getByRole("button", { name: "Go to start" }).click();
-  await child.getByRole("button", { name: "Play" }).click();
+  await child.getByRole("button", { name: "Play", exact: true }).click();
   await minimizeProject(true);
   try {
     const { frames, playheads } = await sample(child, 2500);

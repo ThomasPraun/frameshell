@@ -137,6 +137,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   music, sound, voiceover, images, brand, people, reference video, variants, export), plugins, CLI and MCP, a FAQ and
   troubleshooting. The header's Docs link goes there instead of the specification.
 
+- A toolbar over the timeline lanes for editing by hand: undo, redo, **Split** (scissors), cut with a click, trim to the
+  playhead, delete, delete and close the gap, snapping, ripple trim, subtitles and zoom. Cut with a click (B) splits the
+  clip under the pointer, snapping like a dragged edge; Escape goes back to selecting.
+
+- Timeline right-click menu: a clip has "Split here" (at the pointer) and mute or unmute; the empty space between two
+  clips has "Close gap".
+
+- Keyboard shortcuts list: the toolbar's keyboard button, `?` or Help > Keyboard Shortcuts.
+
+- A media file opened from Files offers "Add to timeline" in its tab.
+
 ### Changed
 
 - MCP clients that declare forms but answer none (unattended runs) can no longer trust plugins, install them or remove
@@ -229,6 +240,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - HyperFrames generated clips render with HyperFrames 0.9.72 (was 0.9.30). It is a version older than a day, so
   installs keep npm's minimum release age with no exceptions for HyperFrames (#800).
+
+- The timeline's editing keys (S, B, `[`, `]`, comma, period, M, Delete) also work after a click on the preview or a
+  button of the preview or timeline panel, instead of only with the focus on the lanes. A plain mouse wheel over the
+  lanes moves along the time when every track fits.
 
 ### Fixed
 
