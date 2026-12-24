@@ -1,0 +1,30 @@
+name: Website redeploy
+
+# frameshell.dev is static and reads the latest release when it is built. Cloudflare Pages builds it only on pushes
+# that touch website/, so a published release must ask for a new build.
+# Publishing a v* release, or Actions -> Website redeploy -> Run workflow: rebuild main on Cloudflare Pages.
+# Secret CLOUDFLARE_PAGES_DEPLOY_HOOK: website/README.md, "Redeploy on release".
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  redeploy:
+    name: redeploy frameshell.dev
+    # Prereleases and the binary releases (ffmpeg, whisper.cpp) are not what the site offers.
+    if: github.event_name != 'release' || (startsWith(github.event.release.tag_name, 'v') && !github.event.release.prerelease)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Call the Cloudflare Pages deploy hook
+        env:
+          DEPLOY_HOOK: ${{ secrets.CLOUDFLARE_PAGES_DEPLOY_HOOK }}
+        run: |
+          if [ -z "$DEPLOY_HOOK" ]; then
+            echo "::error::Secret CLOUDFLARE_PAGES_DEPLOY_HOOK is missing, so frameshell.dev still shows the previous release. See website/README.md, \"Redeploy on release\"."
+            exit 1
+          fi
+          curl --fail --silent --show-error --output /dev/null --retry 3 --max-time 30 --request POST "$DEPLOY_HOOK"
+          echo "Cloudflare Pages is building main." >> "$GITHUB_STEP_SUMMARY"
