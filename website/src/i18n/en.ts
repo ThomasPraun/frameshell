@@ -64,7 +64,7 @@ export const en = {
       },
       {
         ask: "Add the show's title and his name. Draw what he says about timelines, and put the word MESS on the wall behind them.",
-        reply: "The title is on the wall behind them, in the pause after her question, so the video never stops. The tidy timeline falls apart when he says “mess”, and the big word lands behind them too. All of it is code you can change.",
+        reply: "The title is on the wall beside her while she asks, so the video never stops. The tidy timeline falls apart when he says “mess”, and the big word lands behind them. All of it is code you can change.",
       },
       {
         ask: "Make it look like film.",

@@ -1,5 +1,5 @@
 {
-  "total": 12.084,
+  "total": 9.75,
   "steps": [
     {
       "src": "/media/film-s1.mp4",
@@ -177,10 +177,10 @@
     },
     {
       "src": "/media/film-s3.mp4",
-      "seconds": 9.417,
+      "seconds": 7.751,
       "play": [
         0,
-        7.6
+        6
       ],
       "lanes": [
         {
@@ -198,38 +198,38 @@
               "text": "edit without?"
             },
             {
-              "from": 3.68,
-              "to": 4.53,
+              "from": 2.013,
+              "to": 2.863,
               "text": "A good timeline."
             },
             {
-              "from": 5.24,
-              "to": 6.02,
+              "from": 3.573,
+              "to": 4.353,
               "text": "If your timeline's"
             },
             {
-              "from": 6.02,
-              "to": 6.292,
+              "from": 4.353,
+              "to": 4.625,
               "text": "a mess,"
             },
             {
-              "from": 6.7,
-              "to": 7.44,
+              "from": 5.033,
+              "to": 5.773,
               "text": "your video's a"
             },
             {
-              "from": 7.44,
-              "to": 7.583,
+              "from": 5.773,
+              "to": 5.916,
               "text": "mess."
             },
             {
-              "from": 8.22,
-              "to": 8.62,
+              "from": 6.554,
+              "to": 6.954,
               "text": "Brought to you"
             },
             {
-              "from": 8.62,
-              "to": 9.33,
+              "from": 6.954,
+              "to": 7.664,
               "text": "by our sponsor."
             }
           ]
@@ -239,8 +239,8 @@
           "name": "graphics",
           "clips": [
             {
-              "from": 3.125,
-              "to": 6.292,
+              "from": 1.458,
+              "to": 4.625,
               "text": "wall"
             }
           ]
@@ -250,13 +250,13 @@
           "name": "behind",
           "clips": [
             {
-              "from": 1.458,
-              "to": 3.125,
+              "from": 0,
+              "to": 1.458,
               "text": "title"
             },
             {
-              "from": 6.292,
-              "to": 7.584,
+              "from": 4.625,
+              "to": 5.917,
               "text": "mess"
             }
           ]
@@ -272,22 +272,17 @@
             },
             {
               "from": 1.458,
-              "to": 3.125,
+              "to": 4.625,
               "text": "podcast.mp4"
             },
             {
-              "from": 3.125,
-              "to": 6.292,
+              "from": 4.625,
+              "to": 5.916,
               "text": "podcast.mp4"
             },
             {
-              "from": 6.292,
-              "to": 7.583,
-              "text": "podcast.mp4"
-            },
-            {
-              "from": 7.583,
-              "to": 9.417,
+              "from": 5.917,
+              "to": 7.751,
               "text": "podcast.mp4"
             }
           ]
@@ -296,10 +291,10 @@
     },
     {
       "src": "/media/film-s4.mp4",
-      "seconds": 9.417,
+      "seconds": 7.751,
       "play": [
-        1.4,
-        7.6
+        0,
+        6
       ],
       "lanes": [
         {
@@ -317,38 +312,38 @@
               "text": "edit without?"
             },
             {
-              "from": 3.68,
-              "to": 4.53,
+              "from": 2.013,
+              "to": 2.863,
               "text": "A good timeline."
             },
             {
-              "from": 5.24,
-              "to": 6.02,
+              "from": 3.573,
+              "to": 4.353,
               "text": "If your timeline's"
             },
             {
-              "from": 6.02,
-              "to": 6.292,
+              "from": 4.353,
+              "to": 4.625,
               "text": "a mess,"
             },
             {
-              "from": 6.7,
-              "to": 7.44,
+              "from": 5.033,
+              "to": 5.773,
               "text": "your video's a"
             },
             {
-              "from": 7.44,
-              "to": 7.583,
+              "from": 5.773,
+              "to": 5.916,
               "text": "mess."
             },
             {
-              "from": 8.22,
-              "to": 8.62,
+              "from": 6.554,
+              "to": 6.954,
               "text": "Brought to you"
             },
             {
-              "from": 8.62,
-              "to": 9.33,
+              "from": 6.954,
+              "to": 7.664,
               "text": "by our sponsor."
             }
           ]
@@ -358,8 +353,8 @@
           "name": "graphics",
           "clips": [
             {
-              "from": 3.125,
-              "to": 6.292,
+              "from": 1.458,
+              "to": 4.625,
               "text": "wall"
             }
           ]
@@ -369,13 +364,13 @@
           "name": "behind",
           "clips": [
             {
-              "from": 1.458,
-              "to": 3.125,
+              "from": 0,
+              "to": 1.458,
               "text": "title"
             },
             {
-              "from": 6.292,
-              "to": 7.584,
+              "from": 4.625,
+              "to": 5.917,
               "text": "mess"
             }
           ]
@@ -391,22 +386,17 @@
             },
             {
               "from": 1.458,
-              "to": 3.125,
+              "to": 4.625,
               "text": "podcast.mp4"
             },
             {
-              "from": 3.125,
-              "to": 6.292,
+              "from": 4.625,
+              "to": 5.916,
               "text": "podcast.mp4"
             },
             {
-              "from": 6.292,
-              "to": 7.583,
-              "text": "podcast.mp4"
-            },
-            {
-              "from": 7.583,
-              "to": 9.417,
+              "from": 5.917,
+              "to": 7.751,
               "text": "podcast.mp4"
             }
           ]
@@ -415,10 +405,10 @@
     },
     {
       "src": "/media/film-s5.mp4",
-      "seconds": 9.417,
+      "seconds": 7.751,
       "play": [
         0,
-        9.4
+        7.75
       ],
       "lanes": [
         {
@@ -436,38 +426,38 @@
               "text": "edit without?"
             },
             {
-              "from": 3.68,
-              "to": 4.53,
+              "from": 2.013,
+              "to": 2.863,
               "text": "A good timeline."
             },
             {
-              "from": 5.24,
-              "to": 6.02,
+              "from": 3.573,
+              "to": 4.353,
               "text": "If your timeline's"
             },
             {
-              "from": 6.02,
-              "to": 6.292,
+              "from": 4.353,
+              "to": 4.625,
               "text": "a mess,"
             },
             {
-              "from": 6.7,
-              "to": 7.44,
+              "from": 5.033,
+              "to": 5.773,
               "text": "your video's a"
             },
             {
-              "from": 7.44,
-              "to": 7.583,
+              "from": 5.773,
+              "to": 5.916,
               "text": "mess."
             },
             {
-              "from": 8.22,
-              "to": 8.62,
+              "from": 6.554,
+              "to": 6.954,
               "text": "Brought to you"
             },
             {
-              "from": 8.62,
-              "to": 9.33,
+              "from": 6.954,
+              "to": 7.664,
               "text": "by our sponsor."
             }
           ]
@@ -477,8 +467,8 @@
           "name": "graphics",
           "clips": [
             {
-              "from": 3.125,
-              "to": 6.292,
+              "from": 1.458,
+              "to": 4.625,
               "text": "wall"
             }
           ]
@@ -488,13 +478,13 @@
           "name": "behind",
           "clips": [
             {
-              "from": 1.458,
-              "to": 3.125,
+              "from": 0,
+              "to": 1.458,
               "text": "title"
             },
             {
-              "from": 6.292,
-              "to": 7.584,
+              "from": 4.625,
+              "to": 5.917,
               "text": "mess"
             }
           ]
@@ -510,22 +500,17 @@
             },
             {
               "from": 1.458,
-              "to": 3.125,
+              "to": 4.625,
               "text": "podcast.mp4"
             },
             {
-              "from": 3.125,
-              "to": 6.292,
+              "from": 4.625,
+              "to": 5.916,
               "text": "podcast.mp4"
             },
             {
-              "from": 6.292,
-              "to": 7.583,
-              "text": "podcast.mp4"
-            },
-            {
-              "from": 7.583,
-              "to": 9.417,
+              "from": 5.917,
+              "to": 7.751,
               "text": "podcast.mp4"
             }
           ]
@@ -536,7 +521,7 @@
           "clips": [
             {
               "from": 0,
-              "to": 9.417,
+              "to": 7.75,
               "text": "music"
             }
           ]
@@ -546,13 +531,13 @@
           "name": "sfx",
           "clips": [
             {
-              "from": 1.458,
-              "to": 2.041,
+              "from": 0,
+              "to": 0.583,
               "text": "whoosh"
             },
             {
-              "from": 7.208,
-              "to": 7.458,
+              "from": 5.542,
+              "to": 5.792,
               "text": "glitch"
             }
           ]
@@ -561,10 +546,10 @@
     },
     {
       "src": "/media/film-s6.mp4",
-      "seconds": 12.084,
+      "seconds": 9.75,
       "play": [
         0,
-        12.08
+        9.75
       ],
       "lanes": [
         {
@@ -582,38 +567,38 @@
               "text": "edit without?"
             },
             {
-              "from": 3.68,
-              "to": 4.53,
+              "from": 2.013,
+              "to": 2.863,
               "text": "A good timeline."
             },
             {
-              "from": 5.24,
-              "to": 6.02,
+              "from": 3.573,
+              "to": 4.353,
               "text": "If your timeline's"
             },
             {
-              "from": 6.02,
-              "to": 6.292,
+              "from": 4.353,
+              "to": 4.625,
               "text": "a mess,"
             },
             {
-              "from": 6.7,
-              "to": 7.44,
+              "from": 5.033,
+              "to": 5.773,
               "text": "your video's a"
             },
             {
-              "from": 7.44,
-              "to": 7.583,
+              "from": 5.773,
+              "to": 5.916,
               "text": "mess."
             },
             {
-              "from": 8.22,
-              "to": 8.62,
+              "from": 6.554,
+              "to": 6.954,
               "text": "Brought to you"
             },
             {
-              "from": 8.62,
-              "to": 9.33,
+              "from": 6.954,
+              "to": 7.664,
               "text": "by our sponsor."
             }
           ]
@@ -623,13 +608,13 @@
           "name": "graphics",
           "clips": [
             {
-              "from": 3.125,
-              "to": 6.292,
+              "from": 1.458,
+              "to": 4.625,
               "text": "wall"
             },
             {
-              "from": 9.417,
-              "to": 12.084,
+              "from": 7.75,
+              "to": 9.75,
               "text": "sponsor"
             }
           ]
@@ -639,13 +624,13 @@
           "name": "behind",
           "clips": [
             {
-              "from": 1.458,
-              "to": 3.125,
+              "from": 0,
+              "to": 1.458,
               "text": "title"
             },
             {
-              "from": 6.292,
-              "to": 7.584,
+              "from": 4.625,
+              "to": 5.917,
               "text": "mess"
             }
           ]
@@ -661,22 +646,17 @@
             },
             {
               "from": 1.458,
-              "to": 3.125,
+              "to": 4.625,
               "text": "podcast.mp4"
             },
             {
-              "from": 3.125,
-              "to": 6.292,
+              "from": 4.625,
+              "to": 5.916,
               "text": "podcast.mp4"
             },
             {
-              "from": 6.292,
-              "to": 7.583,
-              "text": "podcast.mp4"
-            },
-            {
-              "from": 7.583,
-              "to": 9.417,
+              "from": 5.917,
+              "to": 7.751,
               "text": "podcast.mp4"
             }
           ]
@@ -687,7 +667,7 @@
           "clips": [
             {
               "from": 0,
-              "to": 11.875,
+              "to": 9.75,
               "text": "music"
             }
           ]
@@ -697,18 +677,18 @@
           "name": "sfx",
           "clips": [
             {
-              "from": 1.458,
-              "to": 2.041,
+              "from": 0,
+              "to": 0.583,
               "text": "whoosh"
             },
             {
-              "from": 7.208,
-              "to": 7.458,
+              "from": 5.542,
+              "to": 5.792,
               "text": "glitch"
             },
             {
-              "from": 9.583,
-              "to": 10.583,
+              "from": 7.917,
+              "to": 8.917,
               "text": "sting"
             }
           ]
@@ -814,10 +794,10 @@
       "code": "{\n  \"words\": [\n    {\n      \"id\": \"w_000001\",\n      \"text\": \"What\",\n      \"start\": 0.15,\n      \"end\": 0.32,\n      \"confidence\": 0.733\n    },\n    {\n      \"id\": \"w_000002\",\n      \"text\": \"can't\",\n      \"start\": 0.43,\n      \"end\": 0.62,\n      \"confidence\": 0.997\n    },\n    {\n      \"id\": \"w_000003\",\n      \"text\": \"you\",\n      \"start\": 0.62,\n      \"end\": 0.74,\n      \"confidence\": 0.999\n    },\n    {\n      \"id\": \"w_000004\",\n      \"text\": \"edit\",\n      \"start\": 0.74,\n      \"end\": 1.02,\n      \"confidence\": 0.998\n    },\n    {\n      \"id\": \"w_000005\",\n      \"text\": \"without?\",\n      \"start\": 1.03,\n      \"end\": 1.42,\n      \"confidence\": 0.953\n    },\n    {\n      \"id\": \"w_000006\",\n      \"text\": \"A\","
     },
     {
-      "code": "{\n  \"$schema\": \"https://frameshell.dev/schema/v1/timeline.json\",\n  \"schemaVersion\": 1,\n  \"id\": \"main\",\n  \"revision\": 12,\n  \"tracks\": [\n    {\n      \"id\": \"t_cam\",\n      \"kind\": \"video\",\n      \"name\": \"Camera\",\n      \"clips\": [\n        {\n          \"id\": \"c_s601\",\n          \"start\": 0,\n          \"audio\": {\n            \"effects\": [\n              {\n                \"kind\": \"highpass\",\n                \"frequency\": 85\n              },\n              {\n                \"kind\": \"denoise\",\n                \"floor\": -30,\n                \"reduction\": 8\n              },\n              {\n                \"kind\": \"compressor\",\n                \"threshold\": -20,\n                \"ratio\": 2.5,\n                \"attack\": 8,\n                \"release\": 140,\n                \"makeup\": 2\n              }\n            ]\n          },\n          \"keys\": {\n            \"x\": [\n              {\n                \"at\": 0,\n                \"value\": 422\n              },\n              {\n                \"at\": 1.417,\n                \"value\": 524\n              }\n            ],\n            \"y\": [\n              {\n                \"at\": 0,\n                \"value\": 76\n              },\n              {\n                \"at\": 1.417,\n                \"value\": 94\n              }\n            ],\n            \"scale\": [\n              {\n                \"at\": 0,\n                \"value\": 1.5"
+      "code": "{\n  \"$schema\": \"https://frameshell.dev/schema/v1/timeline.json\",\n  \"schemaVersion\": 1,\n  \"id\": \"main\",\n  \"revision\": 18,\n  \"tracks\": [\n    {\n      \"id\": \"t_cam\",\n      \"kind\": \"video\",\n      \"name\": \"Camera\",\n      \"clips\": [\n        {\n          \"id\": \"c_s601\",\n          \"start\": 0,\n          \"audio\": {\n            \"effects\": [\n              {\n                \"kind\": \"highpass\",\n                \"frequency\": 85\n              },\n              {\n                \"kind\": \"denoise\",\n                \"floor\": -30,\n                \"reduction\": 8\n              },\n              {\n                \"kind\": \"compressor\",\n                \"threshold\": -20,\n                \"ratio\": 2.5,\n                \"attack\": 8,\n                \"release\": 140,\n                \"makeup\": 2\n              }\n            ]\n          },\n          \"keys\": {\n            \"x\": [\n              {\n                \"at\": 0,\n                \"value\": 422\n              },\n              {\n                \"at\": 1.417,\n                \"value\": 524\n              }\n            ],\n            \"y\": [\n              {\n                \"at\": 0,\n                \"value\": 76\n              },\n              {\n                \"at\": 1.417,\n                \"value\": 94\n              }\n            ],\n            \"scale\": [\n              {\n                \"at\": 0,\n                \"value\": 1.5"
     },
     {
-      "code": "M.bind(\"title\", function (t) {\n  var sweep = M.ease(\"camera\", t / 0.7);\n  M.write($(\"head\"), { x: 200 + 1560 * sweep, opacity: 1 - M.ease(\"enter\", (t - 0.6) / 0.15) });\n  [0, 1, 2].forEach(function (i) {\n    var at = [0.2, 0.3, 0.38][i];\n    M.write($(\"s\" + i), { y: off[i] * (1 - M.spring(\"snappy\", t - at)), opacity: M.ease(\"enter\", (t - at + 0.16) / 0.12) });\n  });\n  M.write($(\"ep\"), { opacity: M.ease(\"enter\", (t - 0.6) / 0.2) });\n});"
+      "code": "M.bind(\"title\", function (t) {\n  var sweep = M.ease(\"camera\", t / 0.7);\n  M.write($(\"head\"), { x: 800 + 1060 * sweep, opacity: 1 - M.ease(\"enter\", (t - 0.6) / 0.15) });\n  [0, 1, 2].forEach(function (i) {\n    var at = [0.2, 0.3, 0.38][i];\n    M.write($(\"s\" + i), { y: off[i] * (1 - M.spring(\"snappy\", t - at)), opacity: M.ease(\"enter\", (t - at + 0.16) / 0.12) });\n  });\n  M.write($(\"ep\"), { opacity: M.ease(\"enter\", (t - 0.6) / 0.2) });\n});"
     },
     {
       "image": "/media/film-poster.jpg"

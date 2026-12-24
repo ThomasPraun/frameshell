@@ -106,7 +106,7 @@ export function startShowcase(): void {
       ended = done;
       el.play().catch((error: DOMException) => {
         if (error.name !== "NotAllowedError" || el.muted) return;
-        mute(true);
+        silence();
         el.play().catch(() => done());
       });
     });
@@ -125,7 +125,15 @@ export function startShowcase(): void {
     done?.();
   }
 
+  /** The browser refused sound: play silent until the visitor's next click. */
+  let refused = false;
+  function silence() {
+    mute(true);
+    refused = true;
+  }
+
   function mute(on: boolean) {
+    refused = false;
     video.muted = short.muted = on;
     sound.classList.toggle("off", on);
     sound.setAttribute("aria-label", (on ? sound.dataset.on : sound.dataset.off)!);
@@ -223,7 +231,7 @@ export function startShowcase(): void {
     }
     ended = () => void chat(0, own);
     video.play().catch(() => {
-      mute(true);
+      silence();
       video.play().catch(finish);
     });
   }
@@ -290,6 +298,13 @@ export function startShowcase(): void {
 
   // --- controls ---
 
+  root.addEventListener(
+    "click",
+    (e) => {
+      if (refused && !sound.contains(e.target as Node)) mute(false);
+    },
+    true,
+  );
   start.addEventListener("click", begin);
   play.addEventListener("click", () => {
     const el = active();

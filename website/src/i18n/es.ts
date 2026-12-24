@@ -66,7 +66,7 @@ export const es: Dict = {
       },
       {
         ask: "Agrega el título del programa y el nombre de él. Dibuja lo que dice de las líneas de tiempo y pon la palabra MESS en la pared, detrás de ellos.",
-        reply: "El título queda en la pared, detrás de ellos, en la pausa después de la pregunta, así el video nunca se detiene. La línea de tiempo ordenada se desarma cuando él dice “mess”, y la palabra grande también cae detrás de ellos. Todo es código que puedes cambiar.",
+        reply: "El título queda en la pared, al lado de ella, mientras pregunta, así el video nunca se detiene. La línea de tiempo ordenada se desarma cuando él dice “mess”, y la palabra grande cae detrás de ellos. Todo es código que puedes cambiar.",
       },
       {
         ask: "Que parezca cine.",
