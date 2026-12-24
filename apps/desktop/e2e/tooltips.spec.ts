@@ -46,6 +46,21 @@ test("keyboard focus shows the tooltip at once, Escape hides it and keeps the fo
   await expect(zoomIn).not.toHaveAttribute("aria-describedby", "frameshell-tooltip");
 });
 
+test("focus on a control the narrow toolbar has to scroll to still shows its tooltip", async () => {
+  const toolbar = page.locator(".timeline-tools");
+  const zoomIn = page.getByRole("button", { name: "Zoom in", exact: true });
+  await zoomIn.blur();
+  await toolbar.evaluate((element) => {
+    element.style.maxWidth = "300px";
+    element.scrollLeft = 0;
+  });
+  await zoomIn.focus();
+  await expect.poll(() => toolbar.evaluate((element) => element.scrollLeft)).toBeGreaterThan(0);
+  await expect(page.getByTestId("tooltip")).toHaveText("Zoom in (+)");
+  await zoomIn.blur();
+  await toolbar.evaluate((element) => element.style.removeProperty("max-width"));
+});
+
 test("a detached panel shows tooltips in its own window", async () => {
   const opened = panelWindow(app, "timeline");
   await page.getByTestId("timeline-detach").click();
