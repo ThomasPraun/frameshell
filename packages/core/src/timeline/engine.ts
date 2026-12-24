@@ -41,6 +41,7 @@ import {
   type TransitionShapeKind,
   type Timeline,
   type Track,
+  type Transform,
   clipHandles,
   clipTime,
   edgeTransitions,
@@ -564,6 +565,7 @@ class Edit {
       });
     }
     if (track.kind === "audio" && args.transform) throw this.invalid("audio tracks take no `transform`.", { field: "transform" });
+    if (args.transform) this.checkPictureCut(type, "the new clip", args.transform);
     if (args.scriptRef !== undefined) this.checkScriptRefShape(args.scriptRef);
     const extras = {
       ...(args.transform ? { transform: args.transform } : {}),
@@ -1107,6 +1109,7 @@ class Edit {
     if (grain !== undefined) this.setGrain(track, clip, grain);
     if (transform !== undefined) {
       if (track.kind === "audio") throw this.invalid("audio tracks take no `transform`.", { field: "transform" });
+      this.checkPictureCut(clip.type, clip.id, transform);
       clip.transform = { ...clip.transform, ...transform };
     }
     if (props !== undefined) {
@@ -1125,6 +1128,16 @@ class Edit {
     }
     if (scriptRef === null) delete clip.scriptRef;
     else if (scriptRef !== undefined) clip.scriptRef = scriptRef;
+  }
+
+  /** `rotation` and `crop` turn and cut a file's picture: generated and nested clips take neither. */
+  private checkPictureCut(type: string, clip: string, transform: Transform): void {
+    const field = transform.rotation !== undefined ? "rotation" : transform.crop !== undefined ? "crop" : null;
+    if (field === null || type === "media") return;
+    throw this.invalid(`only media clips take \`transform.${field}\`; ${clip} is ${type}.`, {
+      field: "transform",
+      hint: type === "timeline" ? "Set it on the media clips inside the nested timeline." : "Turn or crop the picture in the composition itself.",
+    });
   }
 
   /**
@@ -1156,6 +1169,7 @@ class Edit {
     }
     if (track.kind !== "video") throw this.invalid("audio tracks have no picture to change per format; `format` is for clips on video tracks.", { field: "format" });
     const override: ClipFormatOverride = reset ? {} : { ...clip.formats?.[format] };
+    if (transform !== undefined) this.checkPictureCut(clip.type, clip.id, transform);
     if (transform !== undefined && Object.keys(defined(transform)).length > 0) override.transform = { ...override.transform, ...defined(transform) };
     if (props !== undefined || elements !== undefined) {
       const field = props !== undefined ? "props" : "elements";

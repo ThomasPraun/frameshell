@@ -226,3 +226,41 @@ test("an audio clip shows its gain; the inspector changes it and mutes it", asyn
   // No placement on an audio track.
   await expect(inspector().getByRole("group", { name: "Placement" })).toHaveCount(0);
 });
+
+test("a clip rotated and cropped shows in the preview as export draws it, and turns by its handle and buttons", async () => {
+  const timeline = JSON.parse(readFileSync(mainFile, "utf8"));
+  const pip = timeline.tracks[1].clips[0];
+  pip.transform = { x: 120, y: 20, scale: 0.6, rotation: 35, crop: { left: 0.2, bottom: 0.25 } };
+  writeFileSync(mainFile, JSON.stringify(timeline, null, 2));
+  await expect(page.locator('li[data-clip="c_pip"]')).toContainText("35°");
+  await expect(frame()).toHaveAttribute("data-shown", "30");
+  await expect
+    .poll(async () => {
+      const { mean, worst } = blockDiff(await previewPixels(page, SIZE), await exportedPixels(box, 1), SIZE);
+      return mean < 10 && worst < 32 ? "same" : `mean ${mean.toFixed(1)}, worst ${worst.toFixed(1)}`;
+    })
+    .toBe("same");
+
+  await page.locator(".timeline-scroller").evaluate((element) => (element.scrollTop = 0));
+  const picture = await laidOutBox(frame());
+  await page.mouse.click(picture.x + picture.width * (620 / W), picture.y + picture.height * (280 / H));
+  await expect(lanes()).toHaveAttribute("data-selected", "c_pip");
+  const rotation = inspector().getByRole("textbox", { name: "Rotate (°)" });
+  await expect(rotation).toHaveValue("35");
+  await inspector().getByRole("button", { name: "Turn a quarter to the right" }).click();
+  await expect.poll(() => saved("c_pip").transform?.["rotation"]).toBe(125);
+  await rotation.fill("0");
+  await rotation.press("Enter");
+  await expect.poll(() => saved("c_pip").transform?.["rotation"]).toBe(0);
+
+  // The turn handle, taken a quarter around the layer's center, stops at 90.
+  const handle = await laidOutBox(page.getByTestId("layer-turn"));
+  const now = await laidOutBox(frame());
+  const centre = { x: now.x + now.width / 2 + (120 * now.width) / W, y: now.y + now.height / 2 + (20 * now.height) / H };
+  const from = { x: handle.x + handle.width / 2, y: handle.y + handle.height / 2 };
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(centre.x - (from.y - centre.y), centre.y + (from.x - centre.x), { steps: 8 });
+  await page.mouse.up();
+  await expect.poll(() => saved("c_pip").transform?.["rotation"]).toBe(90);
+});

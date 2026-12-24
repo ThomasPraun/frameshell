@@ -85,6 +85,15 @@ const FIELDS = {
     step: 1,
     decimals: 1,
   },
+  rotation: {
+    label: t.inspector.fieldRotation,
+    title: t.inspector.fieldRotationTitle,
+    unit: "°",
+    show: (v) => round(v, 1),
+    store: (v) => (v >= -360 && v <= 360 ? round(v, 1) : null),
+    step: 1,
+    decimals: 1,
+  },
   opacity: {
     label: t.inspector.fieldOpacity,
     title: t.inspector.fieldOpacityTitle,

@@ -22,7 +22,8 @@ import { filled, fragileSelector, idRequest } from "../preview/element-edit.js";
 import { useElementMode } from "../preview/element-mode.js";
 import { useTransport } from "../preview/transport.js";
 import { useClipRenders } from "../preview/useClipRenders.js";
-import { useAssets, useNestedViews, useProjectKind, useResolution } from "../preview/useProgram.js";
+import { useAssets, useNestedViews, useProjectFormats, useProjectKind, useResolution } from "../preview/useProgram.js";
+import { turnedFit, wrapDegrees } from "../preview/transform-edit.js";
 import { fitOf } from "../layers/model.js";
 import { isImagePath } from "../../../shared/image-files.js";
 import { GeneratedControl } from "./GeneratedControl.js";
@@ -66,6 +67,7 @@ export function ClipInspector({ format = null, fillOf = null }: { format?: strin
   const image = useProjectKind() === "image";
   const assets = useAssets(image ? (stored?.revision ?? null) : null);
   const resolution = useResolution();
+  const formats = useProjectFormats();
   const mode = useElementMode();
   const view = useMemo(() => (stored && format ? clipsInFormat(stored, format) : stored), [stored, format]);
   const layout = useMemo(() => (view ? layoutTimeline(view) : null), [view]);
@@ -119,7 +121,20 @@ export function ClipInspector({ format = null, fillOf = null }: { format?: strin
   const layerName = view?.tracks.find((track) => track.clips.some((each) => each.id === clip.id))?.name || clip.name.replace(/(.)\.[^.]+$/, "$1");
   // The same action reads per what the clip shows (#746): a video clip takes an image in its place.
   const replacesVideo = clip.asset !== null && !isImagePath(clip.asset);
-  const moved = fill === null && (transform.x !== 0 || transform.y !== 0 || transform.scale !== 1 || transform.opacity !== 1);
+  // Crop and turn belong to a file's picture; a generated clip does both in its composition.
+  const cuttable = placed && clip.kind === "media" && !clip.id.includes("/");
+  const { rotation, crop } = clip.cut ?? { rotation: 0, crop: { left: 0, top: 0, right: 0, bottom: 0 } };
+  const setCut = (cut: { rotation?: number; crop?: Partial<typeof crop>; scale?: number }, label: string) =>
+    send({ op: "clip.set", args: { clip: clip.id, transform: { ...fill, ...cut }, ...inFormat("x") } }, { label });
+  // A quarter turn of a picture that was whole keeps it whole.
+  const turnBy = (degrees: number) => {
+    const next = wrapDegrees(rotation + degrees);
+    const size = assets?.get(clip.asset ?? "")?.media?.video;
+    const frame = (format !== null && formats.find((entry) => entry.id === format)) || resolution;
+    const whole = size && frame && fill === null && !clip.keys.scale && Math.abs(transform.scale - turnedFit(size, frame, rotation)) < 0.002;
+    setCut({ rotation: next, ...(whole ? { scale: turnedFit(size, frame, next) } : {}) }, "Rotate clip");
+  };
+  const moved = clip.cut !== null || fill === null && (transform.x !== 0 || transform.y !== 0 || transform.scale !== 1 || transform.opacity !== 1);
 
   return (
     <div className="clip-inspector" role="group" aria-label={t.inspector.settingsOfClip(clip.name)} data-clip={clip.id}>
@@ -166,7 +181,7 @@ export function ClipInspector({ format = null, fillOf = null }: { format?: strin
             className="clip-inspector-button"
             disabled={!moved}
             data-tip={t.inspector.resetTitle}
-            onClick={() => send({ op: "clip.set", args: { clip: clip.id, transform: { x: 0, y: 0, scale: 1, opacity: 1 }, ...inFormat("x") } })}
+            onClick={() => send({ op: "clip.set", args: { clip: clip.id, transform: { x: 0, y: 0, scale: 1, opacity: 1, ...(clip.cut ? { rotation: 0, crop: {} } : {}) }, ...inFormat("x") } })}
           >
             {t.inspector.reset}
           </button>
@@ -207,6 +222,25 @@ export function ClipInspector({ format = null, fillOf = null }: { format?: strin
               {replacesVideo ? t.inspector.replaceVideoWithImage : t.inspector.replaceImage}
             </button>
           )}
+        </div>
+      )}
+      {cuttable && (
+        <div className="clip-inspector-group" role="group" aria-label={t.inspector.turnAndCrop}>
+          <NumberField name="rotation" stored={rotation} onCommit={(value) => setCut({ rotation: wrapDegrees(value) }, "Rotate clip")} />
+          <button className="clip-inspector-button" aria-label={t.inspector.turnLeft} data-tip={t.inspector.turnLeft} onClick={() => turnBy(-90)}>
+            ↺ 90°
+          </button>
+          <button className="clip-inspector-button" aria-label={t.inspector.turnRight} data-tip={t.inspector.turnRight} onClick={() => turnBy(90)}>
+            ↻ 90°
+          </button>
+        </div>
+      )}
+      {cuttable && (
+        <div className="clip-inspector-group" role="group" aria-label={t.inspector.crop}>
+          <span className="key-control-label clip-inspector-heading">{t.inspector.crop}</span>
+          {(["left", "top", "right", "bottom"] as const).map((side) => (
+            <NumberField key={side} name={CROP_FIELDS[side]} stored={crop[side]} onCommit={(value) => setCut({ crop: { ...crop, [side]: value } }, "Crop clip")} />
+          ))}
         </div>
       )}
       {audible && clip.asset !== null && !isImagePath(clip.asset) && (
@@ -354,6 +388,7 @@ function storedOverride(view: TimelineView | null, id: string, format: string): 
 }
 
 /** Speeds one click away. */
+const CROP_FIELDS = { left: "cropLeft", top: "cropTop", right: "cropRight", bottom: "cropBottom" } as const;
 const SPEED_PRESETS = [0.5, 1, 1.5, 2];
 
 const EDGE_LABELS = { in: () => t.inspector.transitionStart, out: () => t.inspector.transitionEnd };

@@ -62,7 +62,8 @@ mutations print the new revision):
   clip add <track> [asset] [--start s] [--in s] [--out s | --duration s] [--speed x]
            [--type media|timeline|<adapter>] [--source path] [--props json]
            [--gain dB] [--muted] [--audio-fade-in ms] [--audio-fade-out ms] [--x px] [--y px] [--scale k]
-           [--opacity 0-1] [--script-ref ref] [--ripple [--ripple-track <track>…]] [--snap] [--snap-window s]
+           [--opacity 0-1] [--rotation deg] [--crop-left f] [--crop-top f] [--crop-right f] [--crop-bottom f]
+           [--script-ref ref] [--ripple [--ripple-track <track>…]] [--snap] [--snap-window s]
   clip move <clip> [--start s] [--track <track>]
   clip copy <clip> [--start s] [--track <track>] [--ripple [--ripple-track <track>…]]
                                A second one with everything set on it; default place: right after the original
@@ -155,6 +156,7 @@ mutations print the new revision):
                                the clip set command that keeps each variant's props. Changes nothing
   clip set <clip> [--speed x [--ripple [--ripple-track <track>…]]] [--gain dB] [--muted | --unmuted] [--audio-fade-in ms] [--audio-fade-out ms]
            [--x px] [--y px] [--scale k] [--opacity 0-1] [--props json] [--elements json | --clear-elements]
+           [--rotation deg] [--crop-left f] [--crop-top f] [--crop-right f] [--crop-bottom f] [--clear-crop]
            [--voice | --voice-preset name | --audio-effects json | --clear-audio-effects]
            [--script-ref ref | --clear-script-ref]
            [--glass] [--backdrop-blur px] [--backdrop-saturate x] [--backdrop-dim 0-1] [--clear-backdrop]
@@ -165,6 +167,8 @@ mutations print the new revision):
            [--grain 0-1] [--grain-size 1-4] [--grain-seed n] [--clear-grain]
            [--format <id> [--x px] [--y px] [--scale k] [--opacity 0-1] [--props json] [--elements json]
            [--hidden | --shown] [--reset]]
+                               --rotation turns a media clip's picture clockwise about its center; --crop-* cut
+                               fractions (0 to below 1) off its sides, and the sides not given go back to 0
                                --format <id> (a format other than the primary, see format list) sets the clip in
                                that format only, where its automatic layout is wrong: placement, a generated clip's
                                props and elements, --hidden (no picture there, its sound still plays); --reset
@@ -503,6 +507,7 @@ export const TIMELINE_OPTIONS = {
   y: { type: "string" },
   scale: { type: "string" },
   opacity: { type: "string" },
+  rotation: { type: "string" },
   props: { type: "string" },
   elements: { type: "string" },
   "clear-elements": { type: "boolean" },
@@ -664,7 +669,7 @@ const ALLOWED: Record<string, string[]> = {
   "track set": ["name", "clear-name", "index", "follows", "preset", "position", "entry", "keyword-color", "keyword-scale", "gap", "clear-gaps", "muted", "unmuted", "hidden", "shown", "behind", "format", "reset"],
   "captions set": ["text", "file", "from", "to", "replace"],
   "track remove": ["force"],
-  "clip add": ["type", "source", "start", "in", "out", "duration", "speed", "gain", "muted", "audio-fade-in", "audio-fade-out", "x", "y", "scale", "opacity", "props", "script-ref", "ripple", "ripple-track", "snap", "snap-window", "snap-to"],
+  "clip add": ["type", "source", "start", "in", "out", "duration", "speed", "gain", "muted", "audio-fade-in", "audio-fade-out", "x", "y", "scale", "opacity", "rotation", "crop-left", "crop-top", "crop-right", "crop-bottom", "props", "script-ref", "ripple", "ripple-track", "snap", "snap-window", "snap-to"],
   "clip move": ["start", "track", "snap-to"],
   "clip copy": ["start", "track", "ripple", "ripple-track", "snap-to"],
   "clip trim": ["in", "out", "start", "end", "ripple", "ripple-track", "no-snap", "snap-window", "snap-to"],
@@ -692,6 +697,12 @@ const ALLOWED: Record<string, string[]> = {
     "y",
     "scale",
     "opacity",
+    "rotation",
+    "crop-left",
+    "crop-top",
+    "crop-right",
+    "crop-bottom",
+    "clear-crop",
     "props",
     "elements",
     "clear-elements",
@@ -1043,7 +1054,11 @@ export function parseTimelineCommand(positionals: string[], values: Values): Tim
     throw new UsageError(`--${flag}: expected a JSON array, e.g. '[{"kind":"highpass","frequency":85}]'.`);
   };
   const transform = () => {
-    const t = { x: num("x"), y: num("y"), scale: num("scale"), opacity: num("opacity") };
+    const sides = { left: num("crop-left"), top: num("crop-top"), right: num("crop-right"), bottom: num("crop-bottom") };
+    const cropped = Object.values(sides).some((v) => v !== undefined);
+    if (cropped && values["clear-crop"] === true) throw new UsageError("Pass --crop-left, --crop-top, --crop-right and --crop-bottom, or --clear-crop, not both.");
+    const crop = cropped ? Object.fromEntries(Object.entries(sides).filter(([, v]) => v !== undefined)) : values["clear-crop"] === true ? {} : undefined;
+    const t = { x: num("x"), y: num("y"), scale: num("scale"), opacity: num("opacity"), rotation: num("rotation"), crop };
     return Object.values(t).some((v) => v !== undefined) ? t : undefined;
   };
   const style = () => {

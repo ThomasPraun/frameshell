@@ -159,6 +159,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Clip speed in the app: the clip settings have a speed field and 0.5×, 1×, 1.5× and 2× buttons for video and audio
   clips. Later clips of the track follow the clip's end. `clip.set` with `speed` takes `ripple` and `rippleTracks` for it.
 
+- Rotate and crop a video or picture clip (ADR 0055): `transform.rotation` and `transform.crop`, `clip set --rotation` and
+  `--crop-left` to `--crop-bottom` in the CLI, fields and quarter-turn buttons in the clip settings, and a handle on the
+  picture (Shift turns by 15°).
+
 ### Changed
 
 - Website: the landing page's demo is now one chat that improves the same video step by step (cut, cameras, title and

@@ -12,8 +12,8 @@ import { elementMode, useElementMode } from "../preview/element-mode.js";
 import { liveTarget } from "../preview/live.js";
 import { SAFE_ZONE_KEY, type SafeZoneChoice, addableFormats, formatName, framePlatform, readSafeZoneChoice, safeRect } from "../preview/safe-zone.js";
 import { PreviewPlayer } from "../preview/player.js";
-import { type PlaceholderReason, type PlaceholderSpan, type Program, letterboxOverlay, placeholdersAt } from "../preview/program.js";
-import { dragPlacement, frameBox as placedBox, layerAt, layerBox, layersAt, placementEdit } from "../preview/transform-edit.js";
+import { type PlaceholderReason, type PlaceholderSpan, type Program, letterboxOverlay, placeholdersAt, programAt } from "../preview/program.js";
+import { dragPlacement, dragRotation, frameBox as placedBox, layerAt, layerBox, layersAt, placementEdit, turnOrigin } from "../preview/transform-edit.js";
 import { transport, useTransport } from "../preview/transport.js";
 import { useProgram, useProjectFormats, useProjectKind, useResolution } from "../preview/useProgram.js";
 import { SELECTION_TIMELINE, selection, useSelection } from "../selection.js";
@@ -540,13 +540,18 @@ function Handles({
   const selected = clips.length === 1 ? clips[0]! : null;
   const output = format ?? program.resolution;
   const target = selected ? layerBox(program, frame, selected, output) : null;
-  const drag = useRef<{ pointer: number; kind: "move" | "scale"; from: { x: number; y: number }; start: Placement } | null>(null);
+  const drag = useRef<{ pointer: number; kind: "move" | "scale" | "turn"; from: { x: number; y: number }; start: Placement } | null>(null);
+  const turnable = target !== null && target.cut !== undefined ? target.cut.rotation : 0;
+  const [turning, setTurning] = useState<{ clip: string; rotation: number } | null>(null);
   const [ghost, setGhost] = useState<{ clip: string; placement: Placement } | null>(null);
 
   // The saved placement arrived (or the selection moved on): the ghost has done its job.
   useEffect(() => {
     if (ghost && (!target || ghost.clip !== selected || samePlacement(ghost.placement, target.placement))) setGhost(null);
   }, [ghost, selected, target]);
+  useEffect(() => {
+    if (turning && (!target || turning.clip !== selected || (drag.current === null && turning.rotation === turnable))) setTurning(null);
+  }, [turning, selected, target, turnable]);
 
   const local = (event: PointerEvent) => {
     const rect = frameRef.current!.getBoundingClientRect();
@@ -583,7 +588,7 @@ function Handles({
     });
   };
 
-  const onHandleDown = (kind: "move" | "scale") => (event: PointerEvent<HTMLElement>) => {
+  const onHandleDown = (kind: "move" | "scale" | "turn") => (event: PointerEvent<HTMLElement>) => {
     if (event.button !== 0 || !target) return;
     event.stopPropagation();
     event.currentTarget.setPointerCapture(event.pointerId);
@@ -592,7 +597,7 @@ function Handles({
   };
   const dragged = (event: PointerEvent) => {
     const active = drag.current;
-    if (!active || active.pointer !== event.pointerId) return null;
+    if (!active || active.kind === "turn" || active.pointer !== event.pointerId) return null;
     const at = local(event);
     return dragPlacement({ kind: active.kind, start: active.start, from: active.from, to: { x: at.x, y: at.y }, frame: at, project: program.resolution });
   };
@@ -618,8 +623,34 @@ function Handles({
     sendClipEdit(edit).catch(() => setGhost(null));
   };
 
+  const turned = (event: PointerEvent): number | null => {
+    const active = drag.current;
+    if (!active || active.kind !== "turn" || active.pointer !== event.pointerId) return null;
+    const at = local(event);
+    return dragRotation({ start: active.start, from: active.from, to: { x: at.x, y: at.y }, frame: at, project: program.resolution }, turnable, event.shiftKey);
+  };
+  const onTurnMove = (event: PointerEvent) => {
+    event.stopPropagation();
+    const rotation = turned(event);
+    if (rotation !== null && selected) setTurning({ clip: selected, rotation });
+  };
+  const onTurnUp = (event: PointerEvent) => {
+    event.stopPropagation();
+    const rotation = turned(event);
+    drag.current = null;
+    if (rotation === null || !selected || rotation === turnable) return setTurning(null);
+    setTurning({ clip: selected, rotation });
+    sendClipEdit(
+      { op: "clip.set", args: { clip: selected, transform: { ...(target?.covered ? target.placement : {}), rotation }, ...(format ? { format: format.id } : {}) } },
+      { label: "Rotate clip" },
+    ).catch(() => setTurning(null));
+  };
+
   const editable = target !== null && selected !== null && !selected.includes("/");
-  const shown = editable ? (ghost?.clip === selected ? placedBox(program.resolution, target.size, ghost.placement, output) : target.box) : null;
+  const shown = editable ? (ghost?.clip === selected ? placedBox(program.resolution, target.size, ghost.placement, output, target.cut) : target.box) : null;
+  const rotation = turning?.clip === selected ? turning!.rotation : turnable;
+  const origin = target?.cut ? turnOrigin(target.cut) : { x: 0.5, y: 0.5 };
+  const footage = target !== null && takesTurn(program, frame, target.layer);
   return (
     <div className="preview-hit" onPointerDown={onSelect} onDoubleClick={enterAt} data-testid="preview-hit">
       {shown && (
@@ -627,7 +658,13 @@ function Handles({
           className="layer-handles"
           data-testid="layer-handles"
           data-clip={selected}
-          style={{ left: percent(shown.left), top: percent(shown.top), width: percent(shown.width), height: percent(shown.height) }}
+          style={{
+            left: percent(shown.left),
+            top: percent(shown.top),
+            width: percent(shown.width),
+            height: percent(shown.height),
+            ...(rotation !== 0 ? { transform: `rotate(${rotation}deg)`, transformOrigin: `${percent(origin.x)} ${percent(origin.y)}` } : {}),
+          }}
           onPointerDown={onHandleDown("move")}
           onPointerMove={onHandleMove}
           onPointerUp={onHandleUp}
@@ -644,10 +681,28 @@ function Handles({
               onPointerUp={onHandleUp}
             />
           ))}
+          {footage && (
+            <span
+              className="layer-turn"
+              data-testid="layer-turn"
+              title={t.preview.turnHandle}
+              onPointerDown={onHandleDown("turn")}
+              onPointerMove={onTurnMove}
+              onPointerUp={onTurnUp}
+            >
+              {turning ? `${rotation}°` : null}
+            </span>
+          )}
         </div>
       )}
     </div>
   );
+}
+
+/** True when the picture on `layer` is a file's, which takes a turn and a crop; a generated clip does not. */
+function takesTurn(program: Program, frame: number, layer: number): boolean {
+  const kind = programAt(program, frame, layer)?.kind;
+  return kind === "media" || kind === "still";
 }
 
 function samePlacement(a: Placement, b: Placement): boolean {

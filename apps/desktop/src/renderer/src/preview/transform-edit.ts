@@ -1,7 +1,7 @@
 // Geometry of the preview's on-canvas transform handles. Pure: the panel forwards pointer positions, this says where
 // a layer is and what placement a drag makes; boxes come from `layerRect` (shots: `shotLayers`), as the engine and
 // export place layers.
-import { IDENTITY_PLACEMENT, type Placement, type Size, layerRect } from "@frameshell/schema/composite";
+import { IDENTITY_PLACEMENT, type PictureCut, type Placement, type Size, layerRect, turnedSize } from "@frameshell/schema/composite";
 import type { TimelineEdit } from "../../../shared/api.js";
 import { type Program, type VideoSpan, angleLayer, programAt, spanPlacement } from "./program.js";
 
@@ -20,8 +20,10 @@ export interface LayerBox {
   size: Size;
   /** The clip's own placement, what its handles edit (keys, ADR 0018, may move it elsewhere at this frame). */
   placement: Placement;
-  /** Where it shows at the frame, in fractions of the frame; may reach outside [0, 1]. */
+  /** Where it shows at the frame, in fractions of the frame; may reach outside [0, 1]. With `cut`: its cropped box, upright. */
   box: FrameBox;
+  /** Crop and turn of the picture; the turn is about {@link turnOrigin} of `box`. */
+  cut?: PictureCut;
   /**
    * The picture covers a format's frame (ADR 0027) with no placement of its own: `placement` is the one that fills the
    * frame, and a drag stores all of it, since covering stops once the clip has a placement there.
@@ -60,8 +62,7 @@ export function pictureBox(program: Program, frame: number, clip: string, point:
     if (!span || span.clip !== clip) continue;
     const found = spanBox(program, span, layer, frame);
     if (!found) continue;
-    const { left, top, width, height } = found.box;
-    if (point.x >= left && point.x < left + width && point.y >= top && point.y < top + height) return found;
+    if (holds(found, point, program.resolution)) return found;
     fallback ??= found;
   }
   return fallback;
@@ -91,7 +92,28 @@ function spanBox(program: Program, span: VideoSpan, layer: number, frame: number
     const placement = { ...span.placement, scale: Math.ceil(((span.placement.scale * fill) / fit) * 1000 - 1e-6) / 1000 };
     return { layer, size, placement, covered: true, box: frameBox(resolution, size, placement, output) };
   }
-  return { layer, size, placement: span.placement, box: frameBox(resolution, size, spanPlacement(span, frame, program.fps), output) };
+  const cut = span.kind === "generated" ? undefined : span.cut;
+  return { layer, size, placement: span.placement, box: frameBox(resolution, size, spanPlacement(span, frame, program.fps), output, cut), ...(cut ? { cut } : {}) };
+}
+
+/** The point of an upright cropped box its picture turns about, in fractions of the box: the center of the whole picture. */
+export function turnOrigin({ crop }: PictureCut): { x: number; y: number } {
+  return { x: (0.5 - crop.left) / (1 - crop.left - crop.right), y: (0.5 - crop.top) / (1 - crop.top - crop.bottom) };
+}
+
+/** True when the picture of `shown` covers `point` (fractions of an `output` frame). */
+function holds({ box, cut }: LayerBox, point: { x: number; y: number }, output: Size): boolean {
+  let { x, y } = point;
+  if (cut && cut.rotation !== 0) {
+    // Turned back about the picture's center, in pixels: the frame is not square.
+    const origin = turnOrigin(cut);
+    const [cx, cy] = [(box.left + origin.x * box.width) * output.width, (box.top + origin.y * box.height) * output.height];
+    const angle = (cut.rotation * Math.PI) / 180;
+    const [dx, dy] = [x * output.width - cx, y * output.height - cy];
+    x = (cx + dx * Math.cos(angle) + dy * Math.sin(angle)) / output.width;
+    y = (cy + dy * Math.cos(angle) - dx * Math.sin(angle)) / output.height;
+  }
+  return x >= box.left && x < box.left + box.width && y >= box.top && y < box.top + box.height;
 }
 
 /** Opacity `span` shows with at `frame`: its keys and transitions applied (ADR 0018); a shot's angle is opaque. */
@@ -108,15 +130,16 @@ function hitKind(span: Exclude<VideoSpan, { kind: "placeholder" }>): Pick<LayerH
 
 /**
  * Box of a `size` picture placed with `placement` (offsets in `resolution` pixels), in fractions of an `output`
- * frame: a project format's (ADR 0027), default the project's.
+ * frame: a project format's (ADR 0027), default the project's. With `cut`: the box its crop leaves, before the turn.
  */
-export function frameBox(resolution: Size, size: Size, placement: Placement, output: Size = resolution): FrameBox {
+export function frameBox(resolution: Size, size: Size, placement: Placement, output: Size = resolution, cut?: PictureCut): FrameBox {
   const rect = layerRect(size, output, resolution, placement);
+  const { left, top, right, bottom } = cut?.crop ?? { left: 0, top: 0, right: 0, bottom: 0 };
   return {
-    left: rect.left / output.width,
-    top: rect.top / output.height,
-    width: rect.width / output.width,
-    height: rect.height / output.height,
+    left: (rect.left + left * rect.width) / output.width,
+    top: (rect.top + top * rect.height) / output.height,
+    width: ((1 - left - right) * rect.width) / output.width,
+    height: ((1 - top - bottom) * rect.height) / output.height,
   };
 }
 
@@ -163,8 +186,7 @@ export function layersAt(
     if (!span || span.kind === "placeholder") continue;
     const found = spanBox(program, span, layer, frame, output);
     if (!found) continue;
-    const { left, top, width, height } = found.box;
-    if (point.x < left || point.x >= left + width || point.y < top || point.y >= top + height) continue;
+    if (!holds(found, point, output)) continue;
     const strength = shownOpacity(program, span, frame) * (alphaOf(layer) ?? 1);
     hits.push({ clip: span.clip, layer, ...hitKind(span), paints: strength >= PAINT_MIN });
   }
@@ -234,6 +256,38 @@ export function dragPlacement(drag: PlacementDrag): Placement {
   const after = Math.hypot(to.x - cx, to.y - cy);
   const scale = before === 0 ? start.scale : Math.max(MIN_SCALE, Math.round(start.scale * (after / before) * 1000) / 1000);
   return { ...start, scale };
+}
+
+/** A free turn within this many degrees of a quarter turn takes it. */
+const QUARTER_PULL = 4;
+
+/**
+ * Degrees (whole, above -180 and up to 180) after a drag of the turn handle from `from` to `to` around the layer's
+ * center, from `rotation`. Near a quarter turn it takes it; `steps` (Shift) turns by 15 degrees.
+ */
+export function dragRotation(drag: Omit<PlacementDrag, "kind">, rotation: number, steps: boolean): number {
+  const { start, from, to, frame, project } = drag;
+  const cx = frame.width / 2 + (start.x * frame.width) / project.width;
+  const cy = frame.height / 2 + (start.y * frame.height) / project.height;
+  const turned = rotation + ((Math.atan2(to.y - cy, to.x - cx) - Math.atan2(from.y - cy, from.x - cx)) * 180) / Math.PI;
+  const quarter = Math.round(turned / 90) * 90;
+  return wrapDegrees(steps ? Math.round(turned / 15) * 15 : Math.abs(turned - quarter) <= QUARTER_PULL ? quarter : Math.round(turned));
+}
+
+/** `degrees` as the same turn above -180 and up to 180. */
+export function wrapDegrees(degrees: number): number {
+  const turn = ((degrees % 360) + 360) % 360;
+  return turn > 180 ? turn - 360 : turn;
+}
+
+/**
+ * Scale that keeps a `size` picture whole in a `frame` when turned by `rotation` degrees: 1 upright. Relative to the
+ * upright fit, as `transform.scale` is.
+ */
+export function turnedFit(size: Size, frame: Size, rotation: number): number {
+  const box = turnedSize(size, rotation);
+  const fit = (picture: Size) => Math.min(frame.width / picture.width, frame.height / picture.height);
+  return Math.floor((fit(box) / fit(size)) * 1000) / 1000;
 }
 
 /**

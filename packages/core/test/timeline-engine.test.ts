@@ -626,6 +626,24 @@ describe("clip.move, trim, split, remove, set", () => {
   });
 });
 
+describe("clip.set rotation and crop", () => {
+  it("merges them into a media clip's transform, the crop as a whole", async () => {
+    const added = (await apply(base(), "clip.add", { track: "t_v", asset: "assets/talk.mp4", start: 0, in: 0, out: 4, transform: { scale: 0.5 } }, context({ newId: () => "c_a" }))).timeline;
+    const cut = (await apply(added, "clip.set", { clip: "c_a", transform: { rotation: 90, crop: { left: 0.2, top: 0.1 } } })).timeline;
+    const again = (await apply(cut, "clip.set", { clip: "c_a", transform: { crop: { right: 0.3 } } })).timeline;
+    expect(clipsOf(again, "t_v")[0]).toMatchObject({ transform: { scale: 0.5, rotation: 90, crop: { right: 0.3 } } });
+    expect((clipsOf(again, "t_v")[0] as { transform: { crop: object } }).transform.crop).toEqual({ right: 0.3 });
+    expect(parseTimeline(again).ok).toBe(true);
+  });
+
+  it("refuses them on a nested clip", async () => {
+    const nested = structuredClone(base());
+    (nested.tracks.find((track) => track.id === "t_v") as { clips: object[] }).clips.push({ id: "c_n", type: "timeline", source: "timelines/intro.json", start: 0, duration: 2 });
+    const refused = await rejection(apply(nested, "clip.set", { clip: "c_n", transform: { rotation: 10 } }));
+    expect(refused.message).toMatch(/only media clips take `transform.rotation`/);
+  });
+});
+
 describe("clip.set speed with ripple", () => {
   async function pair() {
     const one = (await apply(base(), "clip.add", { track: "t_v", asset: "assets/talk.mp4", start: 0, in: 0, out: 4 }, context({ newId: () => "c_a" }))).timeline;

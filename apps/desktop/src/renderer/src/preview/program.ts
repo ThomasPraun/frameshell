@@ -6,6 +6,7 @@ import {
   type HostFade,
   type LayerRect,
   type NestedTimelines,
+  type PictureCut,
   type Placement,
   type Size,
   audioFades,
@@ -19,6 +20,7 @@ import {
   isKeyed,
   isProgramSound,
   movedProgramGroups,
+  pictureCut,
   placementAt,
   programGroup,
   shotGroupTime,
@@ -103,6 +105,8 @@ export type VideoSpan =
       sharesLayer?: number;
       /** Source pixels (of `size`) that fill the whole frame of the format shown (ADR 0027, `formatCrop`); absent: placed. */
       cover?: LayerRect;
+      /** Crop and turn of the picture inside its layer, as export cuts it (`pictureCut`); absent: whole and upright. */
+      cut?: PictureCut;
       /** Key of the clip's colour grade table (ADR 0031, {@link tableKey}), a key of {@link Program.grades}; absent: drawn as decoded. */
       grade?: string;
       /** The clip's vignette (ADR 0043, `vignetteOf`): after the grade, on the pixels that show; absent: none. */
@@ -125,6 +129,8 @@ export type VideoSpan =
       motion?: SpanMotion;
       /** Source pixels (of `size`) that fill the whole frame of the format shown (ADR 0027, `formatCrop`); absent: placed. */
       cover?: LayerRect;
+      /** Crop and turn of the picture inside its layer, as export cuts it (`pictureCut`); absent: whole and upright. */
+      cut?: PictureCut;
       /** Key of the clip's colour grade table (ADR 0031, {@link tableKey}), a key of {@link Program.grades}; absent: drawn as decoded. */
       grade?: string;
       /** The clip's vignette (ADR 0043, `vignetteOf`): after the grade, on the pixels that show; absent: none. */
@@ -1213,9 +1219,11 @@ function pictureOf(
   const video = info.media?.video;
   const placement = fixedPlacement(clip);
   const size = video ? { width: video.width, height: video.height } : null;
-  if (video?.still && size) return { kind: "still", clip: clip.id, start, end, image: clip.asset, version: info.hash ?? "", size, placement };
+  const turned = pictureCut(clip);
+  const cut = turned ? { cut: turned } : {};
+  if (video?.still && size) return { kind: "still", clip: clip.id, start, end, image: clip.asset, version: info.hash ?? "", size, placement, ...cut };
   if (info.proxy) {
-    return { kind: "media", clip: clip.id, start, end, proxy: info.proxy, in: Math.round(clip.in * fps), speed: clip.speed ?? 1, size, placement };
+    return { kind: "media", clip: clip.id, start, end, proxy: info.proxy, in: Math.round(clip.in * fps), speed: clip.speed ?? 1, size, placement, ...cut };
   }
   if (info.state === "pending" || info.state === "processing") return placeholder("ingest");
   if (info.state === "ready" && info.media && !info.media.video) return null; // Audio only: black picture, as in export.

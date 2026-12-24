@@ -60,6 +60,7 @@ import {
   parsePointerTrack,
   isShotClip,
   parseTimeline,
+  pictureCut,
   pointerFileOf,
   projectFormats,
   resolveStyle,
@@ -2931,6 +2932,13 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
       if (!picture?.still) {
         throw new RpcError(ErrorCode.InvalidOperation, `image.cutout: ${photo.asset} is not a still image.`, { op: "image.cutout", reason: "not a still image", field: "clip" });
       }
+      if (pictureCut(photo)) {
+        throw new RpcError(ErrorCode.InvalidOperation, `image.cutout: ${clipId} is rotated or cropped, and the cut-out would not lie over it. Clear it first: "frameshell clip set ${clipId} --rotation 0 --clear-crop".`, {
+          op: "image.cutout",
+          reason: "the photo is rotated or cropped",
+          field: "clip",
+        });
+      }
       const maskFile = await resolveMask(dir, mask);
       const ffmpeg = await projectFfmpeg(dir);
       const box = await checkMask(ffmpeg, maskFile, picture);
@@ -3109,6 +3117,7 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
       }
       const clip = place.clip;
       if (!isMediaClip(clip)) throw invalid(`clip ${clipId} is not a media clip: only footage and photos are reframed.`, "clip");
+      if (pictureCut(clip)) throw invalid(`${clip.id} is rotated or cropped, and faces are found on the upright picture. Clear it first: "frameshell clip set ${clip.id} --rotation 0 --clear-crop".`, "clip");
       const probe = await media.probe(dir, clip.asset);
       if (!probe.video) throw invalid(`${clip.asset} has no picture.`, "clip");
       const still = probe.video.still;
@@ -3274,6 +3283,7 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
       }
       const probe = await media.probe(dir, clip.asset);
       if (!probe.video || probe.video.still) throw invalid(`${clip.asset} has no moving picture to zoom.`, "clip");
+      if (pictureCut(clip)) throw invalid(`${clip.id} is rotated or cropped, so pointer positions are not where they were recorded. Clear it first: "frameshell clip set ${clip.id} --rotation 0 --clear-crop".`, "clip");
       if (!probe.video.width || !probe.video.height) throw invalid(`${clip.asset} has no readable picture size.`, "clip");
       const pointerFile = pointerArg === undefined ? join(dir, ...pointerFileOf(clip.asset).split("/")) : resolve(cwd, pointerArg);
       let pointerRel: string;

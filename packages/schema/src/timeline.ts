@@ -50,6 +50,19 @@ const Id = z.string().min(1);
  */
 const SHOT_END_EPSILON = 0.002;
 
+/** Part of a picture to keep, as fractions of the source frame cut off each side. */
+export const PictureCropSchema = z
+  .strictObject({
+    left: z.number().min(0).lt(1).optional().describe("Default 0."),
+    top: z.number().min(0).lt(1).optional().describe("Default 0."),
+    right: z.number().min(0).lt(1).optional().describe("Default 0."),
+    bottom: z.number().min(0).lt(1).optional().describe("Default 0."),
+  })
+  .superRefine((crop, ctx) => {
+    if ((crop.left ?? 0) + (crop.right ?? 0) >= 1) ctx.addIssue({ code: "custom", message: "left + right must leave some width", path: ["right"] });
+    if ((crop.top ?? 0) + (crop.bottom ?? 0) >= 1) ctx.addIssue({ code: "custom", message: "top + bottom must leave some height", path: ["bottom"] });
+  });
+
 /** Overlay placement. Omitted fields keep their default. */
 export const TransformSchema = z
   .strictObject({
@@ -57,6 +70,10 @@ export const TransformSchema = z
     y: z.number().optional().describe("Vertical offset in project pixels from the centered position. Default 0."),
     scale: z.number().positive().optional().describe("Uniform scale factor. Default 1."),
     opacity: z.number().min(0).max(1).optional().describe("0 (invisible) to 1 (opaque). Default 1."),
+    rotation: z.number().min(-360).max(360).optional().describe("Media clips only: degrees clockwise about the picture's center. Default 0."),
+    crop: PictureCropSchema.optional().describe(
+      "Media clips only: fractions of the picture (0 to below 1) cut off each side, before `rotation`. What stays keeps its place and size.",
+    ),
   })
   .describe("Overlay placement (video tracks only).");
 
@@ -619,18 +636,7 @@ export const ShotClipSchema = z
 export const AnyClipSchema = z.union([MediaClipSchema, TimelineClipSchema, AdapterClipSchema, ShotClipSchema]);
 
 /** Part of an angle's picture to keep, as fractions of the source frame cut off each side. */
-export const AngleCropSchema = z
-  .strictObject({
-    left: z.number().min(0).lt(1).optional().describe("Default 0."),
-    top: z.number().min(0).lt(1).optional().describe("Default 0."),
-    right: z.number().min(0).lt(1).optional().describe("Default 0."),
-    bottom: z.number().min(0).lt(1).optional().describe("Default 0."),
-  })
-  .superRefine((crop, ctx) => {
-    if ((crop.left ?? 0) + (crop.right ?? 0) >= 1) ctx.addIssue({ code: "custom", message: "left + right must leave some width", path: ["right"] });
-    if ((crop.top ?? 0) + (crop.bottom ?? 0) >= 1) ctx.addIssue({ code: "custom", message: "top + bottom must leave some height", path: ["bottom"] });
-  })
-  .describe("Fractions of the source picture (0 to below 1) cut off each side before a shot fills its tile with it.");
+export const AngleCropSchema = PictureCropSchema.describe("Fractions of the source picture (0 to below 1) cut off each side before a shot fills its tile with it.");
 
 /**
  * One key of an angle's reframing: from group second `at`, tiles that cut the

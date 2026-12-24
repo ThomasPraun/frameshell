@@ -2,7 +2,7 @@
 // video layer into an OffscreenCanvas on the audio clock, and feeds program audio from PCM sidecars to the one
 // AudioWorklet mixer. Runs in a Worker: main-thread (React) stalls must not freeze the picture.
 import type { Backdrop } from "@frameshell/schema";
-import { IDENTITY_PLACEMENT, type LayerRect, type Placement, type Size, layerRect } from "@frameshell/schema/composite";
+import { IDENTITY_PLACEMENT, type LayerRect, type PictureCut, type Placement, type Size, layerRect, picturePoint } from "@frameshell/schema/composite";
 import { backdropLayer } from "@frameshell/schema/effects";
 import { type ResolvedGrain, type ResolvedVignette, grainPhase, grainPlate } from "@frameshell/schema/finish";
 import type { GradeTable } from "@frameshell/schema/grade";
@@ -501,6 +501,8 @@ interface Part {
   shape?: PartShape | null;
   /** Pixels of `image` that fill the whole frame (a covering span, ADR 0027); absent: placed by `layerRect`. */
   cover?: LayerRect;
+  /** Crop and turn of the picture about its layer's center; absent: whole and upright. */
+  cut?: PictureCut;
   /** A generated clip's backdrop (ADR 0031): laid on what is drawn so far before the picture. */
   glass?: Backdrop;
   /** Key of the picture's colour grade in `Program.grades` (ADR 0031): graded before anything else is done to it. */
@@ -509,6 +511,17 @@ interface Part {
   vignette?: ResolvedVignette;
   /** The clip's grain (ADR 0043): after the vignette, on the pixels that show, its pattern by program frame (`frame`). */
   grain?: ResolvedGrain;
+}
+
+/** Turn `context` about the center of `rect`, where a picture is drawn upright and whole, and clip it to what `cut` keeps. */
+function cutTo(context: OffscreenCanvasRenderingContext2D, rect: LayerRect, { rotation, crop }: PictureCut): void {
+  const [cx, cy] = [rect.left + rect.width / 2, rect.top + rect.height / 2];
+  context.translate(cx, cy);
+  context.rotate((rotation * Math.PI) / 180);
+  context.translate(-cx, -cy);
+  context.beginPath();
+  context.rect(rect.left + crop.left * rect.width, rect.top + crop.top * rect.height, (1 - crop.left - crop.right) * rect.width, (1 - crop.top - crop.bottom) * rect.height);
+  context.clip();
 }
 
 class Engine implements LayerHost {
@@ -543,7 +556,7 @@ class Engine implements LayerHost {
   #hidden: string | null = null;
   #shown = Number.NaN;
   /** What the canvas shows, for `alphaAt`: alpha planes and still images only (decoded frames are closed after use). */
-  #shownAlpha: { layer: number; size: Size; placement: Placement; alpha: AlphaPlane | null; bitmap: ImageBitmap | null }[] = [];
+  #shownAlpha: { layer: number; size: Size; placement: Placement; cut?: PictureCut; alpha: AlphaPlane | null; bitmap: ImageBitmap | null }[] = [];
   readonly #probe = new OffscreenCanvas(1, 1);
   #tickQueued = false;
 
@@ -800,7 +813,7 @@ class Engine implements LayerHost {
         else if (still.state === "ready") {
           const cover = coverPixels(span, { width: still.bitmap.width, height: still.bitmap.height });
           const look = { ...(span.grade ? { grade: span.grade } : {}), ...(span.vignette ? { vignette: span.vignette } : {}), ...(span.grain ? { grain: span.grain } : {}) };
-          parts.push({ layer: pipeline.layer, image: still.bitmap, alpha: null, size: span.size, placement, fixed: span.placement, angle: null, frame: want, shape, ...cover, ...look });
+          parts.push({ layer: pipeline.layer, image: still.bitmap, alpha: null, size: span.size, placement, fixed: span.placement, angle: null, frame: want, shape, ...cover, ...look, ...(span.cut ? { cut: span.cut } : {}) });
           key += `|s${pipeline.layer}:${span.clip}`;
         }
         continue;
@@ -822,7 +835,7 @@ class Engine implements LayerHost {
           const grade = span.grade ? { grade: span.grade } : {};
           const vignette = span.vignette ? { vignette: span.vignette } : {};
           const grain = span.grain ? { grain: span.grain } : {};
-          parts.push({ layer: pipeline.layer, image: frame, alpha: ready.alpha, size: span.size ?? decoded, placement, fixed: span.placement, angle: null, frame: want, shape, ...cover, ...glass, ...grade, ...vignette, ...grain });
+          parts.push({ layer: pipeline.layer, image: frame, alpha: ready.alpha, size: span.size ?? decoded, placement, fixed: span.placement, angle: null, frame: want, shape, ...cover, ...glass, ...grade, ...vignette, ...grain, ...(span.kind === "media" && span.cut ? { cut: span.cut } : {}) });
         }
         key += `|f${pipeline.layer}:${ready.from}`;
       } else if (!pipeline.failed.has(decodable.path)) {
@@ -842,6 +855,7 @@ class Engine implements LayerHost {
       layer: part.layer,
       size: part.size,
       placement: part.placement,
+      ...(part.cut ? { cut: part.cut } : {}),
       alpha: part.alpha,
       bitmap: part.image instanceof ImageBitmap ? part.image : null,
     }));
@@ -948,6 +962,10 @@ class Engine implements LayerHost {
       const graded = part.grade || part.vignette || part.grain ? this.#looked(part, placed, output) : null;
       const image = graded ?? part.image;
       context.globalAlpha = part.placement.opacity;
+      if (part.cut) {
+        context.save();
+        cutTo(context, rect, part.cut);
+      }
       if (part.alpha && part.image instanceof VideoFrame) {
         // Covering: masked at the picture's own size, so the crop reads the same pixels as without alpha.
         const masked = cover
@@ -961,6 +979,7 @@ class Engine implements LayerHost {
         context.drawImage(image, rect.left, rect.top, rect.width, rect.height);
       }
       graded?.close();
+      if (part.cut) context.restore();
       if (cut) context.restore();
     }
     context.globalAlpha = 1;
@@ -1015,10 +1034,9 @@ class Engine implements LayerHost {
     const py = y * project.height;
     const layers: LayerAlpha[] = [];
     for (const part of this.#shownAlpha) {
-      const rect = layerRect(part.size, project, project, part.placement);
-      if (px < rect.left || px >= rect.left + rect.width || py < rect.top || py >= rect.top + rect.height) continue;
-      const u = (px - rect.left) / rect.width;
-      const v = (py - rect.top) / rect.height;
+      const at = picturePoint(part.size, layerRect(part.size, project, project, part.placement, part.cut), part.cut, px, py);
+      if (!at) continue;
+      const { u, v } = at;
       if (part.alpha) {
         const { data, offset, stride, width, height } = part.alpha;
         const value = data[offset + Math.min(height - 1, Math.floor(v * height)) * stride + Math.min(width - 1, Math.floor(u * width))] ?? 255;

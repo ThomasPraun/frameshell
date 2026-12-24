@@ -595,6 +595,7 @@ frameshell beats measure <asset> [--bpm n] [--reset-edits] | show <asset>   # be
 frameshell tempo set (--clip <clip> | --bpm n [--offset s] [--meter n]) | clear | show   # the timeline's beat grid: a music clip's measured grid, or a nominal BPM (ADR 0029)
 #   --snap-to beat|bar|marker on cut, clip add|move|trim|split|key, transition set|remove, marker add|set: move each time to the nearest beat, bar start or marker (within 1 s)
 frameshell clip key <clip> --prop x|y|scale|opacity|gain --time <s> [--value v] [--ease linear|in|out|in-out] [--remove] | --clear   # keyframe at a timeline second
+frameshell clip set <clip> --rotation <deg> --crop-left <f> …   # turn and crop a media clip's picture (ADR 0055)
 frameshell clip set|key <clip> … --format <id> [--hidden|--shown] [--reset]   # the clip in one format only: placement, keys, props, elements, hidden (ADR 0027)
 frameshell track set <subtitle track> --format <id> [--preset …] [--position …] [--reset]   # caption style in one format only (ADR 0027)
 frameshell cut [--track <id>…] --from <s> --to <s> [--no-snap] [--snap-window <s>]  # ripple cut; default: all video and audio tracks; edges snap to pauses (ADR 0003), window >= 0.5 s, default from editing.snapWindow

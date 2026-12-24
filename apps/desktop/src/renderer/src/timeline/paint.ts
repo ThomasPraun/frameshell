@@ -843,6 +843,7 @@ export function clipBadges(clip: ClipBox): string[] {
   else if (clip.gain !== 0) badges.push(`${clip.gain > 0 ? "+" : ""}${Number(clip.gain.toFixed(1))} dB`);
   const tr = clip.transform;
   if (tr && (tr.x !== 0 || tr.y !== 0 || tr.scale !== 1)) badges.push(`${Math.round(tr.scale * 100)}%`);
+  if (clip.cut && clip.cut.rotation !== 0) badges.push(`${Math.round(clip.cut.rotation)}°`);
   if (tr && tr.opacity !== 1) badges.push(t.timeline.opacity(Math.round(tr.opacity * 100)));
   if (clip.shot?.doubtful && clip.shot.confidence !== null) badges.push(t.timeline.doubtful(Math.round(clip.shot.confidence * 100)));
   return badges;

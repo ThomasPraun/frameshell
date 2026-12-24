@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { type LayerRect, type Size, coverCrop, fixedPlacement, hasPictureKeys, isIdentityPlacement } from "./composite.js";
+import { type LayerRect, type Size, coverCrop, fixedPlacement, hasPictureKeys, isIdentityPlacement, pictureCut } from "./composite.js";
 import { FormatIdSchema } from "./format-id.js";
 import type { Clip, ClipFormatOverride, Timeline } from "./timeline.js";
 
@@ -92,7 +92,7 @@ export function resolveFormat(timeline: Timeline, config: FormatSource, id?: str
 
 /** What {@link clipInFormat} reads of a clip: a timeline clip, or one of a `timeline.show` view. */
 interface FormattableClip {
-  transform?: Record<string, number | undefined> | undefined;
+  transform?: object | undefined;
   keys?: Record<string, unknown> | undefined;
   props?: Record<string, unknown> | undefined;
   elements?: Record<string, unknown> | undefined;
@@ -205,7 +205,7 @@ export interface FormatPicture {
  */
 export function formatCrop(layout: FormatLayout | undefined, clip: Clip, picture: FormatPicture, frame: Size): LayerRect | null {
   if (layout?.cover !== true || picture.size === null || picture.generated || (picture.alpha && !picture.base)) return null;
-  if (!isIdentityPlacement(fixedPlacement(clip)) || hasPictureKeys(clip)) return null;
+  if (!isIdentityPlacement(fixedPlacement(clip)) || hasPictureKeys(clip) || pictureCut(clip)) return null;
   const { size } = picture;
   const even = (value: number) => value - (value % 2);
   const crop = coverCrop({ left: 0, top: 0, width: size.width, height: size.height }, frame);

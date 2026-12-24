@@ -102,6 +102,43 @@
                               "type": "number",
                               "minimum": 0,
                               "maximum": 1
+                            },
+                            "rotation": {
+                              "description": "Media clips only: degrees clockwise about the picture's center. Default 0.",
+                              "type": "number",
+                              "minimum": -360,
+                              "maximum": 360
+                            },
+                            "crop": {
+                              "description": "Media clips only: fractions of the picture (0 to below 1) cut off each side, before `rotation`. What stays keeps its place and size.",
+                              "type": "object",
+                              "properties": {
+                                "left": {
+                                  "description": "Default 0.",
+                                  "type": "number",
+                                  "minimum": 0,
+                                  "exclusiveMaximum": 1
+                                },
+                                "top": {
+                                  "description": "Default 0.",
+                                  "type": "number",
+                                  "minimum": 0,
+                                  "exclusiveMaximum": 1
+                                },
+                                "right": {
+                                  "description": "Default 0.",
+                                  "type": "number",
+                                  "minimum": 0,
+                                  "exclusiveMaximum": 1
+                                },
+                                "bottom": {
+                                  "description": "Default 0.",
+                                  "type": "number",
+                                  "minimum": 0,
+                                  "exclusiveMaximum": 1
+                                }
+                              },
+                              "additionalProperties": false
                             }
                           },
                           "additionalProperties": false,
@@ -781,6 +818,43 @@
                                     "type": "number",
                                     "minimum": 0,
                                     "maximum": 1
+                                  },
+                                  "rotation": {
+                                    "description": "Media clips only: degrees clockwise about the picture's center. Default 0.",
+                                    "type": "number",
+                                    "minimum": -360,
+                                    "maximum": 360
+                                  },
+                                  "crop": {
+                                    "description": "Media clips only: fractions of the picture (0 to below 1) cut off each side, before `rotation`. What stays keeps its place and size.",
+                                    "type": "object",
+                                    "properties": {
+                                      "left": {
+                                        "description": "Default 0.",
+                                        "type": "number",
+                                        "minimum": 0,
+                                        "exclusiveMaximum": 1
+                                      },
+                                      "top": {
+                                        "description": "Default 0.",
+                                        "type": "number",
+                                        "minimum": 0,
+                                        "exclusiveMaximum": 1
+                                      },
+                                      "right": {
+                                        "description": "Default 0.",
+                                        "type": "number",
+                                        "minimum": 0,
+                                        "exclusiveMaximum": 1
+                                      },
+                                      "bottom": {
+                                        "description": "Default 0.",
+                                        "type": "number",
+                                        "minimum": 0,
+                                        "exclusiveMaximum": 1
+                                      }
+                                    },
+                                    "additionalProperties": false
                                   }
                                 },
                                 "additionalProperties": false
@@ -1217,6 +1291,43 @@
                               "type": "number",
                               "minimum": 0,
                               "maximum": 1
+                            },
+                            "rotation": {
+                              "description": "Media clips only: degrees clockwise about the picture's center. Default 0.",
+                              "type": "number",
+                              "minimum": -360,
+                              "maximum": 360
+                            },
+                            "crop": {
+                              "description": "Media clips only: fractions of the picture (0 to below 1) cut off each side, before `rotation`. What stays keeps its place and size.",
+                              "type": "object",
+                              "properties": {
+                                "left": {
+                                  "description": "Default 0.",
+                                  "type": "number",
+                                  "minimum": 0,
+                                  "exclusiveMaximum": 1
+                                },
+                                "top": {
+                                  "description": "Default 0.",
+                                  "type": "number",
+                                  "minimum": 0,
+                                  "exclusiveMaximum": 1
+                                },
+                                "right": {
+                                  "description": "Default 0.",
+                                  "type": "number",
+                                  "minimum": 0,
+                                  "exclusiveMaximum": 1
+                                },
+                                "bottom": {
+                                  "description": "Default 0.",
+                                  "type": "number",
+                                  "minimum": 0,
+                                  "exclusiveMaximum": 1
+                                }
+                              },
+                              "additionalProperties": false
                             }
                           },
                           "additionalProperties": false,
@@ -1743,6 +1854,43 @@
                                     "type": "number",
                                     "minimum": 0,
                                     "maximum": 1
+                                  },
+                                  "rotation": {
+                                    "description": "Media clips only: degrees clockwise about the picture's center. Default 0.",
+                                    "type": "number",
+                                    "minimum": -360,
+                                    "maximum": 360
+                                  },
+                                  "crop": {
+                                    "description": "Media clips only: fractions of the picture (0 to below 1) cut off each side, before `rotation`. What stays keeps its place and size.",
+                                    "type": "object",
+                                    "properties": {
+                                      "left": {
+                                        "description": "Default 0.",
+                                        "type": "number",
+                                        "minimum": 0,
+                                        "exclusiveMaximum": 1
+                                      },
+                                      "top": {
+                                        "description": "Default 0.",
+                                        "type": "number",
+                                        "minimum": 0,
+                                        "exclusiveMaximum": 1
+                                      },
+                                      "right": {
+                                        "description": "Default 0.",
+                                        "type": "number",
+                                        "minimum": 0,
+                                        "exclusiveMaximum": 1
+                                      },
+                                      "bottom": {
+                                        "description": "Default 0.",
+                                        "type": "number",
+                                        "minimum": 0,
+                                        "exclusiveMaximum": 1
+                                      }
+                                    },
+                                    "additionalProperties": false
                                   }
                                 },
                                 "additionalProperties": false
@@ -2122,6 +2270,43 @@
                               "type": "number",
                               "minimum": 0,
                               "maximum": 1
+                            },
+                            "rotation": {
+                              "description": "Media clips only: degrees clockwise about the picture's center. Default 0.",
+                              "type": "number",
+                              "minimum": -360,
+                              "maximum": 360
+                            },
+                            "crop": {
+                              "description": "Media clips only: fractions of the picture (0 to below 1) cut off each side, before `rotation`. What stays keeps its place and size.",
+                              "type": "object",
+                              "properties": {
+                                "left": {
+                                  "description": "Default 0.",
+                                  "type": "number",
+                                  "minimum": 0,
+                                  "exclusiveMaximum": 1
+                                },
+                                "top": {
+                                  "description": "Default 0.",
+                                  "type": "number",
+                                  "minimum": 0,
+                                  "exclusiveMaximum": 1
+                                },
+                                "right": {
+                                  "description": "Default 0.",
+                                  "type": "number",
+                                  "minimum": 0,
+                                  "exclusiveMaximum": 1
+                                },
+                                "bottom": {
+                                  "description": "Default 0.",
+                                  "type": "number",
+                                  "minimum": 0,
+                                  "exclusiveMaximum": 1
+                                }
+                              },
+                              "additionalProperties": false
                             }
                           },
                           "additionalProperties": false,
@@ -2648,6 +2833,43 @@
                                     "type": "number",
                                     "minimum": 0,
                                     "maximum": 1
+                                  },
+                                  "rotation": {
+                                    "description": "Media clips only: degrees clockwise about the picture's center. Default 0.",
+                                    "type": "number",
+                                    "minimum": -360,
+                                    "maximum": 360
+                                  },
+                                  "crop": {
+                                    "description": "Media clips only: fractions of the picture (0 to below 1) cut off each side, before `rotation`. What stays keeps its place and size.",
+                                    "type": "object",
+                                    "properties": {
+                                      "left": {
+                                        "description": "Default 0.",
+                                        "type": "number",
+                                        "minimum": 0,
+                                        "exclusiveMaximum": 1
+                                      },
+                                      "top": {
+                                        "description": "Default 0.",
+                                        "type": "number",
+                                        "minimum": 0,
+                                        "exclusiveMaximum": 1
+                                      },
+                                      "right": {
+                                        "description": "Default 0.",
+                                        "type": "number",
+                                        "minimum": 0,
+                                        "exclusiveMaximum": 1
+                                      },
+                                      "bottom": {
+                                        "description": "Default 0.",
+                                        "type": "number",
+                                        "minimum": 0,
+                                        "exclusiveMaximum": 1
+                                      }
+                                    },
+                                    "additionalProperties": false
                                   }
                                 },
                                 "additionalProperties": false
