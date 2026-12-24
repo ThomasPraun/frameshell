@@ -265,6 +265,8 @@ class Edit {
         return this.clipAdd(request.args);
       case "clip.move":
         return this.clipMove(request.args);
+      case "clip.copy":
+        return this.clipCopy(request.args);
       case "clip.trim":
         return this.clipTrim(request.args);
       case "clip.split":
@@ -583,13 +585,7 @@ class Edit {
     if (type === "media") {
       this.refuse(args, ["source", "props"], "media clips");
       if (!args.asset) throw this.invalid("media clips need `asset`, e.g. `assets/raw-01.mp4`.", { field: "asset" });
-      const info = await this.context.source(args.asset);
-      if (track.kind === "video" && !info.video) {
-        throw this.invalid(`${args.asset} has no video stream; it belongs on an audio track.`, { field: "track" });
-      }
-      if (track.kind === "audio" && !info.audio) {
-        throw this.invalid(`${args.asset} has no audio stream; it belongs on a video track.`, { field: "track" });
-      }
+      const info = await this.assetFor(track, args.asset);
       const speed = args.speed ?? 1;
       const maxOut = this.maxOut(info);
       const clipIn = this.grid.snap(args.in ?? 0);
@@ -655,14 +651,31 @@ class Edit {
     }
     if (args.ripple === true) {
       // Room first, so the new clip is never compared with a clip it pushes away.
-      const length = this.grid.snap((await this.span(clip)).end - clip.start);
-      const from = this.grid.frame(clip.start);
-      for (const other of rippled.flatMap(clipsOf)) {
-        if (this.grid.frame(other.start) >= from) other.start = this.grid.snap(other.start + length);
-      }
-      this.rippleMarkers(rippled, (at) => (at >= from ? length : 0));
+      await this.makeRoom(clip, rippled);
     }
     track.clips.push(clip);
+  }
+
+  /** Probe of `asset` for a clip of `track`; refused when it lacks the stream the track plays. */
+  async assetFor(track: ClipTrack, asset: string): Promise<SourceInfo> {
+    const info = await this.context.source(asset);
+    if (track.kind === "video" && !info.video) {
+      throw this.invalid(`${asset} has no video stream; it belongs on an audio track.`, { field: "track" });
+    }
+    if (track.kind === "audio" && !info.audio) {
+      throw this.invalid(`${asset} has no audio stream; it belongs on a video track.`, { field: "track" });
+    }
+    return info;
+  }
+
+  /** Move clips of `tracks` starting at or after `clip`'s start right by its length, before it joins its track. */
+  async makeRoom(clip: AnyClip, tracks: readonly AnyClipTrack[]): Promise<void> {
+    const length = this.grid.snap((await this.span(clip)).end - clip.start);
+    const from = this.grid.frame(clip.start);
+    for (const other of tracks.flatMap(clipsOf)) {
+      if (this.grid.frame(other.start) >= from) other.start = this.grid.snap(other.start + length);
+    }
+    this.rippleMarkers(tracks, (at) => (at >= from ? length : 0));
   }
 
   /**
@@ -731,26 +744,80 @@ class Edit {
       throw this.invalid("nothing to move.", { hint: "Pass `start` (seconds) and/or `track`." });
     }
     const { track, clip } = this.clip(args.clip);
-    let target = track;
-    if (args.track !== undefined) {
-      target = this.clipTrack(args.track);
-      if (target.kind !== track.kind) {
-        throw this.invalid(`${clip.id} is on a ${track.kind} track; ${target.id} is a ${target.kind} track.`, {
-          field: "track",
-          hint: `Pick a ${track.kind} track: ${this.clipTracks().filter((t) => t.kind === track.kind).map((t) => t.id).join(", ")}.`,
-        });
-      }
-      if (target !== track && target.kind === "program") {
-        throw this.invalid(`${clip.id} is a shot of group ${(track as ProgramTrack).group}; ${target.id} shows group ${target.group}.`, {
-          field: "track",
-          hint: "Shots stay on their program track; move it along the track with `start`.",
-        });
-      }
-    }
+    const target = args.track === undefined ? track : this.landingTrack(track, clip, args.track);
     if (args.start !== undefined) clip.start = this.grid.snap(args.start);
     if (target !== track) {
       track.clips.splice(clipsOf(track).indexOf(clip), 1);
       clipsOf(target).push(clip);
+    }
+  }
+
+  /** Track `id` as the place of a clip of `track`: same kind, and a shot only on its own program track. */
+  landingTrack(track: AnyClipTrack, clip: AnyClip, id: string): AnyClipTrack {
+    const target = this.clipTrack(id);
+    if (target.kind !== track.kind) {
+      throw this.invalid(`${clip.id} is on a ${track.kind} track; ${target.id} is a ${target.kind} track.`, {
+        field: "track",
+        hint: `Pick a ${track.kind} track: ${this.clipTracks().filter((t) => t.kind === track.kind).map((t) => t.id).join(", ")}.`,
+      });
+    }
+    if (target !== track && target.kind === "program") {
+      throw this.invalid(`${clip.id} is a shot of group ${(track as ProgramTrack).group}; ${target.id} shows group ${target.group}.`, {
+        field: "track",
+        hint: "Shots stay on their program track; move it along the track with `start`.",
+      });
+    }
+    return target;
+  }
+
+  async clipCopy(args: OperationArgs<"clip.copy">): Promise<void> {
+    if ((args.clip === undefined) === (args.content === undefined)) {
+      throw this.invalid("pass `clip` (a clip of the timeline) or `content` (a whole clip), one of them.", { field: "clip" });
+    }
+    let track: AnyClipTrack;
+    let copy: AnyClip;
+    let start = args.start;
+    if (args.clip !== undefined) {
+      const source = this.clip(args.clip);
+      track = args.track === undefined ? source.track : this.landingTrack(source.track, source.clip, args.track);
+      copy = structuredClone(source.clip);
+      start ??= (await this.span(source.clip)).end;
+    } else {
+      if (args.track === undefined) throw this.invalid("`content` needs `track`.", { field: "track" });
+      track = this.clipTrack(args.track);
+      copy = structuredClone(args.content!);
+      await this.checkContent(track, copy);
+    }
+    const rippled = this.rippleScope(args, track);
+    copy.id = this.newId("c");
+    if (!isShotClip(copy)) {
+      delete copy.dissolve;
+      delete copy.shape;
+      await this.clearDip(copy);
+    }
+    copy.start = this.grid.snap(start ?? copy.start);
+    if (args.ripple === true) await this.makeRoom(copy, rippled);
+    clipsOf(track).push(copy);
+  }
+
+  /** Whether `track` can hold a clip that came whole from outside the timeline, and its sources are there. */
+  async checkContent(track: AnyClipTrack, clip: AnyClip): Promise<void> {
+    if (track.kind === "program" || isShotClip(clip)) {
+      if (track.kind === "program" && isShotClip(clip)) return;
+      throw this.invalid(`track ${track.id} is a ${track.kind} track; it cannot hold a ${clip.type} clip.`, {
+        field: "track",
+        hint: "Shots belong on their program track, other clips on video and audio tracks.",
+      });
+    }
+    if (track.kind === "audio" && clip.transform) throw this.invalid("audio tracks take no `transform`.", { field: "content" });
+    if (isMedia(clip)) {
+      const info = await this.assetFor(track, clip.asset);
+      this.boundOut(clip.out, clip.in, info, clip.asset);
+    } else if (!isNested(clip)) {
+      if (track.kind === "audio") throw this.invalid(`${clip.type} clips render video; use a video track.`, { field: "track" });
+      // A copied clip whose plugin is gone pastes like it moves and splits: only a registered type has props to check.
+      const problem = await (await this.context.clipTypes()).get(clip.type)?.validateProps(clip.props ?? {});
+      if (problem) throw this.invalid(`invalid props for ${clip.type}: ${problem}`, { field: "content" });
     }
   }
 
@@ -782,7 +849,7 @@ class Edit {
   }
 
   /**
-   * `clip.trim` with `ripple`: put the clip back at its old left edge, then
+   * `clip.trim` and a `clip.set` `speed` with `ripple`: put the clip back at its old left edge, then
    * move clips of the `rippled` tracks by what the trim added or removed:
    * those starting at or after the old end by the whole change, those
    * starting inside the old clip by the head change only (they stay with its
@@ -977,6 +1044,8 @@ class Edit {
         hint: "Pass at least one of speed, gain, muted, audioFadeInMs, audioFadeOutMs, audioEffects, backdrop, grade, motionBlur, vignette, grain, transform, props, elements, scriptRef.",
       });
     }
+    if (args.ripple === true && speed === undefined) throw this.invalid("`ripple` goes with `speed`, the only setting that changes a clip's length.", { field: "ripple" });
+    const rippled = this.rippleScope(args, track);
     if (typeof scriptRef === "string") this.checkScriptRefShape(scriptRef);
     if (isShotClip(clip) && (audioEffects !== undefined || backdrop !== undefined || grade !== undefined || vignette !== undefined || grain !== undefined)) {
       // ADR 0031 decision 5 (and ADR 0043 decision 9): no effects on shots or angles in v1, skipped like transitions on program tracks.
@@ -999,8 +1068,10 @@ class Edit {
     }
     if (speed !== undefined) {
       if (!isMedia(clip)) throw this.invalid(`only media clips take \`speed\`; ${clip.id} is ${clip.type}.`, { field: "speed" });
+      const before = { start: clip.start, end: (await this.span(clip)).end };
       if (speed === 1) delete clip.speed;
       else clip.speed = speed;
+      if (args.ripple === true) await this.rippleTrim(clip, before, rippled);
     }
     if (gain !== undefined || muted !== undefined) {
       clip.audio = { ...clip.audio, ...(gain !== undefined ? { gain } : {}), ...(muted !== undefined ? { muted } : {}) };

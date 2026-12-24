@@ -6377,3 +6377,19 @@ button.track-head:focus-visible {
   margin: 0;
   color: var(--danger);
 }
+
+/* What a title says: one line per text, as wide as the panel lets it. */
+.clip-texts {
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.clip-texts .clip-field-label {
+  min-width: 110px;
+}
+
+.clip-texts .clip-field-input.is-text {
+  flex: 1;
+  width: auto;
+  max-width: 420px;
+}

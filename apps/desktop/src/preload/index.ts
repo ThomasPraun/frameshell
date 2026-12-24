@@ -87,6 +87,7 @@ const api: FrameshellApi = {
     addLayers: (timeline, assets) => invokeOutcome(Channel.timelineAddLayers, timeline, assets),
     addImages: (timeline) => invokeOutcome(Channel.timelineAddImages, timeline),
     addMedia: (timeline, assets, target) => invokeOutcome(Channel.timelineAddMedia, timeline, assets, target),
+    addTitle: (timeline, kind, at, texts) => invokeOutcome(Channel.timelineAddTitle, timeline, kind, at, texts),
     cutOut: (timeline, clip, mask) => invokeOutcome(Channel.timelineCutOut, timeline, clip, mask),
     exportImage: (timeline) => invokeOutcome(Channel.timelineExportImage, timeline),
     exportHandoff: (kind, timeline) => invokeOutcome(Channel.timelineExportHandoff, kind, timeline),

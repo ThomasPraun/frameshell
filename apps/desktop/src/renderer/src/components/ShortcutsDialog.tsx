@@ -30,6 +30,8 @@ function sections(): { title: string; rows: [string[], string][] }[] {
         [["S", "Mod+K"], said.split],
         [["B"], said.blade],
         [["[", "]"], said.trim],
+        [["Mod+C", "Mod+X", "Mod+V"], said.clipboard],
+        [["Mod+D"], said.duplicate],
         [["Delete"], said.remove],
         [["Shift+Delete"], said.ripple],
         [[",", "."], said.nudge],

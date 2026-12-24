@@ -380,6 +380,18 @@ export const operationArgs = {
     start: TimeRef("New timeline time of the first frame. Default: unchanged.").optional(),
     track: TrackRef.optional().describe("Track to move the clip to (same kind). Default: unchanged."),
   }),
+  "clip.copy": z.strictObject({
+    snapTo: snapToArg,
+    clip: ClipRef.optional().describe("Clip to copy; it stays as it is. Give this or `content`."),
+    content: AnyClipSchema.optional().describe(
+      "Instead of `clip`: a whole clip as the timeline file stores it, e.g. one copied before it was changed or removed. Its `id` is " +
+        "ignored; `track` is required.",
+    ),
+    start: TimeRef("Timeline time of the copy's first frame. Default: right after `clip`; with `content`, its own `start`.").optional(),
+    track: TrackRef.optional().describe("Track for the copy (same kind). Default: the clip's own."),
+    ripple: rippleArg("Make room: clips starting at or after the copy's start move right by its length."),
+    rippleTracks: rippleTracksArg,
+  }),
   "clip.trim": z.strictObject({
     snapTo: snapToArg,
     clip: ClipRef,
@@ -403,7 +415,9 @@ export const operationArgs = {
   "clip.remove": z.strictObject({ clip: ClipRef }),
   "clip.set": z.strictObject({
     clip: ClipRef,
-    speed: z.number().positive().optional().describe("`media` only: playback rate; the start stays, the end moves."),
+    speed: z.number().positive().optional().describe("`media` only: playback rate, pitch kept; the start stays, the end moves."),
+    ripple: rippleArg("With `speed`: clips starting at or after the clip's old end move by its change in length."),
+    rippleTracks: rippleTracksArg,
     gain: z.number().optional().describe("Audio gain in dB."),
     muted: z.boolean().optional(),
     audioFadeInMs: audioFadeArg("start"),
@@ -857,6 +871,7 @@ export type OperationName = keyof typeof operationArgs;
 export const TIME_REF_FIELDS = {
   "clip.add": ["start"],
   "clip.move": ["start"],
+  "clip.copy": ["start"],
   "clip.trim": ["start", "end"],
   "clip.split": ["at"],
   cut: ["from", "to"],

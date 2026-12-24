@@ -193,3 +193,18 @@ test("a music build stays through the switch, the preset and Voice off, which co
   await expect.poll(saved).toEqual([build]);
   await expect(voice().getByRole("button", { name: "Voice", exact: true })).toHaveAttribute("aria-pressed", "false");
 });
+
+test("the Speed section changes how fast the clip plays, in one undo step", async () => {
+  const speed = () => JSON.parse(readFileSync(mainFile, "utf8")).tracks[0].clips[0].speed as number | undefined;
+  const section = inspector().getByRole("group", { name: "Speed" });
+  await section.getByRole("button", { name: "2×" }).click();
+  await expect.poll(speed).toBe(2);
+  await expect(section.getByRole("textbox")).toHaveValue("200");
+  await page.getByTestId("timeline-tools").getByRole("button", { name: "Undo", exact: true }).click();
+  await expect.poll(speed).toBeUndefined();
+  await section.getByRole("textbox").fill("50");
+  await section.getByRole("textbox").press("Enter");
+  await expect.poll(speed).toBe(0.5);
+  await section.getByRole("button", { name: "1×", exact: true }).click();
+  await expect.poll(speed).toBeUndefined();
+});

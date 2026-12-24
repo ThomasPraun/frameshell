@@ -200,6 +200,7 @@ export type AssetChange = { path: string; asset: AssetInfo | null } | { path: nu
  */
 export const TIMELINE_EDIT_OPS = [
   "clip.move",
+  "clip.copy",
   "clip.trim",
   "clip.split",
   "clip.remove",
@@ -237,6 +238,15 @@ export type TimelineEdit = { [K in TimelineEditOp]: { op: K; args: Omit<MethodPa
  * split, whose id the caller cannot know before the call runs. Anywhere else it is an ordinary clip id.
  */
 export const CREATED_CLIP = "$created";
+
+/** Kinds of text the timeline's Text button makes. */
+export type TitleKind = "headline" | "lower-third" | "word";
+
+/** What `timeline.addTitle` did: the new clip, or that the HyperFrames plugin has to be installed or trusted first. */
+export type AddedTitle = { clip: string } | { needs: "install" | "trust" };
+
+/** Stands for a `clip.copy`'s `track` after a `track.add` in the same call: the track the latest one made. */
+export const CREATED_TRACK = "$track";
 
 /**
  * How main groups and names the transaction of one `timeline.edit` call.
@@ -508,6 +518,12 @@ export interface FrameshellApi {
      * track of its kind, adding one when there is none. Resolves with the new clip ids and what the daemon refused.
      */
     addMedia(timeline: string, assets: string[], target?: { track: string; start: number }): Promise<{ clips: string[]; refused: { asset: string; message: string }[] }>;
+    /**
+     * Put a text over the picture of `timeline` at second `at` as one undoable step: a title made from a HyperFrames
+     * template, saying `texts` (a lower third's name and role). Resolves with the new clip, or with what the project
+     * lacks to make one; nothing changed then.
+     */
+    addTitle(timeline: string, kind: TitleKind, at: number, texts: string[]): Promise<AddedTitle>;
     /**
      * Cut the part of a photo that `mask` (project-relative grayscale PNG, from a Pick) marks out as a new layer
      * right above it (`image.cutout`, ADR 0022), as one undoable step. Resolves with the new clip id.
@@ -1283,6 +1299,7 @@ export const Channel = {
   timelineAddLayers: "timeline:add-layers",
   timelineAddImages: "timeline:add-images",
   timelineAddMedia: "timeline:add-media",
+  timelineAddTitle: "timeline:add-title",
   timelineCutOut: "timeline:cut-out",
   timelineExportImage: "timeline:export-image",
   timelineExportHandoff: "timeline:export-handoff",

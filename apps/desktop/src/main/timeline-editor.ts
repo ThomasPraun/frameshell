@@ -8,7 +8,7 @@ import {
   type RevertConflict,
   type RpcError,
 } from "@frameshell/protocol";
-import { CREATED_CLIP, EDIT_BURST_GAP_MAX_MS, EDIT_OPTION_MAX_LENGTH, type EditOptions, type RevertOutcome, TIMELINE_EDIT_OPS, type TimelineEdit } from "../shared/api.js";
+import { CREATED_CLIP, CREATED_TRACK, EDIT_BURST_GAP_MAX_MS, EDIT_OPTION_MAX_LENGTH, type EditOptions, type RevertOutcome, TIMELINE_EDIT_OPS, type TimelineEdit } from "../shared/api.js";
 
 /** A typed daemon request, e.g. {@link DaemonLink.request} bound to the app's link. */
 export type DaemonRequest = <M extends MethodName>(method: M, params: MethodParams<M>) => Promise<MethodResult<M>>;
@@ -37,6 +37,7 @@ const BATCH_VERBS: Record<(typeof TIMELINE_EDIT_OPS)[number], string> = {
   "transition.set": "Add",
   "transition.remove": "Remove",
   "clip.move": "Move",
+  "clip.copy": "Paste",
   "clip.trim": "Trim",
   "clip.split": "Split",
   "clip.remove": "Delete",
@@ -286,15 +287,21 @@ export class TimelineEditor {
 
   /** Send `edits` in order, pushing each result onto `applied` so a caller can undo them when a later one is refused. */
   async #sendAll(cwd: string, timeline: string, edits: readonly TimelineEdit[], applied: OperationResult[]): Promise<void> {
+    let track: string | undefined;
     for (const [index, edit] of edits.entries()) {
       let sent: TimelineEdit = edit;
+      if (track !== undefined && edit.op === "clip.copy" && edit.args.track === CREATED_TRACK) {
+        sent = { ...edit, args: { ...edit.args, track } };
+      }
       // Only right after a split: elsewhere `$created` is a valid clip id a timeline file may use.
       if (index > 0 && edits[index - 1]!.op === "clip.split" && (edit.args as { clip?: unknown }).clip === CREATED_CLIP) {
         const created = applied.at(-1)?.changes.added[0];
         if (!created) throw new Error("The split before it did not report a new clip for it to act on.");
         sent = { ...edit, args: { ...edit.args, clip: created } } as TimelineEdit;
       }
-      applied.push(await this.#send(cwd, timeline, sent));
+      const result = await this.#send(cwd, timeline, sent);
+      applied.push(result);
+      if (edit.op === "track.add") track = result.changes.added[0];
     }
   }
 

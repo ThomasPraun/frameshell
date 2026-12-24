@@ -135,6 +135,7 @@ import { exportsFolder, imageExportPath } from "./export-paths.js";
 import { type ImageLayersDeps, addImageLayers, layerScale } from "./image-layers.js";
 import { imageFileSize } from "./image-size.js";
 import { type TimelineMediaDeps, addMediaClips } from "./timeline-media.js";
+import { type TitleDeps, addTitle, isTitleKind } from "./titles.js";
 import { IMAGE_EXTENSIONS, MEDIA_EXTENSIONS, START_EXTENSIONS, isAudioFile, isImageFile, partitionFiles } from "./media-files.js";
 import { launchPaths, pathBatcher } from "./open-paths.js";
 import { BRIEF_FILE, briefMarkdown, checkIdea, formatSize, parseBrief, planIdeaProject } from "./idea-project.js";
@@ -2081,6 +2082,15 @@ function registerIpc(): void {
       const aim = target && typeof target.track === "string" && Number.isFinite(target.start) ? { track: target.track, start: Math.max(0, target.start) } : undefined;
       const deps: TimelineMediaDeps = { request: (method, params) => daemon.request(method, params), alone: (work) => editor.alone(work) };
       return addMediaClips(project.dir, String(timeline), Array.isArray(assets) ? assets.map(String) : [], deps, aim);
+    }),
+  );
+  ipcMain.handle(Channel.timelineAddTitle, (event, timeline: string, kind: unknown, at: unknown, texts: unknown) =>
+    outcome(async () => {
+      const { project } = await requireProject(stateOf(event.sender));
+      if (!isTitleKind(kind)) throw new Error(`No kind of text "${String(kind)}".`);
+      const start = typeof at === "number" && Number.isFinite(at) ? Math.max(0, at) : 0;
+      const deps: TitleDeps = { request: (method, params) => daemon.request(method, params), alone: (work) => editor.alone(work), trackName: text.timeline.textTool };
+      return addTitle(project.dir, String(timeline), kind, start, Array.isArray(texts) ? texts.map(String) : [], deps);
     }),
   );
   ipcMain.handle(Channel.timelineCutOut, (event, timeline: string, clip: string, mask: string) =>

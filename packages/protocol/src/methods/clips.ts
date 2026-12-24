@@ -29,6 +29,16 @@ export const clipMethods = {
     params: operationArgs["clip.move"].extend({ cwd: CwdParam, timeline: TimelineIdSchema }),
     result: OperationResultSchema,
   },
+  "clip.copy": {
+    mutating: true,
+    description:
+      "Copy a clip with everything set on it: trim, speed, sound, effects, colour, placement, keyframes, per-format overrides. The copy's new " +
+      "id is in `changes.added`. Without `start` it goes right after the original; `ripple: true` makes room for it. It keeps its fades, " +
+      "but not a dissolve or a dip cut, which belong to the original's neighbours. " +
+      "Example: `{ clip: \"c_1a2b3c\", start: 12.5 }`. Refused when it would overlap another clip.",
+    params: operationArgs["clip.copy"].extend({ cwd: CwdParam, timeline: TimelineIdSchema }),
+    result: OperationResultSchema,
+  },
   "clip.trim": {
     mutating: true,
     description:

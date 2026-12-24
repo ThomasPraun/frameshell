@@ -36,7 +36,8 @@ import { useTimelineView } from "../timeline/useTimelineView.js";
 import { projectStyle } from "../project-style.js";
 import { t } from "../i18n.js";
 import { sendClipEdit } from "./clip-edits.js";
-import { NumberField } from "./inspector-fields.js";
+import { NumberField, TextField } from "./inspector-fields.js";
+import { useCompositionTexts } from "../composition-texts.js";
 import { ShotInspector } from "./ShotInspector.js";
 
 /**
@@ -107,6 +108,9 @@ export function ClipInspector({ format = null, fillOf = null }: { format?: strin
     send({ op: "clip.key", args: { clip: clip.id, prop, time: playhead, value, ...inFormat(prop) } }, { label: "Change keyframe" });
   const setTransform = (name: "x" | "y" | "scale" | "opacity", value: number) =>
     clip.keys[name] ? setKeyed(name, value) : send({ op: "clip.set", args: { clip: clip.id, transform: { ...fill, [name]: value }, ...inFormat(name) } });
+  // Later clips of the track follow the new end, so a slower clip has room and a faster one leaves no gap.
+  const setSpeed = (speed: number) =>
+    send({ op: "clip.set", args: { clip: clip.id, speed, ripple: true, rippleTracks: [row.id] } }, { label: "Change speed" });
   const placed = row.kind === "video";
   const override = format !== null ? storedOverride(stored, clip.id, format) : null;
   // An image project has no sound (ADR 0017).
@@ -139,6 +143,9 @@ export function ClipInspector({ format = null, fillOf = null }: { format?: strin
           motionBlur={storedClip(stored, clip.id)?.["motionBlur"] != null}
           onSend={send}
         />
+      )}
+      {clip.kind === "generated" && clip.source !== null && (
+        <TextsControl clip={clip.id} source={clip.source} props={storedClip(stored, clip.id)?.["props"] as Record<string, unknown> | undefined} onSend={send} />
       )}
       {placed && (
         <div className="clip-inspector-group" role="group" aria-label={t.inspector.placement}>
@@ -200,6 +207,22 @@ export function ClipInspector({ format = null, fillOf = null }: { format?: strin
               {replacesVideo ? t.inspector.replaceVideoWithImage : t.inspector.replaceImage}
             </button>
           )}
+        </div>
+      )}
+      {audible && clip.asset !== null && !isImagePath(clip.asset) && (
+        <div className="clip-inspector-group" role="group" aria-label={t.inspector.speed}>
+          <NumberField name="speed" stored={clip.speed} onCommit={setSpeed} />
+          {SPEED_PRESETS.map((speed) => (
+            <button
+              key={speed}
+              className={`clip-inspector-button${clip.speed === speed ? " on" : ""}`}
+              aria-pressed={clip.speed === speed}
+              data-tip={t.inspector.speedPresetTitle}
+              onClick={() => clip.speed !== speed && setSpeed(speed)}
+            >
+              {speed}×
+            </button>
+          ))}
         </div>
       )}
       {audible && (
@@ -274,6 +297,37 @@ export function ClipInspector({ format = null, fillOf = null }: { format?: strin
   );
 }
 
+/** What a generated clip says: one field per text its composition declares, saved in the clip's `props`. */
+function TextsControl({
+  clip,
+  source,
+  props,
+  onSend,
+}: {
+  clip: string;
+  source: string;
+  props: Record<string, unknown> | undefined;
+  onSend: (edit: TimelineEdit, options?: EditOptions) => void;
+}) {
+  const texts = useCompositionTexts(source);
+  if (texts.length === 0) return null;
+  return (
+    <div className="clip-inspector-group clip-texts" role="group" aria-label={t.inspector.text}>
+      {texts.map(({ id, label, default: initial }) => (
+        <TextField
+          key={id}
+          label={Object.hasOwn(t.inspector.textNames, id) ? t.inspector.textNames[id]! : label}
+          title={t.inspector.textTitle}
+          optional
+          stored={typeof props?.[id] === "string" ? props[id] : initial}
+          // `clip.set` replaces the whole `props`.
+          onCommit={(value) => onSend({ op: "clip.set", args: { clip, props: { ...props, [id]: value } } }, { label: "Change text" })}
+        />
+      ))}
+    </div>
+  );
+}
+
 /** Clip `id` as stored on `view`'s tracks (top level only); undefined when absent. */
 function storedClip(view: TimelineView | null, id: string): Record<string, unknown> | undefined {
   return view?.tracks.flatMap((track) => track.clips).find((clip) => clip.id === id) as Record<string, unknown> | undefined;
@@ -298,6 +352,9 @@ function storedOverride(view: TimelineView | null, id: string, format: string): 
   const formats = clip?.["formats"] as Record<string, ClipFormatOverride> | undefined;
   return formats?.[format] ?? null;
 }
+
+/** Speeds one click away. */
+const SPEED_PRESETS = [0.5, 1, 1.5, 2];
 
 const EDGE_LABELS = { in: () => t.inspector.transitionStart, out: () => t.inspector.transitionEnd };
 const PROP_LABELS: Record<KeyProp, () => string> = {

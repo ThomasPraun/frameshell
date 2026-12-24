@@ -21,6 +21,7 @@ import type {
   EditOptions,
   HistoryCommand,
   TimelineEdit,
+  TitleKind,
 } from "../../../shared/api.js";
 import { turnsKey } from "../angles/model.js";
 import { useGroupsTurns } from "../angles/useTurns.js";
@@ -141,7 +142,8 @@ import {
   shotSpans,
   unpaintEdits,
 } from "../timeline/turn-lanes.js";
-import { useTimelineView } from "../timeline/useTimelineView.js";
+import { timelineSnapshot, useTimelineView } from "../timeline/useTimelineView.js";
+import { type CopiedClips, clipClipboard, copyClips, duplicateEdits, pasteEdits } from "../timeline/clipboard.js";
 import { useTranscripts } from "../transcript/useTranscripts.js";
 import { uiLink } from "../ui-link.js";
 import { type MenuItem, contextMenu } from "./ContextMenu.js";
@@ -159,6 +161,8 @@ const TIMELINE = SELECTION_TIMELINE;
 const ZOOM_STEP = 1.5;
 /** User Timing entry of one paint; read by the performance e2e test and DevTools. */
 const PAINT_MEASURE = "timeline-paint";
+/** Seconds into a new text at which its entrance is over: the playhead goes there so the text is in sight. */
+const TEXT_SHOWN_S = 1.5;
 /** A press becomes a drag past this many px: a click on a clip never nudges it. */
 const DRAG_THRESHOLD_PX = 3;
 /** Edges snap to targets within this many px. */
@@ -1312,6 +1316,14 @@ function TimelineCanvas({
     const frames = event.shiftKey ? 10 : 1;
     if (mod && !event.altKey && event.key.toLowerCase() === "k")
       command({ kind: "split" });
+    else if (
+      mod &&
+      !event.altKey &&
+      !event.shiftKey &&
+      event.key.toLowerCase() === "d" &&
+      !image
+    )
+      duplicateClips();
     else if (event.metaKey || event.ctrlKey || event.altKey) return false;
     else if (event.key === "?") shortcutsDialog.open();
     else if (event.code === "KeyM" && !event.shiftKey) markPlayhead();
@@ -1367,6 +1379,99 @@ function TimelineCanvas({
   };
 
   // The editing keys after a click on Play, the picture or a toolbar button: the lanes need not have the focus.
+  /** Keep clips `ids` for Paste; the text for the system clipboard, or null when there is nothing to copy. */
+  const keepClips = (ids: readonly string[]): string | null => {
+    const view = timelineSnapshot(TIMELINE);
+    const copied = view && !image ? copyClips(view, ids) : null;
+    if (!copied) return null;
+    onStatus({ tone: "info", text: t.timeline.copied(copied.clips.length) });
+    return clipClipboard.put(copied);
+  };
+
+  /** Remove copied clips `ids`, as one "Cut" step. */
+  const cutClips = (ids: readonly string[]) =>
+    send(
+      ids.map((clip) => ({ op: "clip.remove", args: { clip } })),
+      undefined,
+      { label: clipsLabel("Cut", ids.length) },
+    );
+
+  /** Send `edits` that make `copied` again; a single new clip becomes the selection, ready to move. */
+  const placeCopies = (
+    verb: "Paste" | "Duplicate",
+    copied: CopiedClips,
+    edits: TimelineEdit[] | null,
+  ) => {
+    if (!edits) {
+      onStatus({ tone: "info", text: t.timeline.noRoomForShot });
+      return;
+    }
+    const { length } = copied.clips;
+    send(
+      edits,
+      (result) => {
+        const added = result?.changes.added[0];
+        if (length === 1 && added) selection.selectClips([added], "timeline");
+      },
+      { label: clipsLabel(verb, length) },
+    );
+  };
+
+  const pasteClips = (copied: CopiedClips, at: number) => {
+    const current = latest.current;
+    if (current.layout)
+      placeCopies(
+        "Paste",
+        copied,
+        pasteEdits(copied, current.layout, at, current.fps),
+      );
+  };
+
+  const duplicateClips = (ids: readonly string[] = selectedClips) => {
+    const current = latest.current;
+    const view = timelineSnapshot(TIMELINE);
+    const copied = view && copyClips(view, ids);
+    if (!copied || !current.layout)
+      onStatus({ tone: "info", text: t.timeline.selectClipFirst });
+    else
+      placeCopies(
+        "Duplicate",
+        copied,
+        duplicateEdits(copied, current.layout, current.fps),
+      );
+  };
+
+  /** Copy, cut and paste, from their keys and the Edit menu alike: both arrive as clipboard events. */
+  const onClipboard = (event: ClipboardEvent) => {
+    if (event.defaultPrevented || image || !reachesTimeline(event.target))
+      return;
+    if (event.type === "paste") {
+      const copied = clipClipboard.matching(
+        event.clipboardData?.getData("text/plain") ?? "",
+      );
+      if (!copied) return;
+      event.preventDefault();
+      pasteClips(copied, transport.get().time);
+      return;
+    }
+    // Text marked in the panel keeps the plain copy.
+    if (windowOf(event.target).getSelection()?.toString()) return;
+    const text = keepClips(selectedClips);
+    if (text === null) return;
+    event.preventDefault();
+    event.clipboardData?.setData("text/plain", text);
+    if (event.type === "cut") cutClips(selectedClips);
+  };
+  const clipboardRef = useRef(onClipboard);
+  clipboardRef.current = onClipboard;
+  useEffect(() => {
+    const listen = (event: ClipboardEvent) => clipboardRef.current(event);
+    const offs = (["copy", "cut", "paste"] as const).map((type) =>
+      listenEverywhere(type, listen),
+    );
+    return () => offs.forEach((off) => off());
+  }, []);
+
   const editKeyRef = useRef(editKey);
   editKeyRef.current = editKey;
   useEffect(
@@ -1925,6 +2030,28 @@ function TimelineCanvas({
         run: () => splitAt(clip, at),
       },
       item(t.timeline.splitAtPlayhead, "S", { kind: "split" }),
+      ...(image
+        ? []
+        : [
+            {
+              label: t.timeline.copyClips(ids.length),
+              shortcut: shortcutLabel("Mod+C"),
+              separated: true,
+              run: () => copyFromMenu(ids),
+            },
+            {
+              label: t.timeline.cutClips(ids.length),
+              shortcut: shortcutLabel("Mod+X"),
+              run: () => {
+                if (copyFromMenu(ids)) cutClips(ids);
+              },
+            },
+            {
+              label: t.timeline.duplicateClips(ids.length),
+              shortcut: shortcutLabel("Mod+D"),
+              run: () => duplicateClips(ids),
+            },
+          ]),
       item(t.timeline.trimStartToPlayhead, "[", { kind: "trim", side: "head" }),
       item(t.timeline.trimEndToPlayhead, "]", { kind: "trim", side: "tail" }),
       ...(!image && sounding.length > 0
@@ -1965,6 +2092,66 @@ function TimelineCanvas({
         { kind: "delete", ripple: true },
         { danger: true },
       ),
+    ];
+  };
+
+  /** Copy from a menu entry, which has no clipboard event to fill; false when there was nothing to copy. */
+  const copyFromMenu = (ids: readonly string[]): boolean => {
+    const text = keepClips(ids);
+    if (text !== null)
+      void navigator.clipboard.writeText(text).catch(() => undefined);
+    return text !== null;
+  };
+
+  /** Put a text of `kind` at the playhead, selected; without the plugin that makes it, open Plugins and say so. */
+  const addText = async (kind: TitleKind) => {
+    onStatus({ tone: "info", text: t.timeline.textAdding });
+    try {
+      const at = transport.get().time;
+      const added = await window.frameshell.timeline.addTitle(
+        TIMELINE,
+        kind,
+        at,
+        [...t.timeline.textStart[kind]],
+      );
+      if ("needs" in added) {
+        showSidebarView("plugins");
+        onStatus({
+          tone: "error",
+          text:
+            added.needs === "install"
+              ? t.timeline.textNeedsPlugin
+              : t.timeline.textNeedsTrust,
+        });
+        return;
+      }
+      selection.selectClips([added.clip], "timeline");
+      transport.seek(at + TEXT_SHOWN_S);
+      onStatus({ tone: "info", text: t.timeline.textAdded });
+    } catch (failure) {
+      onStatus({ tone: "error", text: (failure as Error).message });
+    }
+  };
+
+  const textItems = (): MenuItem[] => [
+    { label: t.timeline.textHeadline, run: () => void addText("headline") },
+    {
+      label: t.timeline.textLowerThird,
+      run: () => void addText("lower-third"),
+    },
+    { label: t.timeline.textWord, run: () => void addText("word") },
+  ];
+
+  /** Paste at the pointer's `time`, while there are copied clips. */
+  const pasteItems = (time: number): MenuItem[] => {
+    const copied = clipClipboard.get();
+    if (!copied) return [];
+    return [
+      {
+        label: t.timeline.pasteHere(copied.clips.length),
+        separated: true,
+        run: () => pasteClips(copied, time),
+      },
     ];
   };
 
@@ -2255,6 +2442,7 @@ function TimelineCanvas({
           ? clipItems(onClip, ids, onGrid(timeAt(x)))
           : empty
             ? [
+                ...pasteItems(onGrid(timeAt(x))),
                 ...gapItems,
                 ...addTrackItems(true),
                 addSubtitlesItem(),
@@ -2273,6 +2461,16 @@ function TimelineCanvas({
         onBlade={() => setBlade((on) => !on)}
         onHistory={onHistory}
         onCommand={(kind) => command(kind)}
+        onDuplicate={() => duplicateClips()}
+        onText={(event) => {
+          const box = event.currentTarget.getBoundingClientRect();
+          contextMenu.open(
+            box.left,
+            box.bottom,
+            textItems(),
+            windowOf(event.target),
+          );
+        }}
         snapping={snapping}
         onSnapping={() => setSnapping((on) => !on)}
         rippling={rippling}
@@ -2523,6 +2721,11 @@ function TimelineCanvas({
       </div>
     </>
   );
+}
+
+/** History label of a call on `count` clips, as main composes its own: `Paste clip`, `Cut 3 clips`. */
+function clipsLabel(verb: string, count: number): string {
+  return count === 1 ? `${verb} clip` : `${verb} ${count} clips`;
 }
 
 /**
@@ -2807,6 +3010,7 @@ const OP_LABELS: Record<string, string> = {
   "clip.move": t.timeline.ops.move,
   "clip.trim": t.timeline.ops.trim,
   "clip.split": t.timeline.ops.split,
+  "clip.copy": t.timeline.ops.copy,
   "clip.remove": t.timeline.ops.remove,
   "clip.set": t.timeline.ops.clipSet,
   cut: t.timeline.ops.cut,

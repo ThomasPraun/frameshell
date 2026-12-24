@@ -10,6 +10,7 @@ const en = {
   verbs: {
     addClip: "Add clip",
     move: "Move",
+    copyClip: "Copy clip",
     trim: "Trim",
     split: "Split",
     delete: "Delete",
@@ -88,6 +89,9 @@ const en = {
     "Remove transition": "Remove transition",
     "Add dissolve": "Add dissolve",
     "Close gap": "Close gap",
+    "Change speed": "Change speed",
+    "Add text": "Add text",
+    "Change text": "Change text",
     "Add fade": "Add fade",
     "Change glass": "Change glass",
     "Remove glass": "Remove glass",
@@ -119,6 +123,9 @@ const en = {
     Reframe: "Reframe",
     Paint: "Paint",
     Nudge: "Nudge",
+    Cut: "Cut",
+    Paste: "Paste",
+    Duplicate: "Duplicate",
   } as Record<string, string>,
   /** Nouns of composed labels: one and many. */
   editNouns: {
@@ -145,6 +152,7 @@ const es: typeof en = {
   verbs: {
     addClip: "Añadir clip",
     move: "Mover",
+    copyClip: "Copiar clip",
     trim: "Recortar",
     split: "Dividir",
     delete: "Eliminar",
@@ -216,6 +224,9 @@ const es: typeof en = {
     "Remove transition": "Quitar transición",
     "Add dissolve": "Añadir disolvencia",
     "Close gap": "Cerrar el hueco",
+    "Change speed": "Cambiar velocidad",
+    "Add text": "Añadir texto",
+    "Change text": "Cambiar texto",
     "Add fade": "Añadir fundido",
     "Change glass": "Cambiar vidrio",
     "Remove glass": "Quitar vidrio",
@@ -246,6 +257,9 @@ const es: typeof en = {
     Reframe: "Reencuadrar",
     Paint: "Pintar",
     Nudge: "Desplazar",
+    Cut: "Cortar",
+    Paste: "Pegar",
+    Duplicate: "Duplicar",
   },
   editNouns: {
     clip: ["clip", "clips"],

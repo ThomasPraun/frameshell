@@ -626,6 +626,76 @@ describe("clip.move, trim, split, remove, set", () => {
   });
 });
 
+describe("clip.set speed with ripple", () => {
+  async function pair() {
+    const one = (await apply(base(), "clip.add", { track: "t_v", asset: "assets/talk.mp4", start: 0, in: 0, out: 4 }, context({ newId: () => "c_a" }))).timeline;
+    const two = (await apply(one, "clip.add", { track: "t_v", asset: "assets/talk.mp4", start: 4, in: 4, out: 6 }, context({ newId: () => "c_b" }))).timeline;
+    return (await apply(two, "clip.add", { track: "t_a", asset: "assets/music.wav", start: 5, in: 0, out: 3 }, context({ newId: () => "c_m" }))).timeline;
+  }
+  const starts = (timeline: Timeline) => ["t_v", "t_a"].flatMap((track) => clipsOf(timeline, track).map((clip) => [clip.id, clip.start]));
+
+  it("moves later clips by the change in length, slower and faster, on the given tracks", async () => {
+    const own = { clip: "c_a", ripple: true, rippleTracks: ["t_v"] };
+    expect(starts((await apply(await pair(), "clip.set", { ...own, speed: 0.5 })).timeline)).toEqual([["c_a", 0], ["c_b", 8], ["c_m", 5]]);
+    expect(starts((await apply(await pair(), "clip.set", { ...own, speed: 2 })).timeline)).toEqual([["c_a", 0], ["c_b", 2], ["c_m", 5]]);
+    expect(starts((await apply(await pair(), "clip.set", { clip: "c_a", speed: 0.5, ripple: true })).timeline)).toEqual([["c_a", 0], ["c_b", 8], ["c_m", 9]]);
+  });
+
+  it("refuses ripple without speed", async () => {
+    expect((await rejection(apply(await pair(), "clip.set", { clip: "c_a", gain: 1, ripple: true }))).message).toMatch(/goes with `speed`/);
+  });
+});
+
+describe("clip.copy", () => {
+  /** Two touching clips on t_v (0-4, 4-6; the second dissolves in and fades out), one on t_a at 4. */
+  function stacked(): Timeline {
+    const timeline = base();
+    clipsOf(timeline, "t_v").push(
+      { id: "c_a", type: "media", asset: "assets/talk.mp4", start: 0, in: 0, out: 4 },
+      { id: "c_b", type: "media", asset: "assets/talk.mp4", start: 4, in: 5, out: 7, dissolve: 0.5, fadeOut: 0.5, audio: { gain: -6 } },
+    );
+    clipsOf(timeline, "t_a").push({ id: "c_m", type: "media", asset: "assets/music.wav", start: 4, in: 0, out: 3 });
+    return timeline;
+  }
+
+  it("copies a clip with its settings right after it, without the dissolve of its old cut", async () => {
+    const { timeline, changes } = await apply(stacked(), "clip.copy", { clip: "c_b" });
+    expect(clipsOf(timeline, "t_v")[1]).toMatchObject({ id: "c_b", dissolve: 0.5 });
+    expect(clipsOf(timeline, "t_v")[2]).toEqual({ id: "c_0001", type: "media", asset: "assets/talk.mp4", start: 6, in: 5, out: 7, fadeOut: 0.5, audio: { gain: -6 } });
+    expect(changes.added).toEqual(["c_0001"]);
+  });
+
+  it("refuses an overlap, and makes room with ripple on the given tracks only", async () => {
+    await rejection(apply(stacked(), "clip.copy", { clip: "c_a" }));
+    const { timeline } = await apply(stacked(), "clip.copy", { clip: "c_a", ripple: true, rippleTracks: ["t_v"] });
+    expect(clipsOf(timeline, "t_v").map((clip) => [clip.id, clip.start])).toEqual([["c_a", 0], ["c_0001", 4], ["c_b", 8]]);
+    expect(clipsOf(timeline, "t_a")[0]!.start).toBe(4);
+  });
+
+  it("places a whole clip that is no longer on the timeline, under a new id", async () => {
+    const content = structuredClone(clipsOf(stacked(), "t_v")[1]!);
+    const { timeline } = await apply(base(), "clip.copy", { content, track: "t_v", start: 1 });
+    expect(clipsOf(timeline, "t_v")).toEqual([{ id: "c_0001", type: "media", asset: "assets/talk.mp4", start: 1, in: 5, out: 7, fadeOut: 0.5, audio: { gain: -6 } }]);
+  });
+
+  it("places a clip whose plugin is not installed, as moving and splitting it do", async () => {
+    const { timeline } = await apply(base(), "clip.copy", { content: { id: "c_x", type: "titles", start: 0, duration: 2 }, track: "t_v", start: 3 });
+    expect(clipsOf(timeline, "t_v")).toEqual([{ id: "c_0001", type: "titles", start: 3, duration: 2 }]);
+  });
+
+  it("refuses a wrong track, a missing track or asset, a range past the file, and both or neither source", async () => {
+    const content = { id: "c_x", type: "media", asset: "assets/talk.mp4", start: 0, in: 0, out: 4 };
+    await rejection(apply(stacked(), "clip.copy", { clip: "c_a", track: "t_a", start: 20 }));
+    await rejection(apply(base(), "clip.copy", { content }));
+    await rejection(apply(base(), "clip.copy", { content: { ...content, out: 12 }, track: "t_v" }));
+    await rejection(apply(base(), "clip.copy", { content: { ...content, asset: "assets/logo.png" }, track: "t_a" }));
+    await rejection(apply(base(), "clip.copy", { content: { ...content, type: "hyperframes", asset: undefined, in: undefined, out: undefined, duration: 2, props: {} }, track: "t_v" }));
+    expect((await rejection(apply(base(), "clip.copy", { content: { ...content, asset: "assets/gone.mp4" }, track: "t_v" }))).code).toBe(ErrorCode.AssetNotFound);
+    await rejection(apply(stacked(), "clip.copy", {}));
+    await rejection(apply(stacked(), "clip.copy", { clip: "c_a", content, track: "t_v" }));
+  });
+});
+
 describe("cut (ripple)", () => {
   it("removes a range on every clip track: trims, splits, drops and shifts", async () => {
     let t = base();
@@ -1352,7 +1422,9 @@ function randomRequest(rand: ReturnType<typeof prng>, timeline: Timeline): { nam
   const markers = timeline.markers ?? [];
   const markerRef = () => (markers.length > 0 ? (rand.chance(0.5) ? rand.pick(markers).id : rand.pick(markers).label) : "m_none");
   const label = () => rand.pick(["hook", "intro", "cta", "beat", "Hook"]);
-  switch (rand.int(14)) {
+  switch (rand.int(15)) {
+    case 14:
+      return { name: "clip.copy", args: { clip: clipId(), ...(rand.chance(0.7) ? { start: time() } : {}), ...(rand.chance(0.3) ? { track: clipTrackId() } : {}), ...(rand.chance(0.4) ? { ripple: true } : {}) } };
     case 0:
       return { name: "track.add", args: { kind: rand.pick(["video", "audio", "subtitles"] as const), follows: clipTrackId(), ...(rand.chance(0.3) ? { index: rand.int(tracks.length + 1) } : {}) } };
     case 1:

@@ -64,6 +64,8 @@ mutations print the new revision):
            [--gain dB] [--muted] [--audio-fade-in ms] [--audio-fade-out ms] [--x px] [--y px] [--scale k]
            [--opacity 0-1] [--script-ref ref] [--ripple [--ripple-track <track>…]] [--snap] [--snap-window s]
   clip move <clip> [--start s] [--track <track>]
+  clip copy <clip> [--start s] [--track <track>] [--ripple [--ripple-track <track>…]]
+                               A second one with everything set on it; default place: right after the original
   clip trim <clip> [--in s | --start s] [--out s | --end s] [--ripple [--ripple-track <track>…]]
            [--no-snap] [--snap-window s]
   clip split <clip> --at s
@@ -151,7 +153,7 @@ mutations print the new revision):
                                final of that one frame per variant, unless its whole final is cached); over 5 minutes
                                estimated it is refused until --yes, which you pass only once the person agreed. Prints
                                the clip set command that keeps each variant's props. Changes nothing
-  clip set <clip> [--speed x] [--gain dB] [--muted | --unmuted] [--audio-fade-in ms] [--audio-fade-out ms]
+  clip set <clip> [--speed x [--ripple [--ripple-track <track>…]]] [--gain dB] [--muted | --unmuted] [--audio-fade-in ms] [--audio-fade-out ms]
            [--x px] [--y px] [--scale k] [--opacity 0-1] [--props json] [--elements json | --clear-elements]
            [--voice | --voice-preset name | --audio-effects json | --clear-audio-effects]
            [--script-ref ref | --clear-script-ref]
@@ -412,7 +414,7 @@ mutations print the new revision):
   cut and clip trim move edges on media with audio into the nearest pause (±0.5 s, or frameshell.json
   editing.snapWindow; --snap-window 0.5-10 overrides); the output lists requested vs applied times.
   --no-snap uses the exact times. clip add snaps media in/out only with --snap.
-  --snap-to beat|bar|marker (clip add, clip move, clip trim, clip split, clip key, transition, marker add and set, cut)
+  --snap-to beat|bar|marker (clip add, clip move, clip copy, clip trim, clip split, clip key, transition, marker add and set, cut)
   moves each time of the command to the nearest beat, bar start or marker (within 1 s) first; a cut or clip trim
   then lands exactly (no pause snapping, so --snap-window is refused with it). beat and bar are refused without a
   tempo, and on a LOW confidence grid (check beats show, correct edits in the beats file or measure again with --bpm).
@@ -427,7 +429,7 @@ mutations print the new revision):
   hides cues in that range (repeatable). Preview and export look the same.
   Negative values need =, e.g. --gain=-6.
   Times on the timeline clock (--at, --from, --to of cut, marker, transition, clip split and clip key; --start and
-  --end of clip add, clip move and clip trim; --from and --to of captions set and direct; --time of multicam
+  --end of clip add, clip move, clip copy and clip trim; --from and --to of captions set and direct; --time of multicam
   reframe; --at, --from, --to of sound place and sound music's --at, --sections and --accents) are seconds or a
   marker id or label, with an optional offset:
   --at hook, --at hook+0.5, --from intro --to outro-1. The daemon turns the name into seconds before the change
@@ -664,6 +666,7 @@ const ALLOWED: Record<string, string[]> = {
   "track remove": ["force"],
   "clip add": ["type", "source", "start", "in", "out", "duration", "speed", "gain", "muted", "audio-fade-in", "audio-fade-out", "x", "y", "scale", "opacity", "props", "script-ref", "ripple", "ripple-track", "snap", "snap-window", "snap-to"],
   "clip move": ["start", "track", "snap-to"],
+  "clip copy": ["start", "track", "ripple", "ripple-track", "snap-to"],
   "clip trim": ["in", "out", "start", "end", "ripple", "ripple-track", "no-snap", "snap-window", "snap-to"],
   "clip split": ["at", "snap-to"],
   "clip remove": [],
@@ -678,6 +681,8 @@ const ALLOWED: Record<string, string[]> = {
   "clip compare": ["look", "at", "out", "tile-width", "format", "final", "yes"],
   "clip set": [
     "speed",
+    "ripple",
+    "ripple-track",
     "gain",
     "muted",
     "unmuted",
@@ -776,6 +781,7 @@ const ARITY: Record<string, [number, number]> = {
   "track remove": [1, 1],
   "clip add": [1, 2],
   "clip move": [1, 1],
+  "clip copy": [1, 1],
   "clip trim": [1, 1],
   "clip split": [1, 1],
   "clip remove": [1, 1],
@@ -1164,6 +1170,11 @@ export function parseTimelineCommand(positionals: string[], values: Values): Tim
       if ((tracks?.length ?? 0) > 1) throw new UsageError("--track: clip move takes one track.");
       Object.assign(params, { clip: args[0], start: when("start"), track: tracks?.[0], ...snapTo() });
       break;
+    case "clip copy":
+      method = "clip.copy";
+      if ((tracks?.length ?? 0) > 1) throw new UsageError("--track: clip copy takes one track.");
+      Object.assign(params, { clip: args[0], start: when("start"), track: tracks?.[0], ...ripple(), ...snapTo() });
+      break;
     case "clip trim":
       method = "clip.trim";
       Object.assign(params, { clip: args[0], in: num("in"), out: num("out"), start: when("start"), end: when("end"), ...snap(), ...ripple(), ...snapTo() });
@@ -1327,6 +1338,7 @@ export function parseTimelineCommand(positionals: string[], values: Values): Tim
       Object.assign(params, {
         clip: args[0],
         speed: num("speed"),
+        ...ripple(),
         gain: num("gain"),
         muted: values["muted"] === true ? true : values["unmuted"] === true ? false : undefined,
         audioFadeInMs: num("audio-fade-in"),

@@ -148,6 +148,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - A media file opened from Files offers "Add to timeline" in its tab.
 
+- Copy, cut, paste and duplicate clips: Ctrl/Cmd+C, X, V and D, the clip menu, the toolbar and "Paste clip here" on an
+  empty lane. A copy keeps everything set on the clip, and never covers another one: it goes to a free track when there
+  is no room. New operation `clip.copy` (protocol 200), `frameshell clip copy` in the CLI.
+
+- Text button over the timeline: a title, a name and role, or one big word over the picture at the playhead, made from
+  the HyperFrames templates with the project's colours and fonts. The clip settings of any HyperFrames clip have a field
+  for each of its texts.
+
+- Clip speed in the app: the clip settings have a speed field and 0.5×, 1×, 1.5× and 2× buttons for video and audio
+  clips. Later clips of the track follow the clip's end. `clip.set` with `speed` takes `ripple` and `rippleTracks` for it.
+
 ### Changed
 
 - Website: the landing page's demo is now one chat that improves the same video step by step (cut, cameras, title and

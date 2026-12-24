@@ -2596,6 +2596,7 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
     },
     "clip.add": (params, caller) => operate("clip.add", params, caller),
     "clip.move": (params, caller) => operate("clip.move", params, caller),
+    "clip.copy": (params, caller) => operate("clip.copy", params, caller),
     "clip.trim": (params, caller) => operate("clip.trim", params, caller),
     "clip.split": (params, caller) => operate("clip.split", params, caller),
     "clip.remove": (params, caller) => operate("clip.remove", params, caller),

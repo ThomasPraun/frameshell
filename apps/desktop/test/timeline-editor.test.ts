@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { startDaemon } from "@frameshell/core";
 import { type DaemonConnection, ErrorCode, connectToDaemon } from "@frameshell/protocol";
-import { CREATED_CLIP, EDIT_BURST_GAP_MAX_MS, type TimelineEdit } from "../src/shared/api.js";
+import { CREATED_CLIP, CREATED_TRACK, EDIT_BURST_GAP_MAX_MS, type TimelineEdit } from "../src/shared/api.js";
 import { TimelineEditor, editLabel } from "../src/main/timeline-editor.js";
 
 // Seam under test: main's timeline editor (what the renderer's edits and undo/redo keys reach),
@@ -465,6 +465,19 @@ describe("TimelineEditor gesture bursts (#119)", () => {
     await editor.apply("/p", "main", [edit("clip.move", "c_a"), edit("clip.move", CREATED_CLIP)]);
     await editor.apply("/p", "main", [edit("clip.split", "c_a"), edit("clip.move", CREATED_CLIP)]);
     expect(sentClips).toEqual([CREATED_CLIP, "c_a", CREATED_CLIP, "c_a", "c_new"]);
+  });
+
+  it("puts pasted clips on the track the same call just made, the latest one", async () => {
+    const tracks: unknown[] = [];
+    let made = 0;
+    const request = vi.fn(async (method: string, params: unknown) => {
+      if (method === "clip.copy") tracks.push((params as { track: string }).track);
+      return { operation: { id: "op", tx: "tx" }, changes: { added: method === "track.add" ? [`t_${++made}`] : [] } };
+    });
+    const paste = { op: "clip.copy", args: { clip: "c_a", track: CREATED_TRACK } } as TimelineEdit;
+    const add = { op: "track.add", args: { kind: "video" } } as TimelineEdit;
+    await new TimelineEditor(request as never).apply("/p", "main", [add, paste, paste, add, paste]);
+    expect(tracks).toEqual(["t_1", "t_1", "t_2"]);
   });
 
   it("rejects $created after a split that reported no new clip, sending nothing further", async () => {
