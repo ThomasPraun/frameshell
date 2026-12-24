@@ -1,4 +1,4 @@
-import { ErrorCode, McpError, type Resource, type ResourceTemplate } from "@modelcontextprotocol/sdk/types.js";
+import { ProtocolError, ProtocolErrorCode, type Resource, type ResourceTemplateType } from "@modelcontextprotocol/server";
 
 /** URI of the skill's entry point, `SKILL.md`. Its other files are `frameshell://skill/<path>`, the path its links use. */
 export const SKILL_URI = "frameshell://skill";
@@ -38,19 +38,19 @@ export class SkillResources {
   }
 
   /** The template of skill files, for clients that address one not listed. */
-  templates(): ResourceTemplate[] {
+  templates(): ResourceTemplateType[] {
     if (!this.available) return [];
     return [{ uriTemplate: SKILL_FILE_TEMPLATE, name: "skill file", description: "A file of the Frameshell skill, by the path its links use (`reference/cli.md`).", mimeType: MARKDOWN_MIME }];
   }
 
-  /** Markdown of `uri`, or null when `uri` is not under {@link SKILL_URI}. Throws {@link McpError} for an unknown skill file. */
+  /** Markdown of `uri`, or null when `uri` is not under {@link SKILL_URI}. Throws {@link ProtocolError} for an unknown skill file. */
   read(uri: string): { uri: string; mimeType: string; text: string } | null {
     if (uri !== SKILL_URI && !uri.startsWith(`${SKILL_URI}/`)) return null;
     const file = uri === SKILL_URI ? ENTRY : safeDecode(uri.slice(SKILL_URI.length + 1));
     const text = this.#files.get(file);
     if (text === undefined) {
       const known = this.available ? ` Files: ${[...this.#files.keys()].sort(entryFirst).join(", ")}.` : "";
-      throw new McpError(ErrorCode.InvalidParams, `No skill file ${file} (${uri}).${known} Read ${SKILL_URI} first.`);
+      throw new ProtocolError(ProtocolErrorCode.InvalidParams, `No skill file ${file} (${uri}).${known} Read ${SKILL_URI} first.`);
     }
     return { uri, mimeType: MARKDOWN_MIME, text };
   }

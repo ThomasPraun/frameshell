@@ -1,10 +1,4 @@
-import { Client } from "@modelcontextprotocol/sdk/client/index.js";
-import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
-import {
-  type CallToolResult,
-  ResourceListChangedNotificationSchema,
-  ResourceUpdatedNotificationSchema,
-} from "@modelcontextprotocol/sdk/types.js";
+import { type CallToolResult, Client, InMemoryTransport } from "@modelcontextprotocol/client";
 import { afterEach, describe, expect, it } from "vitest";
 import type { DaemonConnection } from "@frameshell/protocol";
 import { createMcpServer } from "../src/index.js";
@@ -108,8 +102,8 @@ describe("default project of an MCP server started outside any project", () => {
     const mcp = await connect("/");
     const updated: string[] = [];
     let listChanged = 0;
-    mcp.setNotificationHandler(ResourceUpdatedNotificationSchema, (note) => void updated.push(note.params.uri));
-    mcp.setNotificationHandler(ResourceListChangedNotificationSchema, () => void listChanged++);
+    mcp.setNotificationHandler("notifications/resources/updated", (note) => void updated.push(note.params.uri));
+    mcp.setNotificationHandler("notifications/resources/list_changed", () => void listChanged++);
 
     const status = await mcp.readResource({ uri: "frameshell://status" });
     expect(JSON.parse((status.contents[0] as { text: string }).text)).toEqual({ project: { dir: A } });

@@ -17,6 +17,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   2.0, Happy Wan, Happy Wan Prime, MiniMax H3, Kling 4.5 Preview and Seedance 2.5 from a prompt, reference files or a
   first and last frame, with your own key (`HIGGSFIELD_API_KEY`) and API balance. Prices come from the service at each
   ask, which also says when a reference video can raise the bill.
+- MCP server on protocol 2026-07-28, next to the earlier revisions (ADR 0053, protocol 199):
+  - Skills: clients with the MCP skills extension (Claude Code 2.1.331 or later) load the Frameshell skill and one per
+    kind of work (`make-reel`, `multicam`, `motion-film`, `edit-by-transcript` and six more) from the server.
+  - Tasks: `render`, `transcribe`, `analyze`, `review` and other long tools run in the background with progress in
+    clients that have MCP tasks. Canceling an export's task stops the export.
+  - Questions: the server asks the person, in clients that show forms, before it trusts or installs a plugin or
+    removes a download, and when a run costs money or leaves the machine.
+  - Every tool says whether it only reads, may destroy something or reaches the internet, and the server instructions
+    start with the skill and how to work.
+- `job cancel` (`job_cancel`) also cancels exports.
 
 - Voice presets (#746): `clip set --voice-preset clear|podcast|noisy-room` writes a named voice chain (a phone or
   laptop voice made easier to follow, a denser steady podcast voice, twice the noise reduction for a noisy room) as
@@ -129,6 +139,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- MCP clients that declare forms but answer none (unattended runs) can no longer trust plugins, install them or remove
+  downloads through MCP (ADR 0053): do it in the app or with the CLI.
 - Website: a new section shows, with an animated demo each, what recent versions added: colour looks, shooting with a
   teleprompter, formats, music, titles and transitions, brand capture, voiceover, reference videos and hand-off to other
   editors, each linked to its guide. The demos already on the page build themselves as they scroll in, and shared links
