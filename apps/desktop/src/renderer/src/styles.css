@@ -1197,7 +1197,7 @@ code {
 .preview-stage {
   flex: 1;
   /* #745: an open inspector never squeezes the picture below about half the panel; the inspector scrolls. */
-  min-height: 45%;
+  min-height: 50%;
   display: grid;
   place-items: center;
   padding: 14px;
@@ -3364,9 +3364,48 @@ button.track-head:focus-visible {
   overflow: clip;
 }
 
-/* #745: a narrow preview (default layout at 1280 px, inspector open) keeps Play: buttons on their own row, the
-   frame tools under them, the notice last. The panel title gives way to the timecode and duration. */
-@container preview (max-width: 760px) {
+.preview-main {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+/* A wide preview: the settings of the selection stand in a column beside the picture, whose size then never changes
+   with what is selected. */
+@container preview (min-width: 860px) {
+  .preview-main {
+    display: grid;
+    grid-template: minmax(0, 1fr) auto / minmax(0, 1fr) clamp(280px, 26cqw, 360px);
+  }
+
+  .preview-main > .preview-stage {
+    min-height: 0;
+  }
+
+  .preview-main > .clip-inspector {
+    grid-column: 2;
+    grid-row: 1 / -1;
+    max-height: none;
+    align-content: flex-start;
+    padding: 10px 12px;
+    border-top: 0;
+    border-left: 1px solid var(--line-soft);
+  }
+
+  .preview-main > .clip-inspector > .clip-inspector-group {
+    flex-basis: 100%;
+  }
+
+  .preview-main > .preview-transport {
+    grid-column: 1;
+    grid-row: 2;
+  }
+}
+
+/* #745: a narrow transport (default layout at 1280 px, inspector open) keeps Play: buttons on their own row, the
+   frame tools under them, the notice last. Beside the settings column it is narrow in a wider panel too. */
+@container preview (max-width: 760px) or ((min-width: 860px) and (max-width: 1080px)) {
   .preview-body .preview-transport {
     height: auto;
     min-height: 32px;
@@ -3443,7 +3482,7 @@ button.track-head:focus-visible {
 }
 
 .preview-body:fullscreen > .panel-header,
-.preview-body:fullscreen > .clip-inspector {
+.preview-body:fullscreen .clip-inspector {
   display: none;
 }
 

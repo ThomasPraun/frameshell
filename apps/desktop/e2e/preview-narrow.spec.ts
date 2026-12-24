@@ -44,6 +44,9 @@ test.beforeAll(async () => {
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.setSize(1280, 720));
   await expect(page.getByTestId("preview-frame")).toBeVisible();
   await waitForIngest(page, PLAIN);
+  // An open file takes its half of the row: that is when the preview is narrow.
+  await page.locator(".tree-row", { hasText: "frameshell.json" }).click();
+  await expect(page.locator(".panel.editor")).toBeVisible();
 });
 
 test.afterAll(async () => {
@@ -128,4 +131,19 @@ test("selecting a clip keeps the picture about half the panel; the inspector scr
   // stay inside it.
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.setSize(1180, 720));
   await expect.poll(sideways).toEqual([]);
+});
+
+test("with no file open the preview takes the row, and the clip settings stand beside a picture that keeps its size", async () => {
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.setSize(1440, 900));
+  await page.locator(".panel.editor").getByRole("button", { name: /close/i }).first().click();
+  await expect(page.locator(".panel.editor")).toBeHidden();
+  const stage = page.locator(".preview-stage");
+  const inspector = page.locator(".clip-inspector");
+  await expect(inspector).toContainText("plain.mp4");
+  const [picture, settings] = [await laidOutBox(stage), await laidOutBox(inspector)];
+  expect(settings.x).toBeGreaterThanOrEqual(picture.x + picture.width - 1);
+  expect(await sideways()).toEqual([]);
+  await page.locator(".timeline-scroller").press("Escape");
+  await expect(inspector).not.toContainText("plain.mp4");
+  expect(await laidOutBox(stage)).toEqual(picture);
 });

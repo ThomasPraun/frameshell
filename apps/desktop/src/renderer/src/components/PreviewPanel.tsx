@@ -284,82 +284,84 @@ export function PreviewPanel({
           </>
         )}
       </PanelHeader>
-      <div className="preview-stage">
-        <div
-          ref={frameBox}
-          className="preview-frame"
-          style={{ "--frame-aspect": aspect } as CSSProperties}
-          data-testid="preview-frame"
-          data-playing={playing || undefined}
-          data-format={shown.id}
-          data-variant={variant || undefined}
-          role="img"
-          aria-label={empty ? t.preview.emptyMonitor : still ? t.preview.pictureMonitor : t.preview.monitorAt(formatTimecode(time, fps))}
-          onContextMenu={(event) => {
-            const picked = still ? pickedCutout(selection.get()) : null;
-            openAskMenu(
-              event,
-              picked
-                ? [{ label: t.preview.cutOut, run: () => void cutOut(picked).catch((error: Error) => setNotice(error.message)) }]
-                : still || empty
-                  ? []
-                  : [{ label: t.preview.imageFromFrame, shortcut: FRAME_IMAGE_SHORTCUT, run: () => void imageFromFrame().catch((error: Error) => setNotice(error.message)) }],
-            );
-          }}
-        >
-          {empty && <p className="preview-caption">{still ? t.preview.emptyPicture : t.preview.emptyCaption}</p>}
-          {program && <Placeholder program={program} frame={frame} output={shownFrame} />}
-          {/* A generated clip still rendering plays its composition live, above the canvas (ADR 0010). */}
-          <LivePreview
-            target={live}
-            timeline={view?.timeline ?? null}
-            time={time}
-            fps={fps}
-            resolution={resolution}
-            hidden={live !== null && mode.held?.clip === live.clip}
-            onLive={setLiveClip}
-          />
-          {program && <RenderSlates program={program} frame={frame} live={mode.held?.clip ?? liveClip?.clip ?? null} />}
-          {program && <LetterboxBars program={program} output={shownFrame} />}
-          {/* Subtitles read over every picture, the render slates and the letterbox bars. Neither takes a click. */}
-          <SubtitleOverlay size={canvasSize} frame={frame} format={shown} mediaUrl={project.mediaUrl} />
-          {safeZone.on && !empty && <SafeZoneOverlay platform={safePlatform} frame={shownFrame} />}
-          {program && !playing && !editing && <Handles program={program} frame={frame} frameRef={frameBox} alphaAt={alphaAt} format={variant ? shown : null} />}
-          {program && editing && view && !playing && !variant && !pickTool && (
-            <ElementLayer program={program} frame={frame} timeline={view.timeline} clip={mode.clip!} elements={elements} onNotice={setNotice} />
-          )}
-          <PickLayer active={pickTool && !empty && !variant} fps={fps} frame={frame} program={program} timeline={view?.timeline ?? null} alphaAt={alphaAt} photos={still} />
+      <div className="preview-main">
+        <div className="preview-stage">
+          <div
+            ref={frameBox}
+            className="preview-frame"
+            style={{ "--frame-aspect": aspect } as CSSProperties}
+            data-testid="preview-frame"
+            data-playing={playing || undefined}
+            data-format={shown.id}
+            data-variant={variant || undefined}
+            role="img"
+            aria-label={empty ? t.preview.emptyMonitor : still ? t.preview.pictureMonitor : t.preview.monitorAt(formatTimecode(time, fps))}
+            onContextMenu={(event) => {
+              const picked = still ? pickedCutout(selection.get()) : null;
+              openAskMenu(
+                event,
+                picked
+                  ? [{ label: t.preview.cutOut, run: () => void cutOut(picked).catch((error: Error) => setNotice(error.message)) }]
+                  : still || empty
+                    ? []
+                    : [{ label: t.preview.imageFromFrame, shortcut: FRAME_IMAGE_SHORTCUT, run: () => void imageFromFrame().catch((error: Error) => setNotice(error.message)) }],
+              );
+            }}
+          >
+            {empty && <p className="preview-caption">{still ? t.preview.emptyPicture : t.preview.emptyCaption}</p>}
+            {program && <Placeholder program={program} frame={frame} output={shownFrame} />}
+            {/* A generated clip still rendering plays its composition live, above the canvas (ADR 0010). */}
+            <LivePreview
+              target={live}
+              timeline={view?.timeline ?? null}
+              time={time}
+              fps={fps}
+              resolution={resolution}
+              hidden={live !== null && mode.held?.clip === live.clip}
+              onLive={setLiveClip}
+            />
+            {program && <RenderSlates program={program} frame={frame} live={mode.held?.clip ?? liveClip?.clip ?? null} />}
+            {program && <LetterboxBars program={program} output={shownFrame} />}
+            {/* Subtitles read over every picture, the render slates and the letterbox bars. Neither takes a click. */}
+            <SubtitleOverlay size={canvasSize} frame={frame} format={shown} mediaUrl={project.mediaUrl} />
+            {safeZone.on && !empty && <SafeZoneOverlay platform={safePlatform} frame={shownFrame} />}
+            {program && !playing && !editing && <Handles program={program} frame={frame} frameRef={frameBox} alphaAt={alphaAt} format={variant ? shown : null} />}
+            {program && editing && view && !playing && !variant && !pickTool && (
+              <ElementLayer program={program} frame={frame} timeline={view.timeline} clip={mode.clip!} elements={elements} onNotice={setNotice} />
+            )}
+            <PickLayer active={pickTool && !empty && !variant} fps={fps} frame={frame} program={program} timeline={view?.timeline ?? null} alphaAt={alphaAt} photos={still} />
+          </div>
         </div>
+        <Inspector
+          format={variant ? shown.id : null}
+          fillOf={
+            variant && program
+              ? (clip) => {
+                  const box = layerBox(program, frame, clip, shown);
+                  return box?.covered ? box.placement : null;
+                }
+              : null
+          }
+        />
+        <TransportBar
+          still={still}
+          playing={playing}
+          disabled={frames === 0}
+          notice={notice}
+          pickTool={pickTool && !variant}
+          onPickTool={togglePick}
+          formats={still ? [] : formats}
+          format={shown.id}
+          onFormat={(id) => {
+            setPickTool(false);
+            setFormatId(id);
+          }}
+          safeZone={still ? null : safeZone}
+          safePlatform={safePlatform}
+          onSafeZone={setSafeZone}
+          onNotice={setNotice}
+        />
       </div>
-      <Inspector
-        format={variant ? shown.id : null}
-        fillOf={
-          variant && program
-            ? (clip) => {
-                const box = layerBox(program, frame, clip, shown);
-                return box?.covered ? box.placement : null;
-              }
-            : null
-        }
-      />
-      <TransportBar
-        still={still}
-        playing={playing}
-        disabled={frames === 0}
-        notice={notice}
-        pickTool={pickTool && !variant}
-        onPickTool={togglePick}
-        formats={still ? [] : formats}
-        format={shown.id}
-        onFormat={(id) => {
-          setPickTool(false);
-          setFormatId(id);
-        }}
-        safeZone={still ? null : safeZone}
-        safePlatform={safePlatform}
-        onSafeZone={setSafeZone}
-        onNotice={setNotice}
-      />
     </div>
   );
 }

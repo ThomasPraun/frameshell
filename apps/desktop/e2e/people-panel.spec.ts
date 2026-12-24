@@ -81,7 +81,7 @@ test.beforeAll(async () => {
   timeline.groups = [{ id: "g_talk", angles: [{ id: "cam", name: "Ben", asset: ASSET, offset: 0, speaker: "s2" }] }];
   writeFileSync(mainFile, JSON.stringify(timeline, null, 2));
   await expect(page.getByTestId("timeline-lanes")).toHaveAttribute("data-clips", "1");
-  await page.getByRole("button", { name: "Transcript", exact: true }).click();
+  await page.getByRole("button", { name: "Show transcript", exact: true }).click();
   await page.getByRole("tab", { name: "People" }).click();
 });
 

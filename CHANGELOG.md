@@ -259,6 +259,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   button of the preview or timeline panel, instead of only with the focus on the lanes. A plain mouse wheel over the
   lanes moves along the time when every track fits.
 
+- With no file open in the editor, the preview takes the whole row, and the clip settings stand in a column beside the
+  picture, which keeps its size whatever is selected. An open file or the transcript takes its half back.
+
 ### Fixed
 
 - A download of a managed binary or model that receives nothing for 60 s fails like an unreachable mirror (the next

@@ -507,6 +507,9 @@ export function Workspace({ project }: { project: ProjectView }) {
     onDragEnd: () => (dragBase.current = null),
   });
 
+  // With nothing open the docked editor gives its room to the preview and the clip settings beside it.
+  const editorIdle = tabs.length === 0 && !detached.has("editor") && maximized !== "editor";
+
   /** `data-panel` and the maximized class of a panel's slot. */
   const slot = (panel: WorkspacePanel) => ({
     "data-panel": panel,
@@ -549,7 +552,7 @@ export function Workspace({ project }: { project: ProjectView }) {
 
         <div className="center-column">
           <div className="center-row" ref={centerRow}>
-            <div {...slot("preview")} style={{ flexBasis: `${layout.centerSplit * 100}%` }}>
+            <div {...slot("preview")} style={{ flexBasis: editorIdle ? "100%" : `${layout.centerSplit * 100}%` }}>
               {detached.has("preview") ? (
                 <DockedElsewhere title={t.workspace.preview} onBringBack={() => setPanelDetached("preview", false)} />
               ) : (
@@ -564,18 +567,21 @@ export function Workspace({ project }: { project: ProjectView }) {
                 </div>,
                 previewWindow,
               )}
-            <Splitter
-              orientation="vertical"
-              label={t.workspace.resizePreviewEditor}
-              onDragStart={() => (dragBase.current = layout)}
-              onDrag={(offset) => {
-                const base = dragBase.current;
-                const width = centerRow.current?.clientWidth ?? 1;
-                if (base) setLayout(setCenterSplit(base, base.centerSplit + offset / width));
-              }}
-              onDragEnd={() => (dragBase.current = null)}
-            />
-            <div {...slot("editor")}>
+            {!editorIdle && (
+              <Splitter
+                orientation="vertical"
+                label={t.workspace.resizePreviewEditor}
+                onDragStart={() => (dragBase.current = layout)}
+                onDrag={(offset) => {
+                  const base = dragBase.current;
+                  const width = centerRow.current?.clientWidth ?? 1;
+                  if (base) setLayout(setCenterSplit(base, base.centerSplit + offset / width));
+                }}
+                onDragEnd={() => (dragBase.current = null)}
+              />
+            )}
+            {/* Hidden, not unmounted: the editor keeps its models. */}
+            <div {...slot("editor")} style={editorIdle ? { display: "none" } : undefined}>
               <EditorArea
                 tabs={tabs}
                 active={active}
