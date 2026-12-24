@@ -32,7 +32,7 @@ Needs Node >= 22.22 (Astro's minimum), pinned in `.node-version`.
 | `src/components/Ruler.astro` | Scroll timecode ruler (wide screens) and progress bar |
 | `src/styles/global.css` | Colour tokens, shared with the app's palette |
 
-Download links use the latest GitHub release: read at build time, refreshed in the visitor's browser, so a new release shows up without a redeploy. Asset names live in `ASSETS` in `src/site.ts`; update them if the release file names change.
+Download links use the latest GitHub release: read at build time and refreshed in the visitor's browser. Search engines, AI assistants and visitors without JavaScript only see the build-time version, so publishing a release also redeploys the site (see [Redeploy on release](#redeploy-on-release)). Asset names live in `ASSETS` in `src/site.ts`; update them if the release file names change.
 
 ## Languages
 
@@ -66,5 +66,15 @@ Live at [frameshell.pages.dev](https://frameshell.pages.dev). The project is a P
 Why the build command installs on its own: Cloudflare sees the repo's pnpm workspace and would run `pnpm install` for the whole monorepo (Electron, node-pty), which never installs this site's dependencies because `website/` is outside the workspace. `SKIP_DEPENDENCY_INSTALL` turns that step off and `npm ci` installs from this folder's lockfile.
 
 Custom domain: Custom domains, add `frameshell.dev` (and `www.frameshell.dev` redirecting to it). With the domain's DNS on Cloudflare the records are created for you.
+
+### Redeploy on release
+
+A push that touches `website/` builds the site, but the release is published after that, so the build still reads the previous version. `.github/workflows/website-redeploy.yml` calls a Pages deploy hook when a `v*` release is published. Set it up once:
+
+1. Cloudflare, the Pages project, Settings, Builds, Deploy hooks: add one named `github-release` for branch `main` and copy its URL.
+2. `gh secret set CLOUDFLARE_PAGES_DEPLOY_HOOK -R ThomasPraun/frameshell` and paste the URL. Treat it as a password: anyone who has it can start builds.
+3. Actions, Website redeploy, Run workflow: a new production deployment must appear in Cloudflare.
+
+Without the secret the workflow fails, and says so.
 
 Pull requests that touch `website/` get preview deployments automatically. `public/_headers` sets long caching for hashed assets.

@@ -9,7 +9,7 @@ The desktop app ships as a macOS DMG (arm64 and x64), a Linux AppImage and `.deb
 | Push of a tag `v<major>.<minor>.<patch>[-pre]` | yes | if the secrets exist | a **draft** GitHub release with the installers, the update files (see [Updates](#updates)) and `SHA256SUMS.txt` |
 | Actions → Release → Run workflow (`workflow_dispatch`) | yes | if the secrets exist | nothing: installers are workflow artifacts (14 days) |
 | Pull request that touches packaging files | yes | never (no secrets on PRs) | nothing |
-| **Publish** of that draft release (by hand) | no | no | the official plugins to npm (see [npm plugins](#npm-plugins)) |
+| **Publish** of that draft release (by hand) | no | no | the official plugins to npm (see [npm plugins](#npm-plugins)), and a rebuild of frameshell.dev (`website-redeploy.yml`, see `website/README.md`) |
 
 Each OS job:
 
@@ -214,7 +214,7 @@ SmartScreen can still warn on the first downloads of a newly signed release unti
 
 ## Cut a release
 
-1. On `main`, move the `[Unreleased]` entries in `CHANGELOG.md` under `## [x.y.z] - YYYY-MM-DD`, bump the version of each official plugin that changed since its last npm release (its `package.json` and `frameshell-plugin.json`), and merge that change.
+1. On `main`, move the `[Unreleased]` entries in `CHANGELOG.md` under `## [x.y.z] - YYYY-MM-DD`, bump the version of each official plugin that changed since its last npm release (its `package.json` and `frameshell-plugin.json`), set `FALLBACK_VERSION` in `website/src/site.ts` to `x.y.z`, and merge that change.
 2. Tag the merge commit and push the tag:
 
    ```sh
@@ -225,7 +225,7 @@ SmartScreen can still warn on the first downloads of a newly signed release unti
 
 3. Wait for the **Release** workflow and approve the two Windows signing requests on signpath.io (when SignPath is set up). Read each job summary: the macOS job must say *notarized*, the Windows job *signed through SignPath*. If it says *unsigned*, the secrets are missing. Delete the draft and the tag, add the secrets, and tag again.
 4. Open the draft release. Download the DMG on a Mac that has never run Frameshell and open it: the app must start with no Gatekeeper warning. `spctl --assess --type execute -vv /Applications/Frameshell.app` must print `source=Notarized Developer ID`.
-5. Edit the notes if needed, then **Publish release**. This stages the official plugins whose version is new to npm: check the `npm plugins` job, approve each staged version (`npm stage approve`, see [npm plugins](#npm-plugins)), then `npm view @frameshell/hyperframes version`.
+5. Edit the notes if needed, then **Publish release**. This stages the official plugins whose version is new to npm: check the `npm plugins` job, approve each staged version (`npm stage approve`, see [npm plugins](#npm-plugins)), then `npm view @frameshell/hyperframes version`. It also rebuilds frameshell.dev: check that the **Website redeploy** workflow passed.
 
 A broken tag can be deleted before publishing: `git push --delete origin v0.1.0 && git tag -d v0.1.0`, then delete the draft.
 
