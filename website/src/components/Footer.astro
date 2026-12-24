@@ -32,25 +32,26 @@ const t = strings(lang).footer;
 
 <style>
   .footer {
-    padding-block: 44px 52px;
-    border-top: 1px solid var(--rule);
-    font-size: 15px;
+    padding-block: 40px 48px;
+    border-top: 1px solid var(--line-soft);
+    font-size: 14px;
   }
 
   .row {
     display: flex;
     flex-wrap: wrap;
-    align-items: start;
+    align-items: center;
     justify-content: space-between;
-    gap: 24px 48px;
+    gap: 20px;
   }
 
   .brand {
     display: flex;
     align-items: center;
     gap: 9px;
-    font-size: 18px;
-    font-weight: 700;
+    font-weight: 800;
+    font-stretch: 125%;
+    font-size: 16px;
   }
 
   nav {
@@ -60,17 +61,18 @@ const t = strings(lang).footer;
   }
 
   nav a {
-    text-decoration-color: transparent;
+    color: var(--muted);
+    text-decoration: none;
   }
 
   nav a:hover {
-    text-decoration-color: currentColor;
+    color: var(--text);
   }
 
   .legal {
-    margin-top: 28px;
+    margin-top: 24px;
     margin-bottom: 0;
-    color: var(--soft);
-    font-size: 14px;
+    color: var(--faint);
+    font-size: 13px;
   }
 </style>

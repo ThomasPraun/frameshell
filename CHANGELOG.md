@@ -120,9 +120,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- Website redesign: one dark background from top to bottom, new type, and a landing that covers what 0.19 does
-  (colour, music, sound, voiceover, shoot, brand, references, variants, Premiere and Resolve hand-off), each job linked
-  to its guide. The agents page and the docs share the look, and shared links show a picture.
+- Website: a new section shows, with an animated demo each, what recent versions added: colour looks, shooting with a
+  teleprompter, formats, music, titles and transitions, brand capture, voiceover, reference videos and hand-off to other
+  editors, each linked to its guide. The demos already on the page build themselves as they scroll in, and shared links
+  show a picture.
 
 - Finished exports (#825, protocol 193):
   - `render` without `--preset` names its files by format: `--formats 16x9,9x16` writes `exports/main-16x9.mp4` and

@@ -1,33 +1,35 @@
-@import "@fontsource-variable/special-gothic/wdth.css";
-@import "@fontsource/special-gothic-condensed-one/400.css";
+@import "@fontsource-variable/archivo/wdth.css";
 @import "@fontsource-variable/jetbrains-mono/index.css";
 
 /*
- * One background for the whole page: the app's graphite. Sections never change it;
- * --sheet and --raised are its panels, for text to read or work on and for controls.
- * Track colours are the app's and mark media kinds only; --pencil only strikes cut words.
+ * Same graphite + tally amber as the app (apps/desktop/src/renderer/src/styles.css).
+ * Amber marks the playhead, focus and the primary action; track colours appear only on media.
  */
 :root {
   color-scheme: dark;
   --ink: #141517;
-  --sheet: #1d1e20;
-  --raised: #2a2b2e;
+  --panel: #1d1e20;
+  --raised: #26272a;
+  --hover: #303135;
+  --line: #34363a;
+  --line-soft: #26272b;
   --text: #e4e3dc;
-  --soft: #a9aaa5;
-  --rule: #34363a;
-  --pencil: #e0675f;
+  --muted: #a3a49f;
+  --faint: #6b6c70;
+  --tally: #e3a53c;
+  --tally-soft: rgba(227, 165, 60, 0.14);
   --video: #7092c4;
   --audio: #6fae8b;
   --sub: #b48acb;
   --gen: #66c2e0;
+  --danger: #e0675f;
 
-  --sans: "Special Gothic Variable", "Helvetica Neue", Arial, sans-serif;
-  --display: "Special Gothic Condensed One", "Arial Narrow", Arial, sans-serif;
+  --sans: "Archivo Variable", "Helvetica Neue", Arial, sans-serif;
   --mono: "JetBrains Mono Variable", Menlo, Consolas, monospace;
 
-  --gutter: clamp(18px, 4vw, 48px);
+  --gutter: clamp(16px, 4vw, 48px);
   --max: 1240px;
-  --section: clamp(52px, 6.4vw, 92px);
+  --ease: cubic-bezier(0.2, 0.7, 0.1, 1);
 }
 
 *,
@@ -38,7 +40,6 @@
 
 html {
   scroll-behavior: smooth;
-  scroll-padding-top: 80px;
   -webkit-text-size-adjust: 100%;
 }
 
@@ -46,28 +47,24 @@ body {
   margin: 0;
   background: var(--ink);
   color: var(--text);
-  font: 400 17px/1.55 var(--sans);
+  font: 400 17px/1.6 var(--sans);
+  font-stretch: 100%;
   -webkit-font-smoothing: antialiased;
   overflow-x: hidden;
 }
 
 a {
   color: inherit;
-  text-decoration-thickness: 1px;
-  text-underline-offset: 3px;
-}
-
-a:hover {
-  text-decoration-thickness: 2px;
 }
 
 :focus-visible {
-  outline: 3px solid currentColor;
+  outline: 2px solid var(--tally);
   outline-offset: 3px;
+  border-radius: 2px;
 }
 
 ::selection {
-  background: var(--text);
+  background: var(--tally);
   color: var(--ink);
 }
 
@@ -75,7 +72,7 @@ code,
 kbd,
 pre {
   font-family: var(--mono);
-  font-size: 0.84em;
+  font-size: 0.86em;
 }
 
 .wrap {
@@ -85,37 +82,91 @@ pre {
   padding-inline: var(--gutter);
 }
 
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* Section heading: wide Archivo, the page's one display voice. */
 .display {
   margin: 0;
-  font: 400 clamp(2.7rem, 5.4vw, 4.5rem) / 0.95 var(--display);
-  letter-spacing: -0.005em;
+  font-weight: 800;
+  font-stretch: 125%;
+  letter-spacing: -0.035em;
+  line-height: 0.95;
   text-wrap: balance;
 }
 
+/* Section headings widen into place as they scroll in, echoing the hero's load moment. */
+@supports (animation-timeline: view()) {
+  h2.display {
+    animation: widen linear both;
+    animation-timeline: view();
+    animation-range: entry 10% cover 40%;
+  }
+
+  @keyframes widen {
+    from {
+      font-stretch: 72%;
+      opacity: 0.25;
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  h2.display {
+    animation: none !important;
+  }
+}
+
 .lede {
-  max-width: 58ch;
-  margin: 0;
-  color: var(--soft);
-  font-size: 1.15rem;
-  line-height: 1.5;
+  color: var(--muted);
+  max-width: 60ch;
+  font-size: 1.12rem;
   text-wrap: pretty;
 }
 
 .btn {
   display: inline-flex;
   align-items: center;
-  height: 50px;
+  gap: 10px;
+  height: 48px;
   padding: 0 22px;
-  border-radius: 4px;
-  background: var(--text);
-  color: var(--ink);
-  font: 600 16px/1 var(--sans);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text);
+  font: 600 15px/1 var(--sans);
+  font-stretch: 110%;
   text-decoration: none;
-  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.15s, border-color 0.15s, color 0.15s;
 }
 
 .btn:hover {
-  background: #fff;
+  border-color: var(--faint);
+  background: var(--panel);
+}
+
+.btn-primary {
+  border-color: var(--tally);
+  background: var(--tally);
+  color: #1a1408;
+}
+
+.btn-primary:hover {
+  border-color: #f0b75a;
+  background: #f0b75a;
+}
+
+.btn svg {
+  width: 18px;
+  height: 18px;
+  flex: none;
 }
 
 /* Copyable shell command. */
@@ -123,33 +174,43 @@ pre {
   display: flex;
   align-items: stretch;
   max-width: 100%;
-  border-radius: 4px;
-  background: var(--raised);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--panel);
   font: 14px/1.4 var(--mono);
 }
 
 .cmd code {
   flex: 1;
   min-width: 0;
-  padding: 13px 16px;
+  padding: 12px 14px;
   overflow-x: auto;
   white-space: nowrap;
   font-size: inherit;
 }
 
+.cmd code::before {
+  content: "$ ";
+  color: var(--tally);
+}
+
 .cmd button {
   flex: none;
-  padding: 0 16px;
+  padding: 0 14px;
   border: 0;
-  border-left: 1px solid #404247;
+  border-left: 1px solid var(--line);
   background: none;
-  color: inherit;
-  font: 500 14px var(--sans);
+  color: var(--muted);
+  font: 500 13px var(--sans);
   cursor: pointer;
 }
 
 .cmd button:hover {
-  background: #36383c;
+  color: var(--text);
+}
+
+.cmd button[data-copied] {
+  color: var(--tally);
 }
 
 @media (prefers-reduced-motion: reduce) {

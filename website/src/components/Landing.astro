@@ -3,12 +3,14 @@ import Base from "../layouts/Base.astro";
 import Header from "./Header.astro";
 import Hero from "./Hero.astro";
 import Showcase from "./Showcase.astro";
-import ByHand from "./ByHand.astro";
-import Jobs from "./Jobs.astro";
-import Starts from "./Starts.astro";
+import Loop from "./Loop.astro";
+import Features from "./Features.astro";
+import Finish from "./Finish.astro";
+import Workflows from "./Workflows.astro";
 import GetStarted from "./GetStarted.astro";
 import OpenSource from "./OpenSource.astro";
 import Footer from "./Footer.astro";
+import Ruler from "./Ruler.astro";
 import { latestVersion } from "../site";
 
 const version = await latestVersion();
@@ -19,13 +21,15 @@ const version = await latestVersion();
   <main>
     <Hero version={version} />
     <Showcase />
-    <ByHand />
-    <Jobs />
-    <Starts />
+    <Loop />
+    <Features />
+    <Finish />
+    <Workflows />
     <GetStarted version={version} />
     <OpenSource />
   </main>
   <Footer />
+  <Ruler />
 </Base>
 
 <script>

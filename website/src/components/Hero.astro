@@ -1,5 +1,5 @@
 ---
-import { RELEASES } from "../site";
+import { REPO, RELEASES } from "../site";
 import { strings } from "../i18n";
 
 interface Props {
@@ -9,61 +9,168 @@ const { version } = Astro.props;
 const t = strings(Astro.currentLocale).hero;
 ---
 
-<section class="hero">
-  <div class="wrap grid">
-    <h1>{t.title}</h1>
+<section class="hero" data-marker={t.marker}>
+  <div class="wrap">
+    <h1 class="display headline">
+      {
+        t.lines.map((line) => (
+          <span class="trim">
+            <span>{line}</span>
+          </span>
+        ))
+      }
+    </h1>
+
     <div class="intro">
       <p class="lede">{t.lede}</p>
       <div class="actions">
-        <a class="btn" href={RELEASES} data-download><span data-download-label>{t.download}</span></a>
-        <a href="#start">{t.otherDownloads}</a>
+        <a class="btn btn-primary" href={RELEASES} data-download>
+          <svg viewBox="0 0 20 20" aria-hidden="true"
+            ><path
+              d="M10 3v10m0 0-4-4m4 4 4-4M4 16h12"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.8"
+              stroke-linecap="round"
+              stroke-linejoin="round"></path></svg
+          >
+          <span data-download-label>{t.download}</span>
+        </a>
+        <a class="btn" href={REPO}>{t.source}</a>
       </div>
-      <p class="meta">{t.platforms} <span data-version>v{version}</span></p>
+      <p class="meta">
+        <span data-version>v{version}</span> {t.platforms}{" "}
+        <a href={`${REPO}/blob/main/LICENSE`}>Apache 2.0</a>.
+        {" "}<a href="#start">{t.otherDownloads}</a>
+      </p>
     </div>
   </div>
 </section>
 
 <style>
   .hero {
-    padding-block: clamp(28px, 4.5vw, 60px) clamp(36px, 4.5vw, 60px);
+    padding-top: clamp(48px, 9vh, 110px);
   }
 
-  .grid {
+  .headline {
+    font-size: clamp(3.4rem, 12.5vw, 11.5rem);
+    line-height: 0.88;
+  }
+
+  /* "para video." is about 20% wider than "for video."; keep it on one line. */
+  .headline:lang(es) {
+    font-size: clamp(3.1rem, 11.4vw, 10.5rem);
+  }
+
+  /*
+   * Load moment: each line opens like a clip trimmed out from its in-point, the amber handle
+   * leading, while the type widens from condensed to wide.
+   */
+  .trim {
+    position: relative;
+    display: block;
+    width: fit-content;
+  }
+
+  .trim > span {
+    display: block;
+    padding-bottom: 0.06em;
+    animation:
+      trim-open 1.1s var(--ease) both,
+      stretch 1.3s var(--ease) both;
+  }
+
+  .trim::after {
+    content: "";
+    position: absolute;
+    top: 0.08em;
+    bottom: 0.06em;
+    left: 0;
+    width: 0.09em;
+    border-radius: 0.03em;
+    background: var(--tally);
+    animation: handle 1.1s var(--ease) both;
+  }
+
+  .trim:nth-child(2) > span,
+  .trim:nth-child(2)::after {
+    animation-delay: 0.22s;
+  }
+
+  @keyframes trim-open {
+    from {
+      clip-path: inset(0 100% 0 0);
+    }
+    to {
+      clip-path: inset(0 -0.2em 0 0);
+    }
+  }
+
+  @keyframes stretch {
+    from {
+      font-stretch: 70%;
+    }
+  }
+
+  @keyframes handle {
+    0% {
+      left: 0;
+      opacity: 1;
+    }
+    80% {
+      opacity: 1;
+    }
+    100% {
+      left: calc(100% + 0.08em);
+      opacity: 0;
+    }
+  }
+
+  .intro {
     display: grid;
-    grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr) auto;
     align-items: end;
-    gap: 28px clamp(32px, 5vw, 72px);
+    gap: 20px 48px;
+    margin-top: clamp(28px, 4vw, 48px);
   }
 
-  h1 {
+  .lede {
     margin: 0;
-    font: 400 clamp(4rem, 11vw, 9.4rem) / 0.84 var(--display);
-    letter-spacing: -0.012em;
-    text-wrap: balance;
-  }
-
-  /* The Spanish title is longer: this size keeps it on two lines beside the intro. */
-  h1:lang(es) {
-    font-size: clamp(3.9rem, 10vw, 8.2rem);
+    grid-column: 1;
   }
 
   .actions {
+    grid-column: 2;
+    grid-row: 1 / span 2;
     display: flex;
     flex-wrap: wrap;
-    align-items: center;
-    gap: 14px 22px;
-    margin: 24px 0 14px;
+    gap: 12px;
   }
 
   .meta {
+    grid-column: 1;
     margin: 0;
-    color: var(--soft);
-    font-size: 15px;
+    color: var(--faint);
+    font-size: 14px;
+  }
+
+  .meta a {
+    color: var(--muted);
+    text-underline-offset: 3px;
+  }
+
+  .meta a + a {
+    margin-left: 10px;
   }
 
   @media (max-width: 900px) {
-    .grid {
+    .intro {
       grid-template-columns: minmax(0, 1fr);
+    }
+
+    .actions {
+      grid-column: 1;
+      grid-row: auto;
     }
   }
 </style>

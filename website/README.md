@@ -21,18 +21,14 @@ Needs Node >= 22.22 (Astro's minimum), pinned in `.node-version`.
 | `src/components/DocsPage.astro`, `src/docs.ts` | Docs section (`/docs/`, `/es/docs/`): index of cards, then one page per Markdown file with a sidebar, "On this page" and previous/next. Groups and their order are `DOC_SECTIONS` |
 | `src/content/docs/<lang>/<slug>.md` | One docs page per file and language (front matter: `title`, `description`, `section`, `order`; schema in `src/content.config.ts`). Pages link each other as `../<slug>/` |
 | `src/i18n/en.ts`, `src/i18n/es.ts` | Every visible string, one file per language |
-| `src/components/ByHand.astro`, `Jobs.astro`, `Starts.astro` | Landing sections: the three things to try (transcript, angles, history), the list of jobs set like film credits (each links to its docs page), and what a project can start from |
 | `src/components/Showcase.astro`, `src/scripts/showcase.ts` | Hero carousel (one clip, a layer per part) and the project tree it leads into |
 | `src/styles/showcase.css` | Carousel and tree styles, scoped under `.sc` |
 | `public/media/podcast.mp4`, `podcast-poster.jpg` | The clip the carousel edits (AI-generated, 9.4 s) |
-| `src/styles/global.css` | Design tokens: colours, fonts, section spacing |
+| `src/components/Finish.astro`, `src/scripts/finish.ts` | Nine animated demos (colour, shoot, formats, music, titles, brand, voiceover, reference, hand-off). The markup is each demo's finished state; the script loops it only while on screen, never with reduced motion |
+| `public/media/look-*.jpg` | The poster through each built-in look: `cubeText(gradeTable(...))` of `packages/schema/src/grade.ts` applied with ffmpeg `lut3d`. Render them again when `GRADE_LOOKS` changes |
 | `public/og.png` | Picture shown when a link to the site is shared (1200 × 630) |
-
-## Design
-
-The whole page keeps one background, the app's graphite (`--ink`); sections never change it. Slightly lighter panels (`--sheet`, `--raised`) hold text to read or work on, and controls. Headings are Special Gothic Condensed One, text is Special Gothic, and JetBrains Mono is for real code and keys only. Track colours (video, audio, subtitles, generated) mark media kinds, red only strikes cut words.
-
-Keep out what makes a page look generated: grids of equal cards, small uppercase or monospace labels over headings, numbers on things that are not steps, entrance animations, headings that end in a period. The landing claims only what the latest release does; check new claims against `CHANGELOG.md`.
+| `src/components/Ruler.astro` | Scroll timecode ruler (wide screens) and progress bar |
+| `src/styles/global.css` | Colour tokens, shared with the app's palette |
 
 Download links use the latest GitHub release: read at build time, refreshed in the visitor's browser, so a new release shows up without a redeploy. Asset names live in `ASSETS` in `src/site.ts`; update them if the release file names change.
 

@@ -1,76 +1,130 @@
 ---
 import { REPO } from "../site";
-import { strings, pathFor, type Lang } from "../i18n";
+import { strings } from "../i18n";
 
-const lang = (Astro.currentLocale ?? "en") as Lang;
-const all = strings(lang);
-const t = all.oss;
+const t = strings(Astro.currentLocale).oss;
 const links = [
-  [REPO, t.source],
-  [pathFor(lang, "docs", "cli-and-mcp"), t.cli],
+  [REPO, t.star],
   [`${REPO}/blob/main/CONTRIBUTING.md`, t.contribute],
   [`${REPO}/issues`, t.bug],
   [`${REPO}/blob/main/CHANGELOG.md`, t.changelog],
 ] as const;
 ---
 
-<section class="oss">
-  <div class="wrap grid">
-    <h2 class="display">{t.title}</h2>
-    <div class="text">
-      <p>{t.lede}</p>
-      <p>{t.mcp}</p>
-      <div class="cmd">
-        <code>claude mcp add frameshell -- frameshell mcp</code>
-        <button type="button" data-copy>{all.runtime.copy}</button>
-      </div>
-      <p>{t.alpha}</p>
-      <ul>
-        {
-          links.map(([href, label]) => (
-            <li>
-              <a href={href}>{label}</a>
-            </li>
-          ))
-        }
-      </ul>
+<section class="oss" data-marker={t.marker}>
+  <div class="wrap">
+    <div class="head">
+      <h2 class="display" set:html={t.title} />
+      <p class="lede">{t.lede}</p>
     </div>
+    <ul class="links">
+      {
+        links.map(([href, [title, body]]) => (
+          <li>
+            <a href={href}>
+              <strong>{title}</strong>
+              <span>{body}</span>
+            </a>
+          </li>
+        ))
+      }
+    </ul>
   </div>
 </section>
 
 <style>
   .oss {
-    padding-block: var(--section);
+    padding-block: clamp(64px, 10vw, 140px);
+    border-top: 1px solid var(--line-soft);
+    background:
+      repeating-linear-gradient(90deg, transparent 0 79px, var(--line-soft) 79px 80px) top / 100% 14px no-repeat,
+      var(--ink);
   }
 
-  .grid {
+  .head {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
-    gap: 28px clamp(32px, 5vw, 72px);
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+    align-items: end;
+    gap: 24px 64px;
   }
 
-  p {
-    max-width: 62ch;
-    margin: 0 0 16px;
+  h2 {
+    font-size: clamp(2.3rem, 6vw, 5rem);
   }
 
-  .cmd {
-    margin-bottom: 24px;
+  .lede {
+    margin: 0;
   }
 
-  ul {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px 24px;
-    margin: 24px 0 0;
+  .links {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    margin: clamp(40px, 6vw, 72px) 0 0;
     padding: 0;
     list-style: none;
-    font-weight: 600;
+    border-top: 1px solid var(--line);
   }
 
-  @media (max-width: 820px) {
-    .grid {
+  .links li + li {
+    border-left: 1px solid var(--line);
+  }
+
+  .links a {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    height: 100%;
+    padding: 22px 22px 26px;
+    text-decoration: none;
+    transition: background-color 0.2s;
+  }
+
+  .links a:hover {
+    background: var(--panel);
+  }
+
+  .links a:hover strong {
+    color: var(--tally);
+  }
+
+  strong {
+    font-size: 1.15rem;
+    font-weight: 700;
+    font-stretch: 112%;
+    transition: color 0.2s;
+  }
+
+  .links span {
+    color: var(--muted);
+    font-size: 15px;
+  }
+
+  @media (max-width: 900px) {
+    .head {
       grid-template-columns: minmax(0, 1fr);
+    }
+
+    .links {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .links li:nth-child(3) {
+      border-left: 0;
+    }
+
+    .links li:nth-child(n + 3) {
+      border-top: 1px solid var(--line);
+    }
+  }
+
+  @media (max-width: 520px) {
+    .links {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .links li + li {
+      border-left: 0;
+      border-top: 1px solid var(--line);
     }
   }
 </style>
