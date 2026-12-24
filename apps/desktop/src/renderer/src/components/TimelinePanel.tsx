@@ -32,7 +32,7 @@ import { diffCounts, labelText, undoneTitle } from "../history/model.js";
 import { editsText, handleTimelineHistory } from "../history-commands.js";
 import { rich, t } from "../i18n.js";
 import { isMac, panelShortcut, shortcutLabel } from "../shortcuts.js";
-import { listenEverywhere, windowOf } from "../windows.js";
+import { elementOf, listenEverywhere, windowOf } from "../windows.js";
 import { useEntryTitle, useHistoryDiff } from "../history/useHistory.js";
 import { showSide, useReview } from "../review/store.js";
 import { useProposalMarks } from "../review/useProposalMarks.js";
@@ -71,13 +71,17 @@ import {
   type EditCommand,
   type Grab,
   type SnapPoint,
+  bladeTime,
   commandEdits,
   commandOptions,
   dragEdits,
   dragPreview,
+  gapAt,
+  gapEdit,
   grabAt,
   historyShortcut,
   snapPoints,
+  splitEdit,
   withStarts,
 } from "../timeline/edit.js";
 import {
@@ -143,6 +147,8 @@ import { uiLink } from "../ui-link.js";
 import { type MenuItem, contextMenu } from "./ContextMenu.js";
 import { DetachButton } from "./DetachControls.js";
 import { PanelHeader } from "./PanelHeader.js";
+import { shortcutsDialog } from "./ShortcutsDialog.js";
+import { TimelineTools } from "./TimelineTools.js";
 import { TRANSCRIPT_SHORTCUT } from "./TranscriptView.js";
 import { showSidebarView } from "../sidebar-request.js";
 import { useIdea } from "../idea.js";
@@ -574,6 +580,7 @@ export function TimelinePanel({
           diff={marks}
           onStatus={setStatus}
           run={run}
+          onHistory={undoRedo}
           lanesOpen={lanesOpen}
           onToggleLanes={toggleLanes}
           mattes={mattes}
@@ -659,6 +666,7 @@ function TimelineCanvas({
   overlay,
   onStatus,
   run,
+  onHistory,
   lanesOpen,
   onToggleLanes,
   mattes,
@@ -672,6 +680,8 @@ function TimelineCanvas({
   onStatus: (status: Status | null) => void;
   /** The panel's call queue, shared with undo and redo. */
   run: RunCall;
+  /** Undo or redo, as their keys do. */
+  onHistory: (command: HistoryCommand) => void;
   /** Program tracks whose turn lanes are open (already in `layout`). */
   lanesOpen: ReadonlySet<string>;
   onToggleLanes: (track: string) => void;
@@ -731,6 +741,11 @@ function TimelineCanvas({
   );
   /** Edge drags ripple trim (R; Shift held at the press inverts it for that drag). */
   const [rippling, setRippling] = useState(false);
+  /** Blade tool (B): a click cuts the clip under the pointer there, instead of selecting it. */
+  const [bladeOn, setBlade] = useState(false);
+  const blade = bladeOn && !image;
+  /** Where the blade would cut, canvas px: a line over the lanes. */
+  const [bladeX, setBladeX] = useState<number | null>(null);
   /**
    * Nudges sent but not yet shown: where they put each clip, how many calls
    * are pending, and the latest revision they produced.
@@ -1132,7 +1147,21 @@ function TimelineCanvas({
     const box = scroller.current;
     if (!box) return;
     const onWheel = (event: WheelEvent) => {
-      if (!event.ctrlKey && !event.metaKey) return;
+      if (!event.ctrlKey && !event.metaKey) {
+        // Every track fits: a plain wheel, which would do nothing, moves along the time instead.
+        if (
+          event.deltaX === 0 &&
+          !event.shiftKey &&
+          box.scrollHeight <= box.clientHeight &&
+          box.scrollWidth > box.clientWidth
+        ) {
+          event.preventDefault();
+          box.scrollLeft +=
+            event.deltaY *
+            (event.deltaMode === WheelEvent.DOM_DELTA_LINE ? 16 : 1);
+        }
+        return;
+      }
       event.preventDefault();
       const scale = event.deltaMode === WheelEvent.DOM_DELTA_LINE ? 16 : 1;
       zoom(
@@ -1269,24 +1298,28 @@ function TimelineCanvas({
     return false;
   };
 
-  const onKeyDown = (event: KeyboardEvent) => {
+  /**
+   * The editing keys: true when `event` was one, now done. They work with the focus on the lanes and, unlike the keys
+   * of {@link onKeyDown}, on the preview, the toolbar or nothing at all (see the window listener below).
+   */
+  const editKey = (
+    event: Pick<
+      globalThis.KeyboardEvent,
+      "key" | "code" | "shiftKey" | "altKey" | "metaKey" | "ctrlKey"
+    >,
+  ): boolean => {
     const mod = isMac ? event.metaKey : event.ctrlKey;
     const frames = event.shiftKey ? 10 : 1;
-    // Undo and redo keys bubble on to the panel-wide handler in TimelinePanel.
-    if (mod && !event.altKey) {
-      const key = event.key.toLowerCase();
-      if (key === "k") command({ kind: "split" });
-      else if (key === "a" && !event.shiftKey) selectAllClips();
-      else return;
-    } else if (event.metaKey || event.ctrlKey || event.altKey) {
-      return;
-    } else if (event.key === "=" || event.key === "+") zoom(ZOOM_STEP);
-    else if (event.key === "-") zoom(1 / ZOOM_STEP);
-    else if (event.key === "0") fit();
+    if (mod && !event.altKey && event.key.toLowerCase() === "k")
+      command({ kind: "split" });
+    else if (event.metaKey || event.ctrlKey || event.altKey) return false;
+    else if (event.key === "?") shortcutsDialog.open();
     else if (event.code === "KeyM" && !event.shiftKey) markPlayhead();
-    else if (event.key === "Escape") {
-      if (!cancelDrag()) selection.clear();
-    } else if (event.code === "KeyS" && !event.shiftKey)
+    else if (event.code === "KeyB" && !event.shiftKey && !image)
+      setBlade((on) => !on);
+    else if (event.key === "Escape" && blade && !gesture.current)
+      setBlade(false);
+    else if (event.code === "KeyS" && !event.shiftKey)
       command({ kind: "split" });
     else if (event.code === "BracketLeft")
       command({ kind: "trim", side: "head" });
@@ -1297,7 +1330,28 @@ function TimelineCanvas({
     else if (event.code === "Period") command({ kind: "nudge", frames });
     else if (event.key === "Delete" || event.key === "Backspace")
       command({ kind: "delete", ripple: event.shiftKey });
-    else if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+    else return false;
+    return true;
+  };
+
+  const onKeyDown = (event: KeyboardEvent) => {
+    const mod = isMac ? event.metaKey : event.ctrlKey;
+    // Undo and redo keys bubble on to the panel-wide handler in TimelinePanel.
+    if (editKey(event)) {
+      event.preventDefault();
+      return;
+    }
+    if (mod && !event.altKey) {
+      if (event.key.toLowerCase() === "a" && !event.shiftKey) selectAllClips();
+      else return;
+    } else if (event.metaKey || event.ctrlKey || event.altKey) {
+      return;
+    } else if (event.key === "=" || event.key === "+") zoom(ZOOM_STEP);
+    else if (event.key === "-") zoom(1 / ZOOM_STEP);
+    else if (event.key === "0") fit();
+    else if (event.key === "Escape") {
+      if (!cancelDrag()) selection.clear();
+    } else if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
       const step = event.shiftKey ? 1 : 1 / latest.current.fps;
       seek(
         transport.get().time + (event.key === "ArrowLeft" ? -step : step),
@@ -1311,6 +1365,18 @@ function TimelineCanvas({
     else return;
     event.preventDefault();
   };
+
+  // The editing keys after a click on Play, the picture or a toolbar button: the lanes need not have the focus.
+  const editKeyRef = useRef(editKey);
+  editKeyRef.current = editKey;
+  useEffect(
+    () =>
+      listenEverywhere("keydown", (event) => {
+        if (event.defaultPrevented || !reachesTimeline(event.target)) return;
+        if (editKeyRef.current(event)) event.preventDefault();
+      }),
+    [],
+  );
 
   /** Select every clip of known or unknown length (not subtitle cues): the start of a group move. */
   const selectAllClips = () => {
@@ -1487,6 +1553,10 @@ function TimelineCanvas({
       return;
     }
     const grab = grabAt(layout, state.current, at.x, at.y);
+    if (grab && blade) {
+      splitAt(grab.clip, bladeAt(at.x, event.altKey));
+      return;
+    }
     if (!grab) {
       const row = layout.rows.find(
         (candidate) =>
@@ -1535,6 +1605,28 @@ function TimelineCanvas({
     };
     box.setPointerCapture(event.pointerId);
     setHover(null);
+  };
+
+  /** Time the blade cuts at under canvas `x`: snapped like a dragged edge (Alt inverts), on the frame grid. */
+  const bladeAt = (x: number, invert: boolean) => {
+    const current = latest.current;
+    const snap = current.layout && current.snapping !== invert;
+    return bladeTime(
+      timeAt(x),
+      snap
+        ? snapPoints(current.layout!, transport.get().time, new Set())
+        : [],
+      SNAP_PX / state.current.pxPerSecond,
+      current.fps,
+    );
+  };
+
+  /** Split one clip at `at`; says so when that is not inside it. */
+  const splitAt = (clip: ClipBox, at: number) => {
+    const edits = splitEdit(clip, at, latest.current.fps);
+    if (edits.length === 0)
+      onStatus({ tone: "info", text: t.timeline.nothingToChange });
+    else send(edits);
   };
 
   /** A scene span of the band pressed: its time range is selected, with the scene and its clips (Chat about this names `<script>#<slug>`). */
@@ -1675,6 +1767,17 @@ function TimelineCanvas({
       return;
     }
     const grab = grabAt(layout, state.current, x, y);
+    if (blade) {
+      scroller.current!.style.cursor = grab ? "crosshair" : "";
+      setBladeX(
+        grab
+          ? bladeAt(x, event.altKey) * state.current.pxPerSecond -
+              state.current.scrollLeft
+          : null,
+      );
+      setHover(null);
+      return;
+    }
     scroller.current!.style.cursor = grab
       ? grab.part === "body"
         ? "grab"
@@ -1779,7 +1882,11 @@ function TimelineCanvas({
    * Edit commands on right-clicked clips `ids` (the selection, or the clip alone when it was not in it), as their keys
    * run them; disabled where the key would do nothing. Ids are passed on: the menu outlives this render's selection.
    */
-  const clipItems = (clip: ClipBox, ids: readonly string[]): MenuItem[] => {
+  const clipItems = (
+    clip: ClipBox,
+    ids: readonly string[],
+    at: number,
+  ): MenuItem[] => {
     const current = latest.current;
     const can = (kind: EditCommand) =>
       current.layout !== null &&
@@ -1802,15 +1909,40 @@ function TimelineCanvas({
       ...extra,
     });
     const file = clip.asset ?? clip.source;
+    const sounding =
+      current.layout?.rows.flatMap((row) =>
+        row.clips.filter(
+          (box) =>
+            ids.includes(box.id) &&
+            (box.kind === "media" || box.kind === "timeline"),
+        ),
+      ) ?? [];
     return [
-      item(
-        t.timeline.splitAtPlayhead,
-        "S",
-        { kind: "split" },
-        { separated: true },
-      ),
+      {
+        label: t.timeline.splitHere,
+        separated: true,
+        disabled: splitEdit(clip, at, current.fps).length === 0,
+        run: () => splitAt(clip, at),
+      },
+      item(t.timeline.splitAtPlayhead, "S", { kind: "split" }),
       item(t.timeline.trimStartToPlayhead, "[", { kind: "trim", side: "head" }),
       item(t.timeline.trimEndToPlayhead, "]", { kind: "trim", side: "tail" }),
+      ...(!image && sounding.length > 0
+        ? [
+            {
+              label: clip.muted
+                ? t.timeline.unmuteClips(sounding.length)
+                : t.timeline.muteClips(sounding.length),
+              run: () =>
+                send(
+                  sounding.map((box) => ({
+                    op: "clip.set",
+                    args: { clip: box.id, muted: !clip.muted },
+                  })),
+                ),
+            },
+          ]
+        : []),
       ...(file ? [revealItem(file, true)] : []),
       // A generated clip's composition opens in this window's editor (#746).
       ...(clip.kind === "generated" && clip.source && canOpenFiles()
@@ -2098,14 +2230,32 @@ function TimelineCanvas({
         : [onClip.id]
       : [];
     const empty = !edge && !onClip && !scene && !image;
+    // Beside an edge too: a short gap is all edges to the pointer.
+    const gap =
+      layout && !onClip && !scene && !image
+        ? gapAt(layout, y + state.current.scrollTop, timeAt(x))
+        : null;
+    const gapItems: MenuItem[] = gap
+      ? [
+          {
+            label: t.timeline.closeGap(formatDuration(gap.to - gap.from)),
+            separated: true,
+            run: () =>
+              send([gapEdit(gap)], undefined, { label: "Close gap" }),
+          },
+        ]
+      : [];
+    // The menu covers what the pointer was over: its tooltip would show through beside it.
+    setHover(null);
     openAskMenu(
       event,
       edge
-        ? edgeItems(edge)
+        ? [...gapItems, ...edgeItems(edge)]
         : onClip
-          ? clipItems(onClip, ids)
+          ? clipItems(onClip, ids, onGrid(timeAt(x)))
           : empty
             ? [
+                ...gapItems,
                 ...addTrackItems(true),
                 addSubtitlesItem(),
                 ...(image ? [] : [markPlayheadItem()]),
@@ -2115,342 +2265,279 @@ function TimelineCanvas({
   };
 
   return (
-    <div className="timeline-body">
-      <div className="timeline-heads">
-        <div className="ruler-spacer">
-          <div
-            className="timeline-zoom"
-            role="group"
-            aria-label={t.timeline.zoomGroup}
-          >
-            <button
-              className="icon-button"
-              aria-label={t.timeline.zoomOut}
-              data-tip={t.timeline.zoomOutTitle}
-              onClick={() => zoom(1 / ZOOM_STEP)}
+    <>
+      <TimelineTools
+        image={image}
+        anySelected={selectedClips.length > 0}
+        blade={blade}
+        onBlade={() => setBlade((on) => !on)}
+        onHistory={onHistory}
+        onCommand={(kind) => command(kind)}
+        snapping={snapping}
+        onSnapping={() => setSnapping((on) => !on)}
+        rippling={rippling}
+        onRippling={() => setRippling((on) => !on)}
+        canSubtitle={layout?.rows.some(isClipTrack) ?? false}
+        onSubtitles={() => addSubtitles()}
+        onZoomOut={() => zoom(1 / ZOOM_STEP)}
+        onZoomFit={fit}
+        onZoomIn={() => zoom(ZOOM_STEP)}
+        onShortcuts={() => shortcutsDialog.open()}
+      />
+      <div className="timeline-body">
+        <div className="timeline-heads">
+          <div className="ruler-spacer" />
+          {layout && layout.markers.length > 0 && (
+            <div
+              className="scene-spacer"
+              style={{ height: layout.sceneTop - RULER_HEIGHT }}
+              data-tip={t.timeline.markersTitle}
+              data-testid="marker-lane-head"
             >
-              <svg viewBox="0 0 16 16" aria-hidden="true">
-                <path
-                  d="M4 8h8"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.5"
-                />
-              </svg>
-            </button>
-            <button
-              className="icon-button"
-              aria-label={t.timeline.zoomFit}
-              data-tip={t.timeline.zoomFitTitle}
-              onClick={fit}
+              {t.timeline.markers}
+            </div>
+          )}
+          {layout && layout.scenes.length > 0 && (
+            <div
+              className="scene-spacer"
+              style={{ height: layout.head - layout.sceneTop }}
+              data-tip={t.timeline.scenesTitle}
             >
-              <svg viewBox="0 0 16 16" aria-hidden="true">
-                <path
-                  d="M2 5V2h3M11 2h3v3M14 11v3h-3M5 14H2v-3"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.5"
-                />
-              </svg>
-            </button>
-            <button
-              className="icon-button"
-              aria-label={t.timeline.zoomIn}
-              data-tip={t.timeline.zoomInTitle}
-              onClick={() => zoom(ZOOM_STEP)}
-            >
-              <svg viewBox="0 0 16 16" aria-hidden="true">
-                <path
-                  d="M4 8h8M8 4v8"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.5"
-                />
-              </svg>
-            </button>
-            <button
-              className={`icon-button snap-toggle${snapping ? " on" : ""}`}
-              aria-label={t.timeline.snapping}
-              aria-pressed={snapping}
-              data-tip={t.timeline.snappingTitle(isMac)}
-              onClick={() => setSnapping((on) => !on)}
-            >
-              <svg viewBox="0 0 16 16" aria-hidden="true">
-                <path
-                  d="M4 2.5v6a4 4 0 0 0 8 0v-6M4 5.5h2.5M9.5 5.5H12"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.5"
-                />
-              </svg>
-            </button>
-            <button
-              className={`icon-button snap-toggle${rippling ? " on" : ""}`}
-              aria-label={t.timeline.rippleTrim}
-              aria-pressed={rippling}
-              data-tip={t.timeline.rippleTrimTitle}
-              onClick={() => setRippling((on) => !on)}
-            >
-              <svg viewBox="0 0 16 16" aria-hidden="true">
-                <path
-                  d="M2 4.5h5v7H2M9 4.5h5v7H9M7 8h2M11.5 8l-1.5-1.5M11.5 8L10 9.5"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.5"
-                />
-              </svg>
-            </button>
-            <button
-              className="icon-button"
-              aria-label={t.timeline.addSubtitleTrack}
-              data-tip={t.timeline.addSubtitleTitle}
-              disabled={!layout?.rows.some(isClipTrack)}
-              onClick={() => addSubtitles()}
-            >
-              <svg viewBox="0 0 16 16" aria-hidden="true">
-                <rect
-                  x="1.75"
-                  y="3.25"
-                  width="12.5"
-                  height="9.5"
-                  rx="1.5"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.5"
-                />
-                <path
-                  d="M4.5 9.5h3.5M9.5 9.5h2M4.5 7h1.5M7.5 7h4"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.5"
-                />
-              </svg>
-            </button>
-          </div>
-        </div>
-        {layout && layout.markers.length > 0 && (
-          <div
-            className="scene-spacer"
-            style={{ height: layout.sceneTop - RULER_HEIGHT }}
-            data-tip={t.timeline.markersTitle}
-            data-testid="marker-lane-head"
-          >
-            {t.timeline.markers}
-          </div>
-        )}
-        {layout && layout.scenes.length > 0 && (
-          <div
-            className="scene-spacer"
-            style={{ height: layout.head - layout.sceneTop }}
-            data-tip={t.timeline.scenesTitle}
-          >
-            {t.timeline.scenes}
-          </div>
-        )}
-        <div className="timeline-heads-rows">
-          <div ref={heads}>
-            {layout?.rows.map((row) =>
-              row.kind === "program" ? (
-                <div
-                  key={row.id}
-                  className="program-head"
-                  style={{ height: row.height + row.lanesHeight }}
-                  data-lanes={row.lanes.length > 0 ? "open" : "closed"}
-                >
-                  {renaming === row.id ? (
-                    renameHead(row)
-                  ) : (
-                    <button
-                      className={`track-head track-program${selectedTrack === row.id ? " is-selected" : ""}`}
-                      style={{ height: row.height }}
-                      data-tip={t.timeline.programHeadTitle(trackName(row))}
-                      aria-pressed={selectedTrack === row.id}
-                      data-track={row.id}
-                      onClick={() => selection.selectTrack(row.id, "timeline")}
-                      onContextMenu={(event) => openTrackMenu(event, row)}
-                    >
-                      <span className="track-id">{row.label}</span>
-                      <span className="track-label">{row.name ?? ""}</span>
-                      <TrackState
-                        matte={layout ? matteBadge(layout, row, mattes) : null}
+              {t.timeline.scenes}
+            </div>
+          )}
+          <div className="timeline-heads-rows">
+            <div ref={heads}>
+              {layout?.rows.map((row) =>
+                row.kind === "program" ? (
+                  <div
+                    key={row.id}
+                    className="program-head"
+                    style={{ height: row.height + row.lanesHeight }}
+                    data-lanes={row.lanes.length > 0 ? "open" : "closed"}
+                  >
+                    {renaming === row.id ? (
+                      renameHead(row)
+                    ) : (
+                      <button
+                        className={`track-head track-program${selectedTrack === row.id ? " is-selected" : ""}`}
+                        style={{ height: row.height }}
+                        data-tip={t.timeline.programHeadTitle(trackName(row))}
+                        aria-pressed={selectedTrack === row.id}
+                        data-track={row.id}
+                        onClick={() => selection.selectTrack(row.id, "timeline")}
+                        onContextMenu={(event) => openTrackMenu(event, row)}
+                      >
+                        <span className="track-id">{row.label}</span>
+                        <span className="track-label">{row.name ?? ""}</span>
+                        <TrackState
+                          matte={layout ? matteBadge(layout, row, mattes) : null}
+                        />
+                      </button>
+                    )}
+                    {renaming !== row.id && (
+                      <TrackToggles
+                        row={row}
+                        image={image}
+                        onSet={(change) => setTrack(row, change)}
+                        style={{
+                          top: (row.height - TOGGLE_SIZE) / 2,
+                          right: row.angles.length > 0 ? 30 : 6,
+                        }}
                       />
-                    </button>
-                  )}
-                  {renaming !== row.id && (
+                    )}
+                    {row.angles.length > 0 && (
+                      <button
+                        className={`icon-button turn-lanes-toggle${lanesOpen.has(row.id) ? " on" : ""}`}
+                        aria-pressed={lanesOpen.has(row.id)}
+                        aria-label={
+                          lanesOpen.has(row.id)
+                            ? t.timeline.hideTurnLanes
+                            : t.timeline.showTurnLanes
+                        }
+                        data-tip={
+                          lanesOpen.has(row.id)
+                            ? t.timeline.hideTurnLanes
+                            : t.timeline.turnLanesTitle(trackName(row), isMac)
+                        }
+                        data-testid="turn-lanes-toggle"
+                        data-track={row.id}
+                        onClick={() => onToggleLanes(row.id)}
+                      >
+                        <svg viewBox="0 0 16 16" aria-hidden="true">
+                          <path
+                            d="M2 4.5h4M8 4.5h6M2 8h7M11 8h3M2 11.5h2M6 11.5h8"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="1.5"
+                          />
+                        </svg>
+                      </button>
+                    )}
+                    {row.lanes.map((lane) => (
+                      <div
+                        key={lane.angle.id}
+                        className="turn-lane-head"
+                        style={
+                          {
+                            height: lane.height,
+                            "--angle-color": `var(--angle-${lane.angle.color + 1})`,
+                          } as React.CSSProperties
+                        }
+                        title={t.timeline.turnLaneTitle(lane.angle.name)}
+                        aria-label={t.timeline.turnLaneLabel(lane.angle.name)}
+                        data-testid="turn-lane-head"
+                        data-angle={lane.angle.id}
+                        data-turns={lane.marks.turns.length}
+                      >
+                        <span className="turn-lane-name">{lane.angle.name}</span>
+                      </div>
+                    ))}
+                  </div>
+                ) : renaming === row.id ? (
+                  renameHead(row)
+                ) : row.kind === "subtitles" ? (
+                  <button
+                    key={row.id}
+                    className={`track-head track-subtitles${selectedTrack === row.id ? " is-selected" : ""}`}
+                    style={{ height: row.height }}
+                    data-tip={t.timeline.subtitleHeadTitle(trackName(row))}
+                    aria-pressed={selectedTrack === row.id}
+                    data-track={row.id}
+                    onClick={() => selection.selectTrack(row.id, "timeline")}
+                    onContextMenu={(event) => openTrackMenu(event, row)}
+                  >
+                    <span className="track-id">{row.label}</span>
+                    <span className="track-label">
+                      {row.name ?? t.timeline.wordsOf(row.followsLabel ?? "?")}
+                    </span>
+                  </button>
+                ) : (
+                  <div
+                    key={row.id}
+                    className={`track-head track-${row.kind}`}
+                    style={{ height: row.height }}
+                    data-tip={trackName(row)}
+                    data-track={row.id}
+                    onContextMenu={(event) => openTrackMenu(event, row)}
+                  >
+                    <span className="track-id">{row.label}</span>
+                    <span className="track-label">{row.name ?? ""}</span>
+                    <TrackState
+                      matte={layout ? matteBadge(layout, row, mattes) : null}
+                    />
                     <TrackToggles
                       row={row}
                       image={image}
                       onSet={(change) => setTrack(row, change)}
-                      style={{
-                        top: (row.height - TOGGLE_SIZE) / 2,
-                        right: row.angles.length > 0 ? 30 : 6,
-                      }}
                     />
-                  )}
-                  {row.angles.length > 0 && (
-                    <button
-                      className={`icon-button turn-lanes-toggle${lanesOpen.has(row.id) ? " on" : ""}`}
-                      aria-pressed={lanesOpen.has(row.id)}
-                      aria-label={
-                        lanesOpen.has(row.id)
-                          ? t.timeline.hideTurnLanes
-                          : t.timeline.showTurnLanes
-                      }
-                      data-tip={
-                        lanesOpen.has(row.id)
-                          ? t.timeline.hideTurnLanes
-                          : t.timeline.turnLanesTitle(trackName(row), isMac)
-                      }
-                      data-testid="turn-lanes-toggle"
-                      data-track={row.id}
-                      onClick={() => onToggleLanes(row.id)}
-                    >
-                      <svg viewBox="0 0 16 16" aria-hidden="true">
-                        <path
-                          d="M2 4.5h4M8 4.5h6M2 8h7M11 8h3M2 11.5h2M6 11.5h8"
-                          fill="none"
-                          stroke="currentColor"
-                          strokeWidth="1.5"
-                        />
-                      </svg>
-                    </button>
-                  )}
-                  {row.lanes.map((lane) => (
-                    <div
-                      key={lane.angle.id}
-                      className="turn-lane-head"
-                      style={
-                        {
-                          height: lane.height,
-                          "--angle-color": `var(--angle-${lane.angle.color + 1})`,
-                        } as React.CSSProperties
-                      }
-                      title={t.timeline.turnLaneTitle(lane.angle.name)}
-                      aria-label={t.timeline.turnLaneLabel(lane.angle.name)}
-                      data-testid="turn-lane-head"
-                      data-angle={lane.angle.id}
-                      data-turns={lane.marks.turns.length}
-                    >
-                      <span className="turn-lane-name">{lane.angle.name}</span>
-                    </div>
-                  ))}
-                </div>
-              ) : renaming === row.id ? (
-                renameHead(row)
-              ) : row.kind === "subtitles" ? (
-                <button
-                  key={row.id}
-                  className={`track-head track-subtitles${selectedTrack === row.id ? " is-selected" : ""}`}
-                  style={{ height: row.height }}
-                  data-tip={t.timeline.subtitleHeadTitle(trackName(row))}
-                  aria-pressed={selectedTrack === row.id}
-                  data-track={row.id}
-                  onClick={() => selection.selectTrack(row.id, "timeline")}
-                  onContextMenu={(event) => openTrackMenu(event, row)}
-                >
-                  <span className="track-id">{row.label}</span>
-                  <span className="track-label">
-                    {row.name ?? t.timeline.wordsOf(row.followsLabel ?? "?")}
-                  </span>
-                </button>
-              ) : (
-                <div
-                  key={row.id}
-                  className={`track-head track-${row.kind}`}
-                  style={{ height: row.height }}
-                  data-tip={trackName(row)}
-                  data-track={row.id}
-                  onContextMenu={(event) => openTrackMenu(event, row)}
-                >
-                  <span className="track-id">{row.label}</span>
-                  <span className="track-label">{row.name ?? ""}</span>
-                  <TrackState
-                    matte={layout ? matteBadge(layout, row, mattes) : null}
-                  />
-                  <TrackToggles
-                    row={row}
-                    image={image}
-                    onSet={(change) => setTrack(row, change)}
-                  />
-                </div>
-              ),
-            )}
+                  </div>
+                ),
+              )}
+            </div>
           </div>
         </div>
-      </div>
-      <div
-        className="timeline-lanes"
-        data-testid="timeline-lanes"
-        data-revision={revision ?? undefined}
-        data-clips={layout?.clipCount ?? 0}
-        data-selected={selectedClips.join(" ")}
-        data-diff={diff?.map((mark) => `${mark.change}:${mark.clip}`).join(" ")}
-        data-range={range ? `${range.from}-${range.to}` : undefined}
-        data-spans={
-          spans.length > 0
-            ? spans.map((span) => `${span.from}-${span.to}`).join(" ")
-            : undefined
-        }
-        ref={lanesEl}
-        data-playhead={transport.get().time}
-        data-dragging={dragging ? dragging.preview.part : undefined}
-      >
-        <canvas ref={canvas} className="timeline-canvas" aria-hidden="true" />
         <div
-          ref={scroller}
-          className="timeline-scroller"
-          tabIndex={0}
-          role="region"
-          aria-label={KEYS_LABEL}
-          onScroll={onScroll}
-          onKeyDown={onKeyDown}
-          onPointerDown={onPointerDown}
-          onPointerMove={onPointerMove}
-          onPointerUp={onPointerUp}
-          onPointerCancel={onPointerCancel}
-          onLostPointerCapture={onPointerCancel}
-          onContextMenu={onContextMenu}
-          onPointerLeave={() => setHover(null)}
-          onDragOver={onMediaDragOver}
-          onDrop={onMediaDrop}
+          className="timeline-lanes"
+          data-testid="timeline-lanes"
+          data-revision={revision ?? undefined}
+          data-clips={layout?.clipCount ?? 0}
+          data-selected={selectedClips.join(" ")}
+          data-diff={diff?.map((mark) => `${mark.change}:${mark.clip}`).join(" ")}
+          data-range={range ? `${range.from}-${range.to}` : undefined}
+          data-spans={
+            spans.length > 0
+              ? spans.map((span) => `${span.from}-${span.to}`).join(" ")
+              : undefined
+          }
+          ref={lanesEl}
+          data-playhead={transport.get().time}
+          data-dragging={dragging ? dragging.preview.part : undefined}
         >
-          <div ref={sizer} className="timeline-sizer" />
-        </div>
-        {overlay && <div className="timeline-empty">{overlay}</div>}
-        {naming && (
-          <input
-            className="track-name-input marker-name-input"
-            data-testid="marker-name-input"
-            style={{ left: Math.max(0, naming.x), top: RULER_HEIGHT - 2 }}
-            defaultValue={naming.marker?.label ?? ""}
-            placeholder={t.timeline.markerName}
-            aria-label={t.timeline.markerName}
-            maxLength={MARKER_LABEL_MAX}
-            autoFocus
-            onFocus={(event) => event.currentTarget.select()}
-            onBlur={() => setNaming(null)}
-            onKeyDown={(event) => {
-              event.stopPropagation();
-              if (event.key === "Escape") setNaming(null);
-              else if (event.key === "Enter")
-                nameMarker(event.currentTarget.value);
+          <canvas ref={canvas} className="timeline-canvas" aria-hidden="true" />
+          <div
+            ref={scroller}
+            className="timeline-scroller"
+            tabIndex={0}
+            role="region"
+            aria-label={KEYS_LABEL}
+            onScroll={onScroll}
+            onKeyDown={onKeyDown}
+            onPointerDown={onPointerDown}
+            onPointerMove={onPointerMove}
+            onPointerUp={onPointerUp}
+            onPointerCancel={onPointerCancel}
+            onLostPointerCapture={onPointerCancel}
+            onContextMenu={onContextMenu}
+            onPointerLeave={() => {
+              setHover(null);
+              setBladeX(null);
             }}
+            onDragOver={onMediaDragOver}
+            onDrop={onMediaDrop}
+          >
+            <div ref={sizer} className="timeline-sizer" />
+          </div>
+          {blade && bladeX !== null && (
+            <div
+              className="timeline-blade"
+              style={{ left: bladeX }}
+              data-testid="timeline-blade"
+              aria-hidden="true"
+            />
+          )}
+          {overlay && <div className="timeline-empty">{overlay}</div>}
+          {naming && (
+            <input
+              className="track-name-input marker-name-input"
+              data-testid="marker-name-input"
+              style={{ left: Math.max(0, naming.x), top: RULER_HEIGHT - 2 }}
+              defaultValue={naming.marker?.label ?? ""}
+              placeholder={t.timeline.markerName}
+              aria-label={t.timeline.markerName}
+              maxLength={MARKER_LABEL_MAX}
+              autoFocus
+              onFocus={(event) => event.currentTarget.select()}
+              onBlur={() => setNaming(null)}
+              onKeyDown={(event) => {
+                event.stopPropagation();
+                if (event.key === "Escape") setNaming(null);
+                else if (event.key === "Enter")
+                  nameMarker(event.currentTarget.value);
+              }}
+            />
+          )}
+          {dragging ? (
+            <DragTooltip {...dragging} fps={fps} />
+          ) : (
+            hover && <ClipTooltip hover={hover} fps={fps} formats={formats} />
+          )}
+          <ClipList
+            layout={layout}
+            fps={fps}
+            selected={selected}
+            cues={cues}
+            scene={selectedScene}
           />
-        )}
-        {dragging ? (
-          <DragTooltip {...dragging} fps={fps} />
-        ) : (
-          hover && <ClipTooltip hover={hover} fps={fps} formats={formats} />
-        )}
-        <ClipList
-          layout={layout}
-          fps={fps}
-          selected={selected}
-          cues={cues}
-          scene={selectedScene}
-        />
+        </div>
       </div>
-    </div>
+    </>
+  );
+}
+
+/**
+ * Whether a key pressed on `target` may edit the timeline: nothing focused, or the focus in the preview or timeline
+ * panel, but not where the key means something else (typing, a list's own letters, a dialog, a menu).
+ */
+function reachesTimeline(target: EventTarget | null): boolean {
+  const element = elementOf(target);
+  if (!element || editsText(element) || element.tagName === "SELECT")
+    return false;
+  if (element.ownerDocument.querySelector("[aria-modal=true], [role=menu]"))
+    return false;
+  return (
+    element.tagName === "BODY" ||
+    element.closest(".panel.preview, .panel.timeline") !== null
   );
 }
 
@@ -2721,6 +2808,7 @@ const OP_LABELS: Record<string, string> = {
   "clip.trim": t.timeline.ops.trim,
   "clip.split": t.timeline.ops.split,
   "clip.remove": t.timeline.ops.remove,
+  "clip.set": t.timeline.ops.clipSet,
   cut: t.timeline.ops.cut,
   revert: t.timeline.ops.revert,
   "track.add": t.timeline.ops.trackAdd,

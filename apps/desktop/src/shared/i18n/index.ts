@@ -15,6 +15,7 @@ import { plugins } from "./plugins.js";
 import { preview } from "./preview.js";
 import { review } from "./review.js";
 import { shoot } from "./shoot.js";
+import { shortcuts } from "./shortcuts.js";
 import { teleprompter } from "./teleprompter.js";
 import { terminal } from "./terminal.js";
 import { timeline } from "./timeline.js";
@@ -33,7 +34,7 @@ export const LANGUAGES: readonly { id: Lang; name: string }[] = [
 ];
 
 /** Every area's strings in both languages; the parity test walks it. */
-export const AREAS = { agents, angles, app, audition, editor, firstRun, history, inspector, layers, models, people, plugins, preview, review, shoot, teleprompter, terminal, timeline, transcript, voiceover, welcome, workspace };
+export const AREAS = { agents, angles, app, audition, editor, firstRun, history, inspector, layers, models, people, plugins, preview, review, shoot, shortcuts, teleprompter, terminal, timeline, transcript, voiceover, welcome, workspace };
 
 /** All UI strings of one language, by area. */
 export type Dict = { [Area in keyof typeof AREAS]: (typeof AREAS)[Area]["en"] };

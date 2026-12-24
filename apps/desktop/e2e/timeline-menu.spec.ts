@@ -73,6 +73,7 @@ test("a clip's menu lists the edit commands with their keys, and Split splits it
   await expect(menu().getByRole("menuitem")).toHaveText([
     /Chat about this/,
     "Copy reference",
+    "Split here",
     "Split at playheadS",
     "Trim start to playhead[",
     "Trim end to playhead]",

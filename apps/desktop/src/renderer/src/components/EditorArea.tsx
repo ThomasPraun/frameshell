@@ -4,6 +4,7 @@ import { createPortal } from "react-dom";
 import { type SceneLink, type ScriptLinks, linkScenes } from "../../../shared/script-links.js";
 import { askAgent, askItems } from "../ask/ask-agent.js";
 import { exportMediaKind } from "../export/viewer.js";
+import { addToTimeline, isTimelineMedia } from "../timeline/media-drag.js";
 import { mediaSrc } from "../preview/media-src.js";
 import { t } from "../i18n.js";
 import { languageFor, monaco } from "../monaco.js";
@@ -403,7 +404,16 @@ export function EditorArea({
         </div>
       )}
       {active && <ExportMedia path={active} mediaUrl={mediaUrl} />}
-      {activeDoc?.error && <div className="empty editor-empty">{activeDoc.error}</div>}
+      {activeDoc?.error && (
+        <div className="empty editor-empty">
+          <p>{activeDoc.error}</p>
+          {active && transcript && active.startsWith("assets/") && isTimelineMedia(active) && (
+            <button className="button" data-testid="editor-add-to-timeline" onClick={() => void addToTimeline([active])}>
+              {t.editor.addToTimeline}
+            </button>
+          )}
+        </div>
+      )}
     </div>
   );
   if (!detached) return body;

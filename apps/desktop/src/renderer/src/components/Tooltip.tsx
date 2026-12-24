@@ -29,7 +29,7 @@ const read = (anchor: HTMLElement, view: Window): Shown | null => {
  * The app's one tooltip; mount once, in the project window. Any element with
  * `data-tip="what it does"` (and optionally `data-tip-key="⌘L"`, from
  * `shortcutLabel`) gets it: after a short hover, or at once on keyboard focus.
- * Escape, a press, scroll or leaving hide it. It listens on every project
+ * Escape, a press, scroll (unless focus scrolled to the control) or leaving hide it. It listens on every project
  * window and draws in the control's own window (ADR 0012).
  */
 export function TooltipHost() {
@@ -142,7 +142,16 @@ export function TooltipHost() {
         true,
       ),
       listenEverywhere("wheel", hide, true),
-      listenEverywhere("scroll", hide, true),
+      listenEverywhere(
+        "scroll",
+        (event) => {
+          // Focus on a control out of sight scrolls its toolbar to it: the tooltip follows the control.
+          const follows = shown && via === "focus" && anchor && elementOf(event.target)?.contains(anchor);
+          if (!follows) return hide();
+          setTip((current) => current && { ...current });
+        },
+        true,
+      ),
       listenEverywhere("blur", hide),
     ];
     return () => {

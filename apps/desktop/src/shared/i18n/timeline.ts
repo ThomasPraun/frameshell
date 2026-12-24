@@ -23,7 +23,7 @@ const en = {
       "drag moves the selected clips, drag an edge to trim (Shift when pressing it, or R, ripple trims: later clips follow); " +
       "drag over empty space selects a time range; the ruler moves the playhead. " +
       "Click a subtitle cue to select its words, or a subtitle lane to set its style. " +
-      "S splits at the playhead, [ and ] trim to it, comma and period nudge a frame, Delete removes, Shift+Delete ripple deletes, " +
+      "S splits at the playhead, B turns cutting with a click on or off, [ and ] trim to it, comma and period nudge a frame, Delete removes, Shift+Delete ripple deletes, " +
       "arrows move the playhead, N toggles snapping, M adds a marker at the playhead, Escape clears. Plus and minus zoom, 0 fits the clips. " +
       `${mod}+Z undoes, ${mac ? "Command+Shift+Z" : "Control+Y"} redoes, also from the Edit menu.`
     );
@@ -45,6 +45,7 @@ const en = {
     trim: "Trim",
     split: "Split",
     remove: "Delete",
+    clipSet: "Clip change",
     cut: "Ripple delete",
     revert: "Undo",
     trackAdd: "New track",
@@ -58,7 +59,7 @@ const en = {
   noClipUnderPlayhead: "No clip under the playhead",
   nothingToChange: "Nothing to change",
   selectClipFirst: "Select a clip first",
-  zoomGroup: "Timeline zoom and snapping",
+  zoomGroup: "Timeline zoom",
   zoomOut: "Zoom out",
   zoomOutTitle: "Zoom out (-)",
   zoomFit: "Zoom to fit",
@@ -106,7 +107,7 @@ const en = {
     `Beat grid, ${bpm} BPM, ${meter} beats to the bar${low ? ", low confidence: clips do not snap to it" : ""}`,
   clipListLabel: "Timeline clips",
   selected: "selected",
-  /** Label of the marker lane's head, under the zoom buttons. */
+  /** Label of the marker lane's head, beside the ruler. */
   markers: "Markers",
   markersTitle: "Named points of the timeline. Click one to move the playhead there; right-click the ruler to add, rename or delete one. Dragged clips snap to them.",
   /** Screen-reader line of a marker. */
@@ -116,7 +117,7 @@ const en = {
   renameMarker: (label: string) => `Rename marker ${label}`,
   deleteMarker: (label: string) => `Delete marker ${label}`,
   markerName: "Marker name",
-  /** Label of the scene band's head, under the zoom buttons. */
+  /** Label of the scene band's head, beside the ruler. */
   scenes: "Scenes",
   scenesTitle: "Script scenes placed on their words, their clips or the time range in their heading. Click one to select its time range; dashed ones have no clip yet, long dashes are only planned.",
   /** Screen-reader line of a scene span; `clips` is how many are linked to it, none meaning it is still empty; `planned`: only the heading's time range places it. */
@@ -155,6 +156,21 @@ const en = {
   clearAllPainted: "Clear every painted turn",
   addDissolve: "Add dissolve",
   splitAtPlayhead: "Split at playhead",
+  /** Clip menu: split where the right-click was. */
+  splitHere: "Split here",
+  muteClips: (count: number) => (count === 1 ? "Mute clip" : `Mute ${count} clips`),
+  unmuteClips: (count: number) => (count === 1 ? "Unmute clip" : `Unmute ${count} clips`),
+  /** Menu of the empty space between two clips; `duration` as clip labels show it, such as `2.0s`. */
+  closeGap: (duration: string) => `Close gap (${duration})`,
+  toolsLabel: "Timeline tools",
+  undoTool: "Undo",
+  redoTool: "Redo",
+  splitTool: "Split",
+  splitToolTitle: "Split at the playhead: the selected clip, or every clip under it",
+  bladeTool: "Cut with a click",
+  bladeToolTitle: "Cut with a click: each click on a clip splits it there. Esc goes back to selecting",
+  deleteTool: "Delete selected clips",
+  rippleDeleteTool: "Delete and close the gap",
   renameTrack: "Rename track",
   muteTrack: "Mute track",
   unmuteTrack: "Unmute track",
@@ -210,7 +226,7 @@ const es: typeof en = {
       "arrastrar mueve los clips seleccionados, arrastra un borde para recortar (con Mayús al presionarlo, o R, recorta y cierra el hueco: los clips siguientes lo acompañan); " +
       "arrastrar sobre un espacio vacío selecciona un rango de tiempo; la regla mueve el cursor de reproducción. " +
       "Haz clic en un bloque de subtítulo para seleccionar sus palabras, o en una pista de subtítulos para definir su estilo. " +
-      "S divide en el cursor de reproducción, [ y ] recortan hasta él, coma y punto mueven un fotograma, Suprimir elimina, Mayús+Suprimir elimina y cierra el hueco, " +
+      "S divide en el cursor de reproducción, B activa o desactiva cortar con un clic, [ y ] recortan hasta él, coma y punto mueven un fotograma, Suprimir elimina, Mayús+Suprimir elimina y cierra el hueco, " +
       "las flechas mueven el cursor de reproducción, N activa o desactiva el ajuste, M añade un marcador en el cursor de reproducción, Escape borra la selección. Más y menos hacen zoom, 0 ajusta los clips. " +
       `${mod}+Z deshace, ${mac ? "Comando+Mayús+Z" : "Control+Y"} rehace, también desde el menú Edición.`
     );
@@ -223,13 +239,14 @@ const es: typeof en = {
   redone: (title) => `Rehecho: ${title}`,
   roughSnap: (window, time) => `No hay una pausa a menos de ${window} s de ${time}: el habla podría cortarse ahí`,
   edgeSnapped: (duration) => `El borde se ajustó ${duration} a una pausa`,
-  saved: (label) => `${label} guardado`,
-  savedMany: (label, count) => `${label} de ${count} clips guardado como un solo paso`,
+  saved: (label) => `Listo: ${label}`,
+  savedMany: (label, count) => `Listo: ${label}, ${count} clips en un solo paso`,
   ops: {
     move: "Mover",
     trim: "Recortar",
     split: "Dividir",
     remove: "Eliminar",
+    clipSet: "Cambio de clip",
     cut: "Eliminar y cerrar hueco",
     revert: "Deshacer",
     trackAdd: "Nueva pista",
@@ -243,7 +260,7 @@ const es: typeof en = {
   noClipUnderPlayhead: "Ningún clip bajo el cursor de reproducción",
   nothingToChange: "Nada que cambiar",
   selectClipFirst: "Primero selecciona un clip",
-  zoomGroup: "Zoom y ajuste de la línea de tiempo",
+  zoomGroup: "Zoom de la línea de tiempo",
   zoomOut: "Alejar",
   zoomOutTitle: "Alejar (-)",
   zoomFit: "Ajustar al panel",
@@ -329,6 +346,19 @@ const es: typeof en = {
   clearAllPainted: "Borrar todos los turnos pintados",
   addDissolve: "Añadir disolvencia",
   splitAtPlayhead: "Dividir en el cursor de reproducción",
+  splitHere: "Dividir aquí",
+  muteClips: (count) => (count === 1 ? "Silenciar clip" : `Silenciar ${count} clips`),
+  unmuteClips: (count) => (count === 1 ? "Activar el sonido del clip" : `Activar el sonido de ${count} clips`),
+  closeGap: (duration) => `Cerrar el hueco (${duration})`,
+  toolsLabel: "Herramientas de la línea de tiempo",
+  undoTool: "Deshacer",
+  redoTool: "Rehacer",
+  splitTool: "Dividir",
+  splitToolTitle: "Dividir en el cursor de reproducción: el clip seleccionado, o todos los que estén debajo",
+  bladeTool: "Cortar con un clic",
+  bladeToolTitle: "Cortar con un clic: cada clic sobre un clip lo divide ahí. Esc vuelve a seleccionar",
+  deleteTool: "Eliminar los clips seleccionados",
+  rippleDeleteTool: "Eliminar y cerrar el hueco",
   renameTrack: "Renombrar pista",
   muteTrack: "Silenciar pista",
   unmuteTrack: "Activar el sonido de la pista",

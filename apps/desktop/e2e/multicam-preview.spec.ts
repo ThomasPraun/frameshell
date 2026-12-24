@@ -195,7 +195,7 @@ test("plays across shot changes: only whole layouts, in order, one decoder per v
   await press("Home");
   await expect(page.getByTestId("preview-frame")).toHaveAttribute("data-shown", "0");
   await startDrawLog(page);
-  await page.getByRole("button", { name: "Play" }).click();
+  await page.getByRole("button", { name: "Play", exact: true }).click();
   await expect(page.getByTestId("preview-frame")).toHaveAttribute("data-playing", "true");
   const seen = await sampleWhilePlaying(15_000);
   await expect(page.getByTestId("playhead")).toHaveText("00:00:03:00");
@@ -227,7 +227,7 @@ test("a 4-angle grid plays with four decoders", async () => {
   await press("Home");
   await expect.poll(() => layoutAt(0)).toBe(GRID_4);
   const before = await engineStats(page);
-  await page.getByRole("button", { name: "Play" }).click();
+  await page.getByRole("button", { name: "Play", exact: true }).click();
   await expect(page.getByTestId("preview-frame")).toHaveAttribute("data-playing", "true");
   const seen = await sampleWhilePlaying(15_000);
   await expect(page.getByTestId("playhead")).toHaveText("00:00:03:00");
