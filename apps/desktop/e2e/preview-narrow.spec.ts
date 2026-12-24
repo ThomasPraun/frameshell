@@ -135,6 +135,7 @@ test("selecting a clip keeps the picture about half the panel; the inspector scr
 
 test("with no file open the preview takes the row, and the clip settings stand beside a picture that keeps its size", async () => {
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.setSize(1440, 900));
+  await page.getByRole("button", { name: "Hide terminal" }).click();
   await page.locator(".panel.editor").getByRole("button", { name: /close/i }).first().click();
   await expect(page.locator(".panel.editor")).toBeHidden();
   const stage = page.locator(".preview-stage");
