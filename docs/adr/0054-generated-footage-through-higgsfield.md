@@ -1,10 +1,10 @@
 ---
-status: proposed
+status: accepted
 ---
 
 # Generated footage: a generation provider contract, with Higgsfield as the first plugin
 
-The owner wants shots made by a video model inside a Frameshell project, starting with Higgsfield (2026-12-24). Today an agent can call a generator with its own tools and import the file; the prompt, model, price and references are lost, and nothing asks the person before money is spent. This proposal changes SPEC decision 10, which says video stays an asset the agent produces because services "change too fast to own", and adds an official plugin, which the scope row of SPEC §13 limits. **Nothing is built until the owner accepts it.**
+The owner wants shots made by a video model inside a Frameshell project, starting with Higgsfield (2026-12-24). Today an agent can call a generator with its own tools and import the file; the prompt, model, price and references are lost, and nothing asks the person before money is spent. This changes SPEC decision 10, which said video stays an asset the agent produces because services "change too fast to own", and adds an official plugin to the scope row of SPEC §13. The owner accepted both on 2026-12-24, with the API connection first.
 
 ## Context
 
@@ -22,6 +22,7 @@ Read on 2026-12-24 from public pages. No account was used and nothing was genera
 - Jobs are asynchronous: submit, then poll `status_url`. An `Idempotency-Key` makes a repeated submit return the first request without charging again. Failed and moderated requests are not charged.
 - Results are deleted 7 days after the request finishes.
 - `meta/muse-video-2.0`: text, reference, edit and extend modes, 4 to 30 s, 720p only. Reference mode takes up to 20 images, 5 videos and 5 audio files, each clip at least 4 s and 30 s in all. No first-frame or last-frame field.
+- Other models in the documented API: MiniMax H3 (reference mode takes up to 3 videos), Happy Wan and Happy Wan Prime (reference, edit and extend modes), Kling 4.5 Preview (text or first frame, with a 480p draft), Seedance 2.5. MAGI-2 and PixVerse V7 are on the [API price page](https://higgsfield.ai/higgsfield-api) but had no page in the API docs. Prices there change with sales.
 - Inputs and outputs may train Higgsfield's models unless the account turns that off ([setting](https://docs.higgsfield.ai/docs/enterprise/model-training.md)).
 
 **Higgsfield CLI** ([`@higgsfield/cli`](https://github.com/higgsfield-ai/cli) 1.2.5, MIT)
@@ -30,14 +31,14 @@ Read on 2026-12-24 from public pages. No account was used and nothing was genera
 - Its published model list does not name Muse Video 2; Seedance 2.5, Kling 3.0 and Veo 3.1 are there. The live list (`higgsfield model list`) needs an account.
 - Unlimited plans do not cover MCP or CLI use: those always spend credits ([help](https://higgsfield.ai/creator-hub/help-center/integrations/what-is-higgsfield-mcp)).
 
-## Proposed decision
+## Decision
 
-1. **Core owns the pipeline, plugins own the service.** Core does the consent, job, download, record and import. A new `GenerationProvider` contract (`contributes.generationProviders`, `registerGenerationProvider`) lists models with their limits, estimates, submits, reports status and gives the result. The next service is another plugin of the same shape.
+1. **Core owns the pipeline, plugins own the service.** Core does the consent, job, download, record and import. A new `GenerationProvider` contract (`contributes.generationProviders`, `registerGenerationProvider`) lists models with their limits, estimates, submits, reports status and gives the result. Models and their limits are data the provider reports, so a cheaper or better one is an entry, not a change here; a price is always asked of the service and never a constant. The next service is another plugin of the same shape.
 2. **One plugin, `@frameshell/higgsfield`, two providers.** `higgsfield` uses the person's plan through the CLI; `higgsfield-api` uses an API key. They share prompts and records, not models or prices: each reports its own.
 3. **The CLI is the person's install.** Frameshell finds it, says how to install it and how to sign in, and never bundles it or reads its token. On Windows the npm shim is a `.cmd`, which cannot be run without a shell; the plugin must run the real program behind it.
 4. **The API key** is `HIGGSFIELD_API_KEY` (`id:secret`), from the environment or the Plugins view, by the rules of ADR 0050. `credentials.provide` gains the name.
-5. **Every generation asks first, agents included.** The refusal names the model, length, cost, and **each file that would be uploaded**, and says that Higgsfield may train on it unless the account opted out. An unknown cost counts as paid. The cost is in USD or in plan credits, never converted. No consent is stored.
-6. **A paid job survives a restart.** The idempotency key is written before the submit and the request id right after it, so a daemon that stops resumes the job instead of paying twice. The CLI has no documented idempotency key: when its submit ends without an answer, the job is reported as unknown and never sent again by itself.
+5. **Every generation asks first, agents included.** The refusal names the model, length, cost, and **each file that would be uploaded**, and says that Higgsfield may train on it unless the account opted out. An unknown cost counts as paid. The cost is in USD or in plan credits, never converted. A yes carries the token of the exact ask, free generations ask too, and no consent is stored.
+6. **A paid job survives a restart.** The idempotency key is written before the submit and the request id right after it, so a daemon that stops resumes the job instead of paying twice. Open generations are kept in the user's data directory, not in the project: a project folder from someone else must not be able to start a paid request. Nothing is sent by itself more than an hour after the yes. The CLI has no documented idempotency key: when its submit ends without an answer, the job is reported as unknown and never sent again by itself.
 7. **Takes are project media.** `assets/generated/<name>/take-<n>.mp4`, never overwritten, never touched by `gc`. The file is downloaded as soon as it is ready, over HTTPS with a size limit, and probed before import.
 8. **A root ledger, `generations.json`**, holds per take: provider, model, prompt, settings, hashes of the references, request id, cost, date and content hash. The person can see how a shot was made and ask for a variation. It holds no key and no signed URL.
 9. **The same request twice is two takes.** Models are not deterministic, so there is no cache: a new generation is always asked for on purpose.
@@ -55,20 +56,19 @@ Read on 2026-12-24 from public pages. No account was used and nothing was genera
 ## Slices
 
 1. Contract, ledger, job and consent in core, with a stand-in provider that costs nothing; CLI and MCP.
-2. `higgsfield-api` with text and reference modes of Muse Video 2, against a stub server.
+2. `higgsfield-api` with text and reference modes of Muse Video 2 and the cheaper models of the documented API, against a stub server.
 3. `higgsfield` through the CLI, against a stub program.
 4. One real shot with each connection, with the owner's account and an agreed budget. Skill page.
 5. App: generate and take picker, cost box, Plugins view setup.
-6. More models, extend and edit; images for characters and places.
+6. Extend and edit modes; images for characters and places.
 
-## Open questions for the owner
+## Open question for the owner
 
-1. Accept the change to SPEC decision 10 and one more official plugin?
-2. Which connection first? Proposed: the API, because its price and retries are documented.
-3. What budget for slice 4? At list prices one 30 s take is $2.40, or $4.80 with a reference video.
+What budget for slice 4? At list prices one 30 s take of Muse Video 2 is $2.40, or $4.80 with a reference video.
 
-## To verify before building
+## To verify before the slice that needs it
 
 - With an account: whether the CLI offers Muse Video 2, what its JSON looks like, and whether `generate cost` covers every model.
+- Whether MAGI-2, the cheapest listed model that takes a reference video at 1080p, can be used through the API without an Enterprise plan, and how it is documented.
 - Whether the promotional price shown on the model page is what `/estimate` returns.
 - How `credits.json` should describe a generated take: Higgsfield claims no ownership of outputs, but the model makers' own terms also apply.

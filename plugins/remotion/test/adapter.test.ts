@@ -721,6 +721,7 @@ describe("remotion plugin", () => {
       registerExportPreset: () => {},
       registerTranscriptionProvider: () => {},
       registerSpeechProvider: () => {},
+      registerGenerationProvider: () => {},
       refreshRenders: () => refreshed++,
     } as unknown as PluginApi;
     activate(api);

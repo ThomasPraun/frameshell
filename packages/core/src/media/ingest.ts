@@ -20,7 +20,7 @@ import { DERIVED_DIRS, type Manifest, type MediaStore } from "./store.js";
 
 type IngestStep = Exclude<
   JobStep,
-  "clips" | "audio-fx" | "video" | "mux" | "render" | "faces" | "people" | "transcribe" | "matte" | "beats" | "analyze" | "capture"
+  "clips" | "audio-fx" | "video" | "mux" | "render" | "faces" | "people" | "transcribe" | "matte" | "beats" | "analyze" | "capture" | "upload" | "generate" | "download"
 >;
 
 /** Resolved executables. */

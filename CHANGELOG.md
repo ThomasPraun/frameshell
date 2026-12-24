@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Generated footage, first part (protocol 197, ADR 0054): `generation create`, `models`, `list` and `resume` (CLI and
+  MCP) make a shot with a video model of a plugin (`contributes.generationProviders`) into
+  `assets/generated/<name>/take-<n>.mp4`. Every generation asks the person first, with price and each file that would
+  be sent; an open one goes on after a restart without paying twice; `generations.json` records how each take was made.
+  No service is connected yet: the Higgsfield plugin comes next.
+
 - Voice presets (#746): `clip set --voice-preset clear|podcast|noisy-room` writes a named voice chain (a phone or
   laptop voice made easier to follow, a denser steady podcast voice, twice the noise reduction for a noisy room) as
   explicit audio effects, from one table `VOICE_PRESETS` the app shares. The inspector's Voice section has a preset

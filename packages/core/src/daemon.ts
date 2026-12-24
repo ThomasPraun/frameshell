@@ -193,7 +193,8 @@ import { writeContext } from "./context.js";
 import { InspectService } from "./inspect/service.js";
 import { readNestedFile, resolveNested } from "./timeline/nested.js";
 import { compareSound } from "./review/sound-diff.js";
-import type { SpeechProvider } from "@frameshell/plugin-api";
+import type { GenerationProvider, SpeechProvider } from "@frameshell/plugin-api";
+import { GenerationService, type GenerationServiceOptions } from "./generation/service.js";
 import { COMMAND_SPEECH_PROVIDER, commandNotConfigured, readCommandSpeechProvider } from "./voiceover/command.js";
 import { type VerifyServices, canceledBeforeStart as voiceoverCanceledBeforeStart, generateVoiceover } from "./voiceover/generate.js";
 import { planVoiceoverCaptions, runCaptionsPlan } from "./voiceover/captions.js";
@@ -262,6 +263,13 @@ export interface DaemonOptions {
    * plugin providers. `frameshelld` adds the stand-in under `FRAMESHELL_SPEECH_STAND_IN=1`. Default none.
    */
   speechProviders?: readonly SpeechProvider[];
+  /**
+   * Video generation providers built into this daemon (ADR 0054), looked up before plugin providers. `frameshelld`
+   * adds the stand-in under `FRAMESHELL_GENERATION_STAND_IN=1`. Default none.
+   */
+  generationProviders?: readonly GenerationProvider[];
+  /** Tests only: faster status checks and a fake download for generations. */
+  generationTuning?: Pick<GenerationServiceOptions, "pollMs" | "fetch">;
   /**
    * Tests only: `matte.prepare` takes whatever is brighter than mid-gray as the subject (`standInMatte`) and
    * names the model `stand-in`, so nothing is downloaded. Default false.
@@ -390,9 +398,12 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
   // Own queue: an export job waits for clip renders, which must never wait for its slot. One at a time: headless Chrome is heavy.
   const clipJobs = new JobQueue({ concurrency: 1, idPrefix: "j_c", onBusyChange: () => armIdleTimer() });
   clipJobs.watch(({ job }) => publishFor("job.progress", job.project, { project: job.project, job }));
-  /** Jobs of both queues, oldest first. */
+  // Own queue: a generation waits minutes for a service without using this machine.
+  const generationJobs = new JobQueue({ concurrency: 4, idPrefix: "j_g", onBusyChange: () => armIdleTimer() });
+  generationJobs.watch(({ job }) => publishFor("job.progress", job.project, { project: job.project, job }));
+  /** Jobs of every queue, oldest first. */
   const listJobs = (filter: { project: string; active?: boolean }) =>
-    [...jobs.list(filter), ...clipJobs.list(filter)].sort((a, b) => (a.createdAt < b.createdAt ? -1 : a.createdAt > b.createdAt ? 1 : 0));
+    [...jobs.list(filter), ...clipJobs.list(filter), ...generationJobs.list(filter)].sort((a, b) => (a.createdAt < b.createdAt ? -1 : a.createdAt > b.createdAt ? 1 : 0));
   const projectBinaries = async (dir: string) => {
     const project = await readEnclosingProject(dir);
     return project ? { dir: project.dir, binaries: project.config.binaries } : undefined;
@@ -456,6 +467,7 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
       const key = canonicalPathSync(dir);
       if (!openedRoots.has(key)) openedRoots.set(key, dir);
       clips.attach(openedRoots.get(key)!);
+      void generations.attach(dir).catch(() => {});
     },
     writeTimeline: async (dir, id, content, author = "file") => {
       // The saver's transaction, like any operation of theirs (SPEC §6.2).
@@ -857,6 +869,17 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
       // A building proposal closed unapplied ends its transaction (ADR 0019 §7).
       if (endsTx) void transactions.drop(transactionKey(change.author), change.tx).catch(() => {});
     },
+  });
+  const builtInGenerators = options.generationProviders ?? [];
+  const generations = new GenerationService({
+    dataDir: dirs.dataDir,
+    jobs: generationJobs,
+    provider: async (dir, id) => builtInGenerators.find((provider) => provider.id === id) ?? plugins.generationProvider(dir, id),
+    providers: async (dir) => [...builtInGenerators, ...(await plugins.generationProviders(dir))],
+    ensureBinary: async (dir, name) => binaries.ensure(name, await projectBinaries(dir)),
+    probe: async (dir, file, signal) => probeMedia(await binaries.ensure("ffprobe", await projectBinaries(dir)), file, signal),
+    importAsset: (dir, file) => media.import(dir, [file], "copy"),
+    ...options.generationTuning,
   });
   const credits = new CreditsService({ hash: (dir, rel) => media.hash(dir, rel) });
   const exports = new ExportService({
@@ -1776,7 +1799,7 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
     },
     "binaries.remove": async ({ name }) => {
       // Jobs, transcriptions and one-off requests do not say which downloads they use, so any of them blocks a removal.
-      if (jobs.busy || clipJobs.busy || transcriptions.size > 0) {
+      if (jobs.busy || clipJobs.busy || generationJobs.busy || transcriptions.size > 0) {
         throw inUse(name, "busy", "Jobs or a transcription are running or queued and may use it. See `frameshell status`; remove it when they finish (`job cancel` stops one).");
       }
       if (requestsRunning > 0) {
@@ -2196,12 +2219,13 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
     },
     "job.cancel": async ({ cwd, job: id }) => {
       const dir = await root(cwd);
-      const found = clipJobs.get(id) ?? jobs.get(id);
+      const found = clipJobs.get(id) ?? generationJobs.get(id) ?? jobs.get(id);
       if (!found || canonicalPathSync(found.project) !== canonicalPathSync(dir)) {
         throw new RpcError(ErrorCode.InvalidOperation, `job.cancel: no job ${id} in this project; \`job.list\` shows the current ones.`, { op: "job.cancel", reason: "unknown-job", field: "job" });
       }
+      if (found.kind === "generate") return { dir, job: (await generations.cancel(id)) ?? found };
       if (found.kind !== "clip") {
-        throw new RpcError(ErrorCode.InvalidOperation, `job.cancel: ${id} is a ${found.kind} job; only generated-clip renders (kind clip) can be canceled.`, { op: "job.cancel", reason: "not-cancelable", field: "job" });
+        throw new RpcError(ErrorCode.InvalidOperation, `job.cancel: ${id} is a ${found.kind} job; only generated-clip renders (kind clip) and video generations (kind generate) can be canceled.`, { op: "job.cancel", reason: "not-cancelable", field: "job" });
       }
       return { dir, job: clipJobs.cancel(id) ?? found };
     },
@@ -2440,6 +2464,10 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
       await Promise.all(Array.from({ length: Math.min(AUDIO_INSPECT_LANES, files.length) }, lane));
       return { items: read.flatMap(({ item }) => (item ? [item] : [])), skipped: read.flatMap(({ skip }) => (skip ? [skip] : [])) };
     },
+    "generation.models": async ({ cwd }) => generations.models(await root(cwd)),
+    "generation.create": async (params) => generations.create(await root(params.cwd), params.cwd, params),
+    "generation.list": async ({ cwd }) => generations.list(await root(cwd)),
+    "generation.resume": async ({ cwd, id }) => generations.resume(await root(cwd), id),
     "sound.sfx": async ({ cwd, kind, variant, seed, pitch, length }) => {
       const dir = await root(cwd);
       return serialSound(dir, () => makeTake(dir, { kind, variant, seed, pitch, length }));
@@ -4009,7 +4037,7 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
 
   function armIdleTimer() {
     clearTimeout(idleTimer);
-    if (clients.size > 0 || jobs.busy || clipJobs.busy || closing || !Number.isFinite(idleTimeoutMs)) return;
+    if (clients.size > 0 || jobs.busy || clipJobs.busy || generationJobs.busy || closing || !Number.isFinite(idleTimeoutMs)) return;
     idleTimer = setTimeout(() => void close(), idleTimeoutMs);
     idleTimer.unref?.();
   }
@@ -4024,6 +4052,8 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
       });
       // Canceled jobs are found again from disk when the project next opens.
       voiceoverAbort.abort();
+      generations.stop();
+      await generationJobs.close();
       await media.close();
       await segmentation.close();
       await timelineWatcher.close();

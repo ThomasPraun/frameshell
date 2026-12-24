@@ -12,7 +12,7 @@ import {
   installHint,
   officialPluginProviding,
 } from "@frameshell/protocol";
-import type { ClipAdapter, PluginManifest, SpeechProvider, TranscriptionProvider } from "@frameshell/plugin-api";
+import type { ClipAdapter, GenerationProvider, PluginManifest, SpeechProvider, TranscriptionProvider } from "@frameshell/plugin-api";
 import type { RegisteredClipType } from "../clips/renderer.js";
 import { type LoadedPlugin, PluginLoadError, loadPlugin, readManifest } from "./loader.js";
 import { AGENT_SKILLS_DIR, type SkillSync, syncPluginSkills } from "./skills.js";
@@ -247,6 +247,19 @@ export class PluginHost {
     return this.#provider(root, id, SPEECH);
   }
 
+  /** Every video generation provider of the project's loaded plugins (ADR 0054). Throws `ProjectNotTrusted`. */
+  async generationProviders(root: string): Promise<GenerationProvider[]> {
+    return this.#providers(root, GENERATION);
+  }
+
+  /**
+   * Generation provider `id` from the project's loaded plugins. Throws `ProjectNotTrusted`,
+   * `InvalidPlugin` (its plugin failed to load) or `GenerationProviderNotFound` (data lists the loaded providers).
+   */
+  async generationProvider(root: string, id: string): Promise<GenerationProvider> {
+    return this.#provider(root, id, GENERATION);
+  }
+
   async #providers<T>(root: string, kind: ProviderKind<T>): Promise<T[]> {
     const { pins, trust, loaded } = await this.#exclusive(root, () => this.#ensureLoaded(root));
     if (!loaded && trust !== "not-required") throw notTrusted(root, trust, pins);
@@ -369,7 +382,7 @@ export class PluginHost {
   }
 }
 
-/** One kind of provider plugins contribute, for the lookup transcription and speech share. */
+/** One kind of provider plugins contribute, for the lookup transcription, speech and generation share. */
 interface ProviderKind<T> {
   /** Lowercase, for messages: `transcription provider`. */
   label: string;
@@ -403,6 +416,14 @@ const SPEECH: ProviderKind<SpeechProvider> = {
   declared: (manifest) => manifest.contributes.speechProviders,
   notFound: ErrorCode.SpeechProviderNotFound,
   hint: (id) => providerHint("speech-provider", id),
+};
+
+const GENERATION: ProviderKind<GenerationProvider> = {
+  label: "generation provider",
+  registered: (plugin) => plugin.generationProviders,
+  declared: (manifest) => manifest.contributes.generationProviders,
+  notFound: ErrorCode.GenerationProviderNotFound,
+  hint: () => INSTALL_HINT,
 };
 
 /** Link the skills of the plugins that loaded; a failure to link is a warning, never a failed load. */
@@ -445,6 +466,7 @@ function failed(name: string, pin: string, error: string, base?: LoadedPlugin): 
     clipTypes: new Map(),
     transcriptionProviders: new Map(),
     speechProviders: new Map(),
+    generationProviders: new Map(),
   };
 }
 
