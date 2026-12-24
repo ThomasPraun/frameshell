@@ -211,6 +211,70 @@ export const en = {
       ] as [string, string][],
     },
   },
+  finish: {
+    marker: "Finish",
+    title: "From the rough cut<br />to the finished film.",
+    lede: "Colour, music, titles, voice and every size you need. Ask for each one, watch it happen, and change it by hand.",
+    guide: "Read the guide",
+    colour: {
+      title: "Colour that fits the film",
+      body: "The agent measures each clip, corrects exposure and white balance, and gives it a look. Six are built in, and your own LUTs work too. Grain, vignette and cinema bars finish it.",
+      original: "Original",
+      hint: "Pick a look.",
+    },
+    shoot: {
+      title: "Record with a teleprompter",
+      body: "Camera, microphone and screen at once. The script follows your voice, and every take is compared with it.",
+      script: "Three coffee shops, one street, and only ten minutes to try them.",
+      // Word of the script that the first take skips, counted from 0.
+      skipped: 6,
+      take: "Take {n}",
+      missed: "Skipped: “{word}”",
+      match: "Matches the script",
+    },
+    variants: {
+      title: "One edit, every size",
+      body: "Horizontal, square, portrait and vertical from the same cuts. Versions per language or product come from a table.",
+      headline: "Three coffee shops",
+    },
+    music: {
+      title: "Music that knows where the cut is",
+      body: "Cuts move onto the beat, the track dips while someone speaks, and its last hit lands on the end card. No track? Make one on your computer.",
+      tracks: ["Video", "Voice", "Music"],
+      endCard: "End card",
+      steps: ["Cuts on the beat", "Lower under the voice", "Last hit on the end card"],
+    },
+    titles: {
+      title: "Titles, transitions and motion",
+      body: "Name tags, cards and charts in HTML or React, 3D scenes from Blender, wipes, pushes and slow zooms. Each one is a clip you can move.",
+      people: [
+        ["Laura", "Host"],
+        ["Marcos", "Film editor"],
+      ] as [string, string][],
+    },
+    brand: {
+      title: "Your brand, captured",
+      body: "Logo, colours and fonts read from your website. They become rules that every video follows.",
+      items: ["Logo", "Colours", "Font"],
+    },
+    voice: {
+      title: "Voiceover from a script",
+      body: "OpenAI voices, paid on your own account. Numbers are spelled out for the voice and stay as digits in the captions.",
+      labels: ["Script", "Voice", "Captions"],
+      written: "Save 20% today",
+      spoken: "Save twenty percent today",
+    },
+    reference: {
+      title: "Make it like this video",
+      body: "Give it a video you like. Frameshell measures its rhythm, colour and sound, so yours can follow them without copying its content.",
+      labels: ["Reference", "Yours"],
+      unit: "Shot lengths",
+    },
+    handoff: {
+      title: "Ready to publish, or to hand off",
+      body: "Export for each platform, or send the whole timeline to another editor.",
+    },
+  },
   workflows: {
     marker: "Workflows",
     title: "Five ways to start.",

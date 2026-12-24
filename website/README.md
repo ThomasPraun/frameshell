@@ -24,6 +24,9 @@ Needs Node >= 22.22 (Astro's minimum), pinned in `.node-version`.
 | `src/components/Showcase.astro`, `src/scripts/showcase.ts` | Hero carousel (one clip, a layer per part) and the project tree it leads into |
 | `src/styles/showcase.css` | Carousel and tree styles, scoped under `.sc` |
 | `public/media/podcast.mp4`, `podcast-poster.jpg` | The clip the carousel edits (AI-generated, 9.4 s) |
+| `src/components/Finish.astro`, `src/scripts/finish.ts` | Nine animated demos (colour, shoot, formats, music, titles, brand, voiceover, reference, hand-off). The markup is each demo's finished state; the script loops it only while on screen, never with reduced motion |
+| `public/media/look-*.jpg` | The poster through each built-in look: `cubeText(gradeTable(...))` of `packages/schema/src/grade.ts` applied with ffmpeg `lut3d`. Render them again when `GRADE_LOOKS` changes |
+| `public/og.png` | Picture shown when a link to the site is shared (1200 × 630) |
 | `src/components/Ruler.astro` | Scroll timecode ruler (wide screens) and progress bar |
 | `src/styles/global.css` | Colour tokens, shared with the app's palette |
 

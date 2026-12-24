@@ -47,8 +47,8 @@ const alternates = (["en", "es"] as const).map((l) => ({ lang: l, href: new URL(
     <meta property="og:description" content={meta.description} />
     <meta property="og:url" content={canonical} />
     <meta property="og:locale" content={t.meta.ogLocale} />
-    <meta property="og:image" content={new URL("/apple-touch-icon.png", Astro.site)} />
-    <meta name="twitter:card" content="summary" />
+    <meta property="og:image" content={new URL("/og.png", Astro.site)} />
+    <meta name="twitter:card" content="summary_large_image" />
     <meta name="generator" content={Astro.generator} />
     <script type="application/json" id="i18n" set:html={JSON.stringify(t.runtime)} />
   </head>
