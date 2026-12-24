@@ -150,6 +150,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Website: the landing page's demo is now one chat that improves the same video step by step (cut, cameras, title and
+  animations, film look, music, sponsor close, vertical short and thumbnail). Every version is a real Frameshell
+  export, with that version's timeline under it. It ends with the film going into its project folder.
 - MCP clients that declare forms but answer none (unattended runs) can no longer trust plugins, install them or remove
   downloads through MCP (ADR 0053): do it in the app or with the CLI.
 - Website: a new section shows, with an animated demo each, what recent versions added: colour looks, shooting with a
