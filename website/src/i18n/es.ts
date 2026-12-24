@@ -65,16 +65,16 @@ export const es: Dict = {
         reply: "Ahora hay cuatro planos: la pregunta de ella, la respuesta de él, los dos juntos y otra vez ella. Salen de tu única toma, cada uno con un acercamiento lento.",
       },
       {
-        ask: "Agrega una placa de título y el nombre de él. Dibuja lo que dice de las líneas de tiempo y pon la palabra MESS en la pared, detrás de ellos.",
-        reply: "El título entra después de la pregunta. La línea de tiempo ordenada se desarma cuando él dice “mess”, y la palabra grande queda detrás de sus cabezas. Todo es código que puedes cambiar.",
+        ask: "Agrega el título del programa y el nombre de él. Dibuja lo que dice de las líneas de tiempo y pon la palabra MESS en la pared, detrás de ellos.",
+        reply: "El título queda en la pared, detrás de ellos, en la pausa después de la pregunta, así el video nunca se detiene. La línea de tiempo ordenada se desarma cuando él dice “mess”, y la palabra grande también cae detrás de ellos. Todo es código que puedes cambiar.",
       },
       {
         ask: "Que parezca cine.",
         reply: "Le di un color más cálido, más contraste, bordes oscurecidos y un grano leve, y lo encuadré con barras anchas.",
       },
       {
-        ask: "Ahora música que entre con el título y baje cuando hablan. También efectos de sonido, pero pocos.",
-        reply: "La música arranca con la placa de título y baja cada vez que alguien habla. Sumé cuatro efectos. Frameshell generó todo el sonido en tu computadora, así que no hay licencias que pagar.",
+        ask: "Ahora agrega música que quede por debajo de las voces y un par de efectos de sonido suaves.",
+        reply: "La música entra suave debajo de la pregunta y sube de a poco, siempre por debajo de las voces. Sumé dos efectos. Frameshell generó todo el sonido en tu computadora, así que no hay licencias que pagar.",
       },
       {
         ask: "Termina con nuestro patrocinador, justo después de que ella lo menciona.",
@@ -93,7 +93,7 @@ export const es: Dict = {
         { path: "assets/podcast.mp4", by: "tú", note: "Tu grabación. Es el único archivo que traes." },
         { path: "transcripts/podcast.words.json", by: "automático", note: "Cada palabra dicha con su tiempo. De aquí salen los subtítulos y los cortes limpios." },
         { path: "timelines/main.json", by: "agente y tú", note: "La edición en sí. Arrastrar un clip en la app cambia este archivo, y el agente también lo cambia." },
-        { path: "compositions/hyperframes/title/index.html", by: "agente", note: "La placa de título, escrita como una página web y renderizada sobre el video." },
+        { path: "compositions/hyperframes/title/index.html", by: "agente", note: "El título, escrito como una página web y renderizado sobre el video." },
         { path: "exports/episode.mp4", by: "exportación", note: "El episodio terminado, con subtítulos y el sonido nivelado." },
         { path: "exports/short-9x16.mp4", by: "exportación", note: "El short vertical. Vuelve a exportarlo cada vez que cambie el episodio." },
       ],

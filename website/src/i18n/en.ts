@@ -63,16 +63,16 @@ export const en = {
         reply: "Four shots now: her question, his answer, both of them, and her again. They are framed from your single take, each with a slow push in.",
       },
       {
-        ask: "Add a title card and his name. Draw what he says about timelines, and put the word MESS on the wall behind them.",
-        reply: "The title lands after her question. The tidy timeline falls apart when he says “mess”, and the big word sits behind their heads. All of it is code you can change.",
+        ask: "Add the show's title and his name. Draw what he says about timelines, and put the word MESS on the wall behind them.",
+        reply: "The title is on the wall behind them, in the pause after her question, so the video never stops. The tidy timeline falls apart when he says “mess”, and the big word lands behind them too. All of it is code you can change.",
       },
       {
         ask: "Make it look like film.",
         reply: "I warmed the colour, added contrast, a vignette and light grain, and framed it with wide bars.",
       },
       {
-        ask: "Now music that hits on the title and drops under the voices. Sound effects too, but only a few.",
-        reply: "The music starts on the title card and dips whenever someone speaks. I added four effects. Frameshell made all the sound on your computer, so there is no licence to clear.",
+        ask: "Now add music that stays under the voices, and a couple of quiet sound effects.",
+        reply: "The music comes in softly under her question and climbs slowly, always below the voices. I added two effects. Frameshell made all the sound on your computer, so there is no licence to clear.",
       },
       {
         ask: "End on our sponsor, right after she mentions them.",
@@ -91,7 +91,7 @@ export const en = {
         { path: "assets/podcast.mp4", by: "you", note: "Your recording. It is the only file you bring." },
         { path: "transcripts/podcast.words.json", by: "automatic", note: "Every spoken word with its time. Subtitles and clean cuts start here." },
         { path: "timelines/main.json", by: "agent and you", note: "The edit itself. Dragging a clip in the app changes this file, and so does the agent." },
-        { path: "compositions/hyperframes/title/index.html", by: "agent", note: "The title card, written as a web page and rendered over the video." },
+        { path: "compositions/hyperframes/title/index.html", by: "agent", note: "The title, written as a web page and rendered over the video." },
         { path: "exports/episode.mp4", by: "export", note: "The finished episode, with subtitles and levelled sound." },
         { path: "exports/short-9x16.mp4", by: "export", note: "The vertical short. Export it again whenever the episode changes." },
       ],
