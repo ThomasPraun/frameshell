@@ -89,6 +89,16 @@ describe("serveMedia", () => {
     expect((await serveMedia(get(`${base}.frameshell/audio-fx/notes.txt`), roots)).status).toBe(403);
   });
 
+  it("serves thumbnails and the project's sounds, not its source videos (they play their proxy)", async () => {
+    const { root, roots, base } = project();
+    mkdirSync(join(root, ".frameshell", "thumbs", "abc"), { recursive: true });
+    writeFileSync(join(root, ".frameshell", "thumbs", "abc", "0000.jpg"), BYTES);
+    writeFileSync(join(root, "assets", "song.mp3"), BYTES);
+    expect((await serveMedia(get(`${base}.frameshell/thumbs/abc/0000.jpg`), roots)).headers.get("content-type")).toBe("image/jpeg");
+    expect((await serveMedia(get(`${base}assets/song.mp3`), roots)).headers.get("content-type")).toBe("audio/mpeg");
+    expect((await serveMedia(get(`${base}assets/take.mp4`), roots)).status).toBe(403);
+  });
+
   it("answers a byte range with 206 and exactly those bytes", async () => {
     const { roots, base } = project();
     const response = await serveMedia(get(`${base}.frameshell/proxies/abc.pcm`, { Range: "bytes=100-199" }), roots);

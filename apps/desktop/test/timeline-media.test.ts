@@ -33,6 +33,7 @@ function fakeMedia(files: Record<string, unknown> = {}) {
     read: async (path) => new TextEncoder().encode(JSON.stringify(files[path] ?? PEAKS)),
     onChanged: () => () => undefined,
     import: async () => ({ imported: [], refused: [] }),
+    choose: async () => [],
   };
   return { api, reply: (assets: AssetInfo[]) => replies.shift()!(assets) };
 }

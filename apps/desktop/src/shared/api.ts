@@ -515,9 +515,10 @@ export interface FrameshellApi {
     /**
      * Put media among `assets` (project-relative videos, sounds, stills) on `timeline` as one undoable step (#738): with
      * `target`, from that time on that track (the drop point of a drag from Files); otherwise at the end of the first
-     * track of its kind, adding one when there is none. Resolves with the new clip ids and what the daemon refused.
+     * track of its kind, adding one when there is none. `target.insert` opens the timeline there instead: clips across
+     * that time are split and later ones make room. `ranges`: source seconds to use of an asset, by path. Resolves with the new clip ids and what the daemon refused.
      */
-    addMedia(timeline: string, assets: string[], target?: { track: string; start: number }): Promise<{ clips: string[]; refused: { asset: string; message: string }[] }>;
+    addMedia(timeline: string, assets: string[], target?: { track?: string; start: number; insert?: boolean }, ranges?: Record<string, { in: number; out: number }>): Promise<{ clips: string[]; refused: { asset: string; message: string }[] }>;
     /**
      * Put a text over the picture of `timeline` at second `at` as one undoable step: a title made from a HyperFrames
      * template, saying `texts` (a lower third's name and role). Resolves with the new clip, or with what the project
@@ -662,6 +663,8 @@ export interface FrameshellApi {
      * paths made and the paths refused as not media. Rejects with the daemon's message.
      */
     import(paths: string[]): Promise<{ imported: string[]; refused: string[] }>;
+    /** Pick media with the OS dialog and {@link import} it. Resolves with the asset paths made; [] when cancelled. */
+    choose(): Promise<string[]>;
   };
   context: {
     /**
@@ -1263,6 +1266,7 @@ export const Channel = {
   projectStartOffered: "project:start-offered",
   projectVideosOffered: "project:videos-offered",
   mediaImport: "media:import",
+  mediaChoose: "media:choose",
   filesTree: "files:tree",
   filesRead: "files:read",
   filesWrite: "files:write",

@@ -163,6 +163,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `--crop-left` to `--crop-bottom` in the CLI, fields and quarter-turn buttons in the clip settings, and a handle on the
   picture (Shift turns by 15°).
 
+- Source viewer: a video, sound or picture opened in the app plays in its tab, where I and O mark its start and end; the
+  marked stretch goes on the timeline with a drag, at the end of its track, or at the playhead, moving what follows.
+- Media view in the sidebar: the project's media as thumbnails, with search and Import.
+- J, K and L play the timeline or a source backwards, stop it and play it, faster with each press.
+
 ### Changed
 
 - Website: the landing page's demo is now one chat that improves the same video step by step (cut, cameras, title and
@@ -265,6 +270,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - With no file open in the editor, the preview takes the whole row, and the clip settings stand in a column beside the
   picture, which keeps its size whatever is selected. An open file or the transcript takes its half back.
+- The sidebar shows its views as a column of icons, so none is hidden behind a More button.
 
 ### Fixed
 

@@ -130,6 +130,7 @@ import {
 } from "../timeline/transitions.js";
 import {
   addToTimeline,
+  droppedRanges,
   carriesMedia,
   droppedMedia,
   onMediaAdded,
@@ -1531,7 +1532,7 @@ function TimelineCanvas({
       row && (row.kind === "video" || row.kind === "audio")
         ? { track: row.id, start: onGrid(timeAt(x)) }
         : undefined;
-    void addToTimeline(paths, target);
+    void addToTimeline(paths, target, droppedRanges(event.dataTransfer));
   };
 
   /** On the frame grid, as a stroke on a turn lane names frames the agent can address. */

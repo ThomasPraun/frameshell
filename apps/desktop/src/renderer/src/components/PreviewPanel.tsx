@@ -107,7 +107,7 @@ export function PreviewPanel({
   const program = useProgram(variant ? shown : undefined);
   const stillRef = useRef(still);
   stillRef.current = still;
-  const { time, playing, frames, fps } = useTransport();
+  const { time, playing, shuttle, frames, fps } = useTransport();
   const frameBox = useRef<HTMLDivElement>(null);
   const body = useRef<HTMLDivElement>(null);
   const player = useRef<PreviewPlayer | null>(null);
@@ -217,8 +217,11 @@ export function PreviewPanel({
       if (event.key === "Escape" && here && doc?.fullscreenElement) leaveFullScreen(doc);
       else if (event.key === "Escape" && elementMode.get().clip) elementMode.leave();
       else if ((event.key === "f" || event.key === "F") && !event.shiftKey && here) toggleFullScreen(panel);
-      else if (!timed && [" ", "ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+      else if (!timed && [" ", "ArrowLeft", "ArrowRight", "Home", "End", "j", "k", "l"].includes(event.key)) return;
       else if (event.key === " " && !isTag(event.target, "BUTTON")) transport.toggle();
+      else if (event.code === "KeyJ" && !event.shiftKey) transport.shuttle(-1);
+      else if (event.code === "KeyK" && !event.shiftKey) transport.pause();
+      else if (event.code === "KeyL" && !event.shiftKey) transport.shuttle(1);
       else if (event.key === "ArrowLeft") transport.step(event.shiftKey ? -second : -1);
       else if (event.key === "ArrowRight") transport.step(event.shiftKey ? second : 1);
       else if (event.key === "Home") transport.seek(0);
@@ -345,7 +348,8 @@ export function PreviewPanel({
         />
         <TransportBar
           still={still}
-          playing={playing}
+          playing={playing || shuttle !== 0}
+          shuttle={shuttle}
           disabled={frames === 0}
           notice={notice}
           pickTool={pickTool && !variant}
@@ -834,6 +838,7 @@ function SafeZoneOverlay({ platform, frame }: { platform: PlatformId; frame: Siz
 function TransportBar({
   still,
   playing,
+  shuttle,
   disabled,
   notice,
   pickTool,
@@ -849,6 +854,8 @@ function TransportBar({
   /** An image project: the tools stay, the playback buttons go. */
   still: boolean;
   playing: boolean;
+  /** Speed of a fast or backward run; 0 without one. */
+  shuttle: number;
   disabled: boolean;
   notice: string | null;
   pickTool: boolean;
@@ -910,6 +917,11 @@ function TransportBar({
               {playing ? <path d="M4.5 3h2.5v10H4.5zM9 3h2.5v10H9z" fill="currentColor" /> : <path d="M4.5 2.5v11L13 8z" fill="currentColor" />}
             </svg>
           </button>
+          {shuttle !== 0 && (
+            <span className="panel-meta" data-testid="preview-shuttle">
+              {`${shuttle}×`}
+            </span>
+          )}
           <button className="icon-button" aria-label={t.preview.nextFrame} data-tip={t.preview.nextFrameHint} disabled={disabled} onClick={() => transport.step(1)}>
             <svg viewBox="0 0 16 16" aria-hidden="true">
               <path d="M6 3.5L11.5 8 6 12.5" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />

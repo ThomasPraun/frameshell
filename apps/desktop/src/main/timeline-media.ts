@@ -15,10 +15,27 @@ export interface TimelineMediaDeps {
   alone: <T>(work: () => Promise<T>) => Promise<T>;
 }
 
-/** Where a drop on the timeline puts the media: the track under the pointer and the time there. */
+/** Where on the timeline the media goes. */
 export interface MediaTarget {
-  track: string;
+  /** The track under a drop; absent: the first of each file's kind. */
+  track?: string;
   start: number;
+  /** Open the timeline at `start`: clips across it are split, later ones move right by what goes in. */
+  insert?: boolean;
+}
+
+/** Source seconds to use of an asset, by its path; an asset without one goes in whole. */
+export type MediaRanges = Readonly<Record<string, { in: number; out: number }>>;
+
+/** `value` from the renderer as {@link MediaRanges}, without entries that are not a stretch. */
+export function mediaRanges(value: unknown): MediaRanges {
+  if (typeof value !== "object" || value === null) return {};
+  return Object.fromEntries(
+    Object.entries(value as Record<string, { in?: unknown; out?: unknown } | null>).flatMap(([asset, range]) => {
+      const [from, to] = [range?.in, range?.out];
+      return typeof from === "number" && typeof to === "number" && from >= 0 && to > from && Number.isFinite(to) ? [[asset, { in: from, out: to }]] : [];
+    }),
+  );
 }
 
 /** What {@link addMediaClips} did: the new clip ids, and the assets it could not place with the daemon's reason. */
@@ -41,7 +58,7 @@ export function trackKindOf(asset: string): "video" | "audio" | null {
  * track), and a track named "Video" or "Audio" is added when there is none. A still image lasts {@link STILL_SECONDS}.
  * Other files are skipped. An asset the daemon refuses (an overlap at the target) is reported, the others still go in.
  */
-export async function addMediaClips(dir: string, timeline: string, assets: readonly string[], deps: TimelineMediaDeps, target?: MediaTarget): Promise<AddedMedia> {
+export async function addMediaClips(dir: string, timeline: string, assets: readonly string[], deps: TimelineMediaDeps, target?: MediaTarget, ranges: MediaRanges = {}): Promise<AddedMedia> {
   const media = assets.flatMap((asset) => {
     const kind = trackKindOf(asset);
     return kind ? [{ asset, kind }] : [];
@@ -51,15 +68,17 @@ export async function addMediaClips(dir: string, timeline: string, assets: reado
   return deps.alone(async () => {
     const label = media.length === 1 ? `Add ${basename(media[0]!.asset)}` : `Add ${media.length} clips`;
     await deps.request("tx.begin", { label, autoCommitAfter: 30 });
+    let refusedInsert = false;
     try {
       const { tracks } = await deps.request("track.list", { cwd: dir, timeline });
-      const targetKind = target ? tracks.find((track) => track.id === target.track)?.kind : undefined;
+      const targetKind = target?.track ? tracks.find((track) => track.id === target.track)?.kind : undefined;
       const trackFor = new Map<string, string>();
       for (const track of tracks) if ((track.kind === "video" || track.kind === "audio") && !trackFor.has(track.kind)) trackFor.set(track.kind, track.id);
       let next = target?.start;
+      if (target?.insert) await splitAt(dir, timeline, target.start, deps);
       for (const { asset, kind } of media) {
-        const aimed = target && targetKind === kind;
-        let track = aimed ? target.track : trackFor.get(kind);
+        const aimed = target !== undefined && (target.track === undefined || targetKind === kind);
+        let track = aimed && target.track ? target.track : trackFor.get(kind);
         if (!track) {
           const made = await deps.request("track.add", { cwd: dir, timeline, kind, name: kind === "video" ? "Video" : "Audio" });
           track = made.changes.added[0];
@@ -73,17 +92,31 @@ export async function addMediaClips(dir: string, timeline: string, assets: reado
             track,
             asset,
             ...(aimed && next !== undefined ? { start: next } : {}),
-            ...(isImageFile(asset) ? { duration: STILL_SECONDS } : {}),
+            ...(aimed && target.insert ? { ripple: true } : {}),
+            ...(isImageFile(asset) ? { duration: STILL_SECONDS } : (ranges[asset] ?? {})),
           });
           added.clips.push(...result.changes.added);
           if (aimed) next = result.changes.range?.to ?? undefined;
         } catch (error) {
           added.refused.push({ asset, message: (error as Error).message ?? String(error) });
+          refusedInsert ||= target?.insert === true;
         }
       }
     } finally {
-      await deps.request("tx.commit", {}).catch(() => undefined);
+      // Nothing went in where the timeline was opened: its clips stay whole.
+      await deps.request(refusedInsert && added.clips.length === 0 ? "tx.abort" : "tx.commit", {}).catch(() => undefined);
     }
     return added;
   });
+}
+
+/** Split every clip that plays across second `at`, so a ripple there moves its second half too and tracks stay in sync. */
+async function splitAt(dir: string, timeline: string, at: number, deps: TimelineMediaDeps): Promise<void> {
+  const view = await deps.request("timeline.show", { cwd: dir, timeline });
+  const frame = (seconds: number) => Math.round(seconds * view.fps);
+  for (const { clips } of view.tracks) {
+    for (const clip of clips) {
+      if (clip.end !== null && frame(clip.start) < frame(at) && frame(at) < frame(clip.end)) await deps.request("clip.split", { cwd: dir, timeline, clip: clip.id, at });
+    }
+  }
 }

@@ -86,7 +86,7 @@ const api: FrameshellApi = {
     replaceImage: (timeline, clip) => invokeOutcome(Channel.timelineReplaceImage, timeline, clip),
     addLayers: (timeline, assets) => invokeOutcome(Channel.timelineAddLayers, timeline, assets),
     addImages: (timeline) => invokeOutcome(Channel.timelineAddImages, timeline),
-    addMedia: (timeline, assets, target) => invokeOutcome(Channel.timelineAddMedia, timeline, assets, target),
+    addMedia: (timeline, assets, target, ranges) => invokeOutcome(Channel.timelineAddMedia, timeline, assets, target, ranges),
     addTitle: (timeline, kind, at, texts) => invokeOutcome(Channel.timelineAddTitle, timeline, kind, at, texts),
     cutOut: (timeline, clip, mask) => invokeOutcome(Channel.timelineCutOut, timeline, clip, mask),
     exportImage: (timeline) => invokeOutcome(Channel.timelineExportImage, timeline),
@@ -140,6 +140,7 @@ const api: FrameshellApi = {
     read: (path) => invokeOutcome(Channel.mediaRead, path),
     onChanged: (listener) => subscribe(Channel.mediaChanged, listener),
     import: (paths) => invokeOutcome(Channel.mediaImport, paths),
+    choose: () => invokeOutcome(Channel.mediaChoose),
   },
   context: {
     captureFrame: (at) => invokeOutcome(Channel.contextCaptureFrame, at),
