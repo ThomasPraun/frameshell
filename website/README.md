@@ -21,9 +21,11 @@ Needs Node >= 22.22 (Astro's minimum), pinned in `.node-version`.
 | `src/components/DocsPage.astro`, `src/docs.ts` | Docs section (`/docs/`, `/es/docs/`): index of cards, then one page per Markdown file with a sidebar, "On this page" and previous/next. Groups and their order are `DOC_SECTIONS` |
 | `src/content/docs/<lang>/<slug>.md` | One docs page per file and language (front matter: `title`, `description`, `section`, `order`; schema in `src/content.config.ts`). Pages link each other as `../<slug>/` |
 | `src/i18n/en.ts`, `src/i18n/es.ts` | Every visible string, one file per language |
-| `src/components/Showcase.astro`, `src/scripts/showcase.ts` | Hero carousel (one clip, a layer per part) and the project tree it leads into |
+| `src/components/Showcase.astro`, `src/scripts/showcase.ts` | The chat that improves one video, version by version, and the project folder it leads into |
 | `src/styles/showcase.css` | Carousel and tree styles, scoped under `.sc` |
-| `public/media/podcast.mp4`, `podcast-poster.jpg` | The clip the carousel edits (AI-generated, 9.4 s) |
+| `public/media/podcast.mp4`, `podcast-poster.jpg` | The clip the chat edits (AI-generated, 9.4 s) |
+| `public/media/film-*.mp4`, `film-*.jpg` | One Frameshell export per chat step, the vertical short, the thumbnail and posters |
+| `src/data/film.json` | Per step: its file, the part the chat plays and its timeline lanes; also the excerpts in the project folder |
 | `src/components/Ruler.astro` | Scroll timecode ruler (wide screens) and progress bar |
 | `src/styles/global.css` | Colour tokens, shared with the app's palette |
 
@@ -39,9 +41,9 @@ Docs pages are written for the person using the app, not for the agent: what to 
 
 Adding a language: copy `es.ts`, add the locale to `i18n` in `astro.config.mjs` and to `src/i18n/index.ts`, and add a page under `src/pages/<lang>/`.
 
-## The carousel clip
+## The showcase videos
 
-The carousel's timings (subtitle cues, the cut, the zooms, the short) come from the clip's word-level transcript and are constants at the top of `src/scripts/showcase.ts`. Replacing the clip means re-transcribing it and updating those constants. Keep media files under 25 MB (Cloudflare Pages limit); this one is about 2 MB. Longer videos go on YouTube or Cloudflare R2, not in the repo.
+Every version in the chat is a real export of a Frameshell project that lives outside this repo, one timeline per step. `src/data/film.json` is generated from those timelines, so the lanes under the video are the real ones. After changing the edit, export again, encode for the web (H.264, 1600 px wide, faststart) and regenerate `film.json`; the requests and replies are `showcase.steps` in `src/i18n/`, one per step. Keep media files under 25 MB (Cloudflare Pages limit); these are under 3 MB each. Longer videos go on YouTube or Cloudflare R2, not in the repo.
 
 ## Deploy: Cloudflare Pages
 

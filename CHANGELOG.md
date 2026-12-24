@@ -120,6 +120,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Website: the landing page's demo is now one chat that improves the same video step by step (cut, cameras, title and
+  animations, film look, music, sponsor close, vertical short and thumbnail). Every version is a real Frameshell
+  export, with that version's timeline under it.
+
 - Finished exports (#825, protocol 193):
   - `render` without `--preset` names its files by format: `--formats 16x9,9x16` writes `exports/main-16x9.mp4` and
     `exports/main-9x16.mp4`, and a project whose frame is not the default preset's aspect writes `exports/main-<format>.mp4`,

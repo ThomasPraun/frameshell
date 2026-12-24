@@ -1,0 +1,835 @@
+{
+  "total": 12.5,
+  "steps": [
+    {
+      "src": "/media/film-s1.mp4",
+      "seconds": 7.751,
+      "play": [
+        0,
+        4.2
+      ],
+      "lanes": [
+        {
+          "kind": "subtitles",
+          "name": "subtitles",
+          "clips": [
+            {
+              "from": 0.15,
+              "to": 0.74,
+              "text": "What can't you"
+            },
+            {
+              "from": 0.74,
+              "to": 1.42,
+              "text": "edit without?"
+            },
+            {
+              "from": 2.013,
+              "to": 2.863,
+              "text": "A good timeline."
+            },
+            {
+              "from": 3.573,
+              "to": 4.353,
+              "text": "If your timeline's"
+            },
+            {
+              "from": 4.353,
+              "to": 4.625,
+              "text": "a mess,"
+            },
+            {
+              "from": 5.033,
+              "to": 5.773,
+              "text": "your video's a"
+            },
+            {
+              "from": 5.773,
+              "to": 5.916,
+              "text": "mess."
+            },
+            {
+              "from": 6.554,
+              "to": 6.954,
+              "text": "Brought to you"
+            },
+            {
+              "from": 6.954,
+              "to": 7.664,
+              "text": "by our sponsor."
+            }
+          ]
+        },
+        {
+          "kind": "video",
+          "name": "video",
+          "clips": [
+            {
+              "from": 0,
+              "to": 1.458,
+              "text": "podcast.mp4"
+            },
+            {
+              "from": 1.458,
+              "to": 4.625,
+              "text": "podcast.mp4"
+            },
+            {
+              "from": 4.625,
+              "to": 5.916,
+              "text": "podcast.mp4"
+            },
+            {
+              "from": 5.917,
+              "to": 7.751,
+              "text": "podcast.mp4"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "src": "/media/film-s2.mp4",
+      "seconds": 7.751,
+      "play": [
+        0,
+        7.7
+      ],
+      "lanes": [
+        {
+          "kind": "subtitles",
+          "name": "subtitles",
+          "clips": [
+            {
+              "from": 0.15,
+              "to": 0.74,
+              "text": "What can't you"
+            },
+            {
+              "from": 0.74,
+              "to": 1.42,
+              "text": "edit without?"
+            },
+            {
+              "from": 2.013,
+              "to": 2.863,
+              "text": "A good timeline."
+            },
+            {
+              "from": 3.573,
+              "to": 4.353,
+              "text": "If your timeline's"
+            },
+            {
+              "from": 4.353,
+              "to": 4.625,
+              "text": "a mess,"
+            },
+            {
+              "from": 5.033,
+              "to": 5.773,
+              "text": "your video's a"
+            },
+            {
+              "from": 5.773,
+              "to": 5.916,
+              "text": "mess."
+            },
+            {
+              "from": 6.554,
+              "to": 6.954,
+              "text": "Brought to you"
+            },
+            {
+              "from": 6.954,
+              "to": 7.664,
+              "text": "by our sponsor."
+            }
+          ]
+        },
+        {
+          "kind": "video",
+          "name": "video",
+          "clips": [
+            {
+              "from": 0,
+              "to": 1.458,
+              "text": "podcast.mp4"
+            },
+            {
+              "from": 1.458,
+              "to": 4.625,
+              "text": "podcast.mp4"
+            },
+            {
+              "from": 4.625,
+              "to": 5.916,
+              "text": "podcast.mp4"
+            },
+            {
+              "from": 5.917,
+              "to": 7.751,
+              "text": "podcast.mp4"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "src": "/media/film-s3.mp4",
+      "seconds": 9.834,
+      "play": [
+        0.5,
+        8
+      ],
+      "lanes": [
+        {
+          "kind": "subtitles",
+          "name": "subtitles",
+          "clips": [
+            {
+              "from": 0.15,
+              "to": 0.74,
+              "text": "What can't you"
+            },
+            {
+              "from": 0.74,
+              "to": 1.42,
+              "text": "edit without?"
+            },
+            {
+              "from": 4.097,
+              "to": 4.947,
+              "text": "A good timeline."
+            },
+            {
+              "from": 5.657,
+              "to": 6.437,
+              "text": "If your timeline's"
+            },
+            {
+              "from": 6.437,
+              "to": 6.709,
+              "text": "a mess,"
+            },
+            {
+              "from": 7.116,
+              "to": 7.856,
+              "text": "your video's a"
+            },
+            {
+              "from": 7.856,
+              "to": 7.999,
+              "text": "mess."
+            },
+            {
+              "from": 8.637,
+              "to": 9.037,
+              "text": "Brought to you"
+            },
+            {
+              "from": 9.037,
+              "to": 9.747,
+              "text": "by our sponsor."
+            }
+          ]
+        },
+        {
+          "kind": "generated",
+          "name": "graphics",
+          "clips": [
+            {
+              "from": 3.542,
+              "to": 6.709,
+              "text": "wall"
+            },
+            {
+              "from": 1.458,
+              "to": 3.875,
+              "text": "title"
+            }
+          ]
+        },
+        {
+          "kind": "generated",
+          "name": "behind",
+          "clips": [
+            {
+              "from": 6.708,
+              "to": 8,
+              "text": "mess"
+            }
+          ]
+        },
+        {
+          "kind": "video",
+          "name": "video",
+          "clips": [
+            {
+              "from": 0,
+              "to": 1.458,
+              "text": "podcast.mp4"
+            },
+            {
+              "from": 3.542,
+              "to": 6.709,
+              "text": "podcast.mp4"
+            },
+            {
+              "from": 6.708,
+              "to": 7.999,
+              "text": "podcast.mp4"
+            },
+            {
+              "from": 8,
+              "to": 9.834,
+              "text": "podcast.mp4"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "src": "/media/film-s4.mp4",
+      "seconds": 9.834,
+      "play": [
+        3.4,
+        8
+      ],
+      "lanes": [
+        {
+          "kind": "subtitles",
+          "name": "subtitles",
+          "clips": [
+            {
+              "from": 0.15,
+              "to": 0.74,
+              "text": "What can't you"
+            },
+            {
+              "from": 0.74,
+              "to": 1.42,
+              "text": "edit without?"
+            },
+            {
+              "from": 4.097,
+              "to": 4.947,
+              "text": "A good timeline."
+            },
+            {
+              "from": 5.657,
+              "to": 6.437,
+              "text": "If your timeline's"
+            },
+            {
+              "from": 6.437,
+              "to": 6.709,
+              "text": "a mess,"
+            },
+            {
+              "from": 7.116,
+              "to": 7.856,
+              "text": "your video's a"
+            },
+            {
+              "from": 7.856,
+              "to": 7.999,
+              "text": "mess."
+            },
+            {
+              "from": 8.637,
+              "to": 9.037,
+              "text": "Brought to you"
+            },
+            {
+              "from": 9.037,
+              "to": 9.747,
+              "text": "by our sponsor."
+            }
+          ]
+        },
+        {
+          "kind": "generated",
+          "name": "graphics",
+          "clips": [
+            {
+              "from": 3.542,
+              "to": 6.709,
+              "text": "wall"
+            },
+            {
+              "from": 1.458,
+              "to": 3.875,
+              "text": "title"
+            }
+          ]
+        },
+        {
+          "kind": "generated",
+          "name": "behind",
+          "clips": [
+            {
+              "from": 6.708,
+              "to": 8,
+              "text": "mess"
+            }
+          ]
+        },
+        {
+          "kind": "video",
+          "name": "video",
+          "clips": [
+            {
+              "from": 0,
+              "to": 1.458,
+              "text": "podcast.mp4"
+            },
+            {
+              "from": 3.542,
+              "to": 6.709,
+              "text": "podcast.mp4"
+            },
+            {
+              "from": 6.708,
+              "to": 7.999,
+              "text": "podcast.mp4"
+            },
+            {
+              "from": 8,
+              "to": 9.834,
+              "text": "podcast.mp4"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "src": "/media/film-s5.mp4",
+      "seconds": 9.834,
+      "play": [
+        0,
+        9.8
+      ],
+      "lanes": [
+        {
+          "kind": "subtitles",
+          "name": "subtitles",
+          "clips": [
+            {
+              "from": 0.15,
+              "to": 0.74,
+              "text": "What can't you"
+            },
+            {
+              "from": 0.74,
+              "to": 1.42,
+              "text": "edit without?"
+            },
+            {
+              "from": 4.097,
+              "to": 4.947,
+              "text": "A good timeline."
+            },
+            {
+              "from": 5.657,
+              "to": 6.437,
+              "text": "If your timeline's"
+            },
+            {
+              "from": 6.437,
+              "to": 6.709,
+              "text": "a mess,"
+            },
+            {
+              "from": 7.116,
+              "to": 7.856,
+              "text": "your video's a"
+            },
+            {
+              "from": 7.856,
+              "to": 7.999,
+              "text": "mess."
+            },
+            {
+              "from": 8.637,
+              "to": 9.037,
+              "text": "Brought to you"
+            },
+            {
+              "from": 9.037,
+              "to": 9.747,
+              "text": "by our sponsor."
+            }
+          ]
+        },
+        {
+          "kind": "generated",
+          "name": "graphics",
+          "clips": [
+            {
+              "from": 3.542,
+              "to": 6.709,
+              "text": "wall"
+            },
+            {
+              "from": 1.458,
+              "to": 3.875,
+              "text": "title"
+            }
+          ]
+        },
+        {
+          "kind": "generated",
+          "name": "behind",
+          "clips": [
+            {
+              "from": 6.708,
+              "to": 8,
+              "text": "mess"
+            }
+          ]
+        },
+        {
+          "kind": "video",
+          "name": "video",
+          "clips": [
+            {
+              "from": 0,
+              "to": 1.458,
+              "text": "podcast.mp4"
+            },
+            {
+              "from": 3.542,
+              "to": 6.709,
+              "text": "podcast.mp4"
+            },
+            {
+              "from": 6.708,
+              "to": 7.999,
+              "text": "podcast.mp4"
+            },
+            {
+              "from": 8,
+              "to": 9.834,
+              "text": "podcast.mp4"
+            }
+          ]
+        },
+        {
+          "kind": "audio",
+          "name": "music",
+          "clips": [
+            {
+              "from": 1.458,
+              "to": 9.833,
+              "text": "music"
+            }
+          ]
+        },
+        {
+          "kind": "audio",
+          "name": "sfx",
+          "clips": [
+            {
+              "from": 0.167,
+              "to": 1.459,
+              "text": "riser"
+            },
+            {
+              "from": 1.458,
+              "to": 2.958,
+              "text": "impact"
+            },
+            {
+              "from": 3.292,
+              "to": 3.875,
+              "text": "whoosh"
+            },
+            {
+              "from": 7.625,
+              "to": 7.875,
+              "text": "glitch"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "src": "/media/film-s6.mp4",
+      "seconds": 12.5,
+      "play": [
+        0,
+        12.5
+      ],
+      "lanes": [
+        {
+          "kind": "subtitles",
+          "name": "subtitles",
+          "clips": [
+            {
+              "from": 0.15,
+              "to": 0.74,
+              "text": "What can't you"
+            },
+            {
+              "from": 0.74,
+              "to": 1.42,
+              "text": "edit without?"
+            },
+            {
+              "from": 4.097,
+              "to": 4.947,
+              "text": "A good timeline."
+            },
+            {
+              "from": 5.657,
+              "to": 6.437,
+              "text": "If your timeline's"
+            },
+            {
+              "from": 6.437,
+              "to": 6.709,
+              "text": "a mess,"
+            },
+            {
+              "from": 7.116,
+              "to": 7.856,
+              "text": "your video's a"
+            },
+            {
+              "from": 7.856,
+              "to": 7.999,
+              "text": "mess."
+            },
+            {
+              "from": 8.637,
+              "to": 9.037,
+              "text": "Brought to you"
+            },
+            {
+              "from": 9.037,
+              "to": 9.747,
+              "text": "by our sponsor."
+            }
+          ]
+        },
+        {
+          "kind": "generated",
+          "name": "graphics",
+          "clips": [
+            {
+              "from": 3.542,
+              "to": 6.709,
+              "text": "wall"
+            },
+            {
+              "from": 1.458,
+              "to": 3.875,
+              "text": "title"
+            },
+            {
+              "from": 9.833,
+              "to": 12.5,
+              "text": "sponsor"
+            }
+          ]
+        },
+        {
+          "kind": "generated",
+          "name": "behind",
+          "clips": [
+            {
+              "from": 6.708,
+              "to": 8,
+              "text": "mess"
+            }
+          ]
+        },
+        {
+          "kind": "video",
+          "name": "video",
+          "clips": [
+            {
+              "from": 0,
+              "to": 1.458,
+              "text": "podcast.mp4"
+            },
+            {
+              "from": 3.542,
+              "to": 6.709,
+              "text": "podcast.mp4"
+            },
+            {
+              "from": 6.708,
+              "to": 7.999,
+              "text": "podcast.mp4"
+            },
+            {
+              "from": 8,
+              "to": 9.834,
+              "text": "podcast.mp4"
+            }
+          ]
+        },
+        {
+          "kind": "audio",
+          "name": "music",
+          "clips": [
+            {
+              "from": 1.458,
+              "to": 12.5,
+              "text": "music"
+            }
+          ]
+        },
+        {
+          "kind": "audio",
+          "name": "sfx",
+          "clips": [
+            {
+              "from": 0.167,
+              "to": 1.459,
+              "text": "riser"
+            },
+            {
+              "from": 1.458,
+              "to": 2.958,
+              "text": "impact"
+            },
+            {
+              "from": 3.292,
+              "to": 3.875,
+              "text": "whoosh"
+            },
+            {
+              "from": 7.625,
+              "to": 7.875,
+              "text": "glitch"
+            },
+            {
+              "from": 10,
+              "to": 11,
+              "text": "sting"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "src": "/media/film-short.mp4",
+      "seconds": 4.458,
+      "play": [
+        0,
+        4.458
+      ],
+      "lanes": [
+        {
+          "kind": "subtitles",
+          "name": "subtitles",
+          "clips": [
+            {
+              "from": 0.555,
+              "to": 1.405,
+              "text": "A good timeline."
+            },
+            {
+              "from": 2.115,
+              "to": 2.895,
+              "text": "If your timeline's"
+            },
+            {
+              "from": 2.895,
+              "to": 3.167,
+              "text": "a mess,"
+            },
+            {
+              "from": 3.575,
+              "to": 4.315,
+              "text": "your video's a"
+            },
+            {
+              "from": 4.315,
+              "to": 4.458,
+              "text": "mess."
+            }
+          ]
+        },
+        {
+          "kind": "generated",
+          "name": "graphics",
+          "clips": [
+            {
+              "from": 0,
+              "to": 4.458,
+              "text": "hook"
+            }
+          ]
+        },
+        {
+          "kind": "video",
+          "name": "video",
+          "clips": [
+            {
+              "from": 0,
+              "to": 3.167,
+              "text": "podcast.mp4"
+            },
+            {
+              "from": 3.167,
+              "to": 4.458,
+              "text": "podcast.mp4"
+            }
+          ]
+        },
+        {
+          "kind": "audio",
+          "name": "music",
+          "clips": [
+            {
+              "from": 0,
+              "to": 4.458,
+              "text": "music"
+            }
+          ]
+        },
+        {
+          "kind": "audio",
+          "name": "sfx",
+          "clips": [
+            {
+              "from": 0,
+              "to": 1.5,
+              "text": "impact"
+            },
+            {
+              "from": 2.667,
+              "to": 2.917,
+              "text": "glitch"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "peeks": [
+    {
+      "image": "/media/podcast-poster.jpg"
+    },
+    {
+      "code": "{\n  \"words\": [\n    {\n      \"id\": \"w_000001\",\n      \"text\": \"What\",\n      \"start\": 0.15,\n      \"end\": 0.32,\n      \"confidence\": 0.733\n    },\n    {\n      \"id\": \"w_000002\",\n      \"text\": \"can't\",\n      \"start\": 0.43,\n      \"end\": 0.62,\n      \"confidence\": 0.997\n    },\n    {\n      \"id\": \"w_000003\",\n      \"text\": \"you\",\n      \"start\": 0.62,\n      \"end\": 0.74,\n      \"confidence\": 0.999\n    },\n    {\n      \"id\": \"w_000004\",\n      \"text\": \"edit\",\n      \"start\": 0.74,\n      \"end\": 1.02,\n      \"confidence\": 0.998\n    },\n    {\n      \"id\": \"w_000005\",\n      \"text\": \"without?\",\n      \"start\": 1.03,\n      \"end\": 1.42,\n      \"confidence\": 0.953\n    },\n    {\n      \"id\": \"w_000006\",\n      \"text\": \"A\","
+    },
+    {
+      "code": "{\n  \"$schema\": \"https://frameshell.dev/schema/v1/timeline.json\",\n  \"schemaVersion\": 1,\n  \"id\": \"main\",\n  \"revision\": 6,\n  \"tracks\": [\n    {\n      \"id\": \"t_cam\",\n      \"kind\": \"video\",\n      \"name\": \"Camera\",\n      \"clips\": [\n        {\n          \"id\": \"c_s601\",\n          \"start\": 0,\n          \"audio\": {\n            \"effects\": [\n              {\n                \"kind\": \"highpass\",\n                \"frequency\": 85\n              },\n              {\n                \"kind\": \"denoise\",\n                \"floor\": -30,\n                \"reduction\": 8\n              },\n              {\n                \"kind\": \"compressor\",\n                \"threshold\": -20,\n                \"ratio\": 2.5,\n                \"attack\": 8,\n                \"release\": 140,\n                \"makeup\": 2\n              }\n            ]\n          },\n          \"keys\": {\n            \"x\": [\n              {\n                \"at\": 0,\n                \"value\": 422\n              },\n              {\n                \"at\": 1.417,\n                \"value\": 524\n              }\n            ],\n            \"y\": [\n              {\n                \"at\": 0,\n                \"value\": 76\n              },\n              {\n                \"at\": 1.417,\n                \"value\": 94\n              }\n            ],\n            \"scale\": [\n              {\n                \"at\": 0,\n                \"value\": 1.5"
+    },
+    {
+      "code": "M.bind(\"title\", function (t) {\n  var sweep = M.ease(\"camera\", (t - 0.08) / 0.75);\n  var x = -20 + 1960 * sweep;\n  each(\".head\", function (e) { M.write(e, { x: x }); });\n  [0, 1, 2].forEach(function (i) {\n    // The clip snaps when the playhead is a third of the way through it.\n    var at = [0.3, 0.44, 0.55][i];\n    var y = off[i] * (1 - M.spring(\"snappy\", t - at));\n    each(\".s\" + i, function (e) { M.write(e, { y: y }); });\n  });\n  each(\".info\", function (e) { M.write(e, { x: 60 * (1 - M.spring(\"default\", t - 0.62)) - 14 * Math.max(0, t - 0.62), opacity: M.ease(\"enter\", (t - 0.62) / 0.15) }); });\n  var open = M.ease(\"in-expo\", (t - 1.95) / 0.42);\n  M.write($(\"up\"), { y: -560 * open });\n  M.write($(\"down\"), { y: 560 * open });\n});"
+    },
+    {
+      "image": "/media/film-poster.jpg"
+    },
+    {
+      "image": "/media/film-short-poster.jpg",
+      "tall": true
+    }
+  ]
+}
