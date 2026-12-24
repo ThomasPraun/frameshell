@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.20.0] - 2026-12-24
+
 ### Added
 
 - Generated footage, first part (protocol 197, ADR 0054): `generation create`, `models`, `list` and `resume` (CLI and
@@ -148,6 +150,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - A media file opened from Files offers "Add to timeline" in its tab.
 
+- `frameshell history sound <tx|op>` (MCP `history_sound`) proves a sound edit touched only what it meant to: per
+  track, the time ranges where the level moved 1 dB or more between right before and right after the transaction,
+  whether sound came in, went or changed level, and by how many dB. Measured like the sound review, from each clip's
+  envelope with its gain and fades, never mixed (#803).
+
+- Five particle and light overlays for HyperFrames clips, `fx-sparks`, `fx-confetti`, `fx-glow`, `fx-shockwave` and
+  `fx-rays` (`frameshell hyperframes new <name> --template fx-sparks`): seeded, drawn as a pure function of time on a
+  transparent canvas, coloured by the style's accent and ink, with hits at set times or on the music's beats
+  (`onBeats`), so a sound placed on the same beat lands on the same frame (#802).
+
 ### Changed
 
 - Website: the landing page's demo is now one chat that improves the same video step by step (cut, cameras, title and
@@ -227,16 +239,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   three lists (safe to change, changes its character, cannot change), at most five changes a round, one frame first,
   before next to after (#803).
 
-- `frameshell history sound <tx|op>` (MCP `history_sound`) proves a sound edit touched only what it meant to: per
-  track, the time ranges where the level moved 1 dB or more between right before and right after the transaction,
-  whether sound came in, went or changed level, and by how many dB. Measured like the sound review, from each clip's
-  envelope with its gain and fades, never mixed (#803).
-
-- Five particle and light overlays for HyperFrames clips, `fx-sparks`, `fx-confetti`, `fx-glow`, `fx-shockwave` and
-  `fx-rays` (`frameshell hyperframes new <name> --template fx-sparks`): seeded, drawn as a pure function of time on a
-  transparent canvas, coloured by the style's accent and ink, with hits at set times or on the music's beats
-  (`onBeats`), so a sound placed on the same beat lands on the same frame (#802).
-
 - `frameshell analyze` prints a short card first (`card.md`, about 300 tokens): every headline number with its
   MEASURED, ESTIMATED or DECISION label, then the layers to open next with their size (`shots.md`, one line per shot;
   `analysis.json`, every value). `--full` prints every value as before; the result gains `card` and `layers` (#801).
@@ -247,6 +249,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The timeline's editing keys (S, B, `[`, `]`, comma, period, M, Delete) also work after a click on the preview or a
   button of the preview or timeline panel, instead of only with the focus on the lanes. A plain mouse wheel over the
   lanes moves along the time when every track fits.
+
+- Official plugins: `@frameshell/hyperframes` 0.6.0 (its clips render again, since the version is part of their render
+  key), `@frameshell/openai-transcription` 0.2.0, `@frameshell/openai-speech` 0.1.1 and, new, `@frameshell/higgsfield`
+  0.1.0.
 
 ### Fixed
 
@@ -2934,7 +2940,8 @@ Pick and inspect (ADR 0011): point at a pixel of the preview and the agent gets 
 - `@frameshell/protocol`: Zod method registry declaring every daemon method once (params, result, model-facing description). The daemon rejects invalid params with `InvalidParams` naming each field, and `methodJsonSchemas()` exports per-method JSON Schema for MCP tool generation. Daemon startup errors (bad `FRAMESHELL_IDLE_TIMEOUT_MS`, a non-socket file or an over-long unix socket path) now reach the CLI instead of a generic 10 s timeout.
 - Managed native binaries and `frameshell doctor [--install] [--json]`: the daemon downloads pinned GPL static ffmpeg/ffprobe builds (x264, libvpx VP9 encode and decode) for macOS arm64/x64, Linux x64/arm64 and Windows x64 on first use, verifies SHA-256 and installs atomically under the app data dir. `binaries` in `frameshell.json` or the global `config.json` points at system binaries instead. `doctor` reports sources, versions and encoders/decoders (x264, libvpx, VideoToolbox, NVENC, VAAPI, hardware ones test-encoded). New `doctor` daemon method and binary error codes; protocol version 2. Sources and licences: `docs/binaries.md`.
 
-[Unreleased]: https://github.com/ThomasPraun/frameshell/compare/v0.19.0...HEAD
+[Unreleased]: https://github.com/ThomasPraun/frameshell/compare/v0.20.0...HEAD
+[0.20.0]: https://github.com/ThomasPraun/frameshell/releases/tag/v0.20.0
 [0.19.0]: https://github.com/ThomasPraun/frameshell/releases/tag/v0.19.0
 [0.18.0]: https://github.com/ThomasPraun/frameshell/releases/tag/v0.18.0
 [0.17.0]: https://github.com/ThomasPraun/frameshell/releases/tag/v0.17.0
