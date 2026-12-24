@@ -2,9 +2,8 @@ import { spawnSync } from "node:child_process";
 import { cpSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { Client } from "@modelcontextprotocol/sdk/client/index.js";
-import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
-import { type CallToolResult, ResourceUpdatedNotificationSchema } from "@modelcontextprotocol/sdk/types.js";
+import { type CallToolResult, Client } from "@modelcontextprotocol/client";
+import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { methodJsonSchemas } from "@frameshell/protocol";
 import { type Daemon, startDaemon } from "../../core/src/index.js";
@@ -55,7 +54,7 @@ beforeAll(async () => {
   daemon = await startDaemon({ socketPath: uniqueSocketPath(), dirs, binaries: testBinaryManager(), idleTimeoutMs: Infinity });
   project = tempDir();
   client = new Client({ name: "contract-test", version: "0.0.0" });
-  client.setNotificationHandler(ResourceUpdatedNotificationSchema, (note) => void updated.push(note.params.uri));
+  client.setNotificationHandler("notifications/resources/updated", (note) => void updated.push(note.params.uri));
   await client.connect(
     new StdioClientTransport({
       command: process.execPath,
