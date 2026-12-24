@@ -3,13 +3,12 @@ import Base from "../layouts/Base.astro";
 import Header from "./Header.astro";
 import Hero from "./Hero.astro";
 import Showcase from "./Showcase.astro";
-import Loop from "./Loop.astro";
-import Features from "./Features.astro";
-import Workflows from "./Workflows.astro";
+import ByHand from "./ByHand.astro";
+import Jobs from "./Jobs.astro";
+import Starts from "./Starts.astro";
 import GetStarted from "./GetStarted.astro";
 import OpenSource from "./OpenSource.astro";
 import Footer from "./Footer.astro";
-import Ruler from "./Ruler.astro";
 import { latestVersion } from "../site";
 
 const version = await latestVersion();
@@ -19,16 +18,27 @@ const version = await latestVersion();
   <Header />
   <main>
     <Hero version={version} />
-    <Showcase />
-    <Loop />
-    <Features />
-    <Workflows />
+    <div class="screen">
+      <Showcase />
+    </div>
+    <ByHand />
+    <Jobs />
+    <Starts />
     <GetStarted version={version} />
     <OpenSource />
   </main>
   <Footer />
-  <Ruler />
 </Base>
+
+<style>
+  /* The demo keeps the app's dark surround; showcase.css hard-codes colours for it. */
+  .screen {
+    display: flow-root;
+    padding-bottom: var(--section);
+    background: var(--screen);
+    color: #e4e3dc;
+  }
+</style>
 
 <script>
   import "../scripts/page";

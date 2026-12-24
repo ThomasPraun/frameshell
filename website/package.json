@@ -13,9 +13,10 @@
     "check": "astro check"
   },
   "dependencies": {
-    "@fontsource-variable/archivo": "^5.3.0",
     "@fontsource-variable/jetbrains-mono": "^5.3.0",
+    "@fontsource-variable/special-gothic": "^5.3.1",
     "@fontsource/caveat": "^5.3.0",
+    "@fontsource/special-gothic-condensed-one": "^5.3.1",
     "astro": "^7.4.0"
   },
   "devDependencies": {

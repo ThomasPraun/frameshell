@@ -6,8 +6,8 @@ interface Props {
   version: string;
 }
 const { version } = Astro.props;
-const all = strings(Astro.currentLocale);
-const t = all.start;
+const lang = (Astro.currentLocale ?? "en") as Lang;
+const t = strings(lang).start;
 const d = t.download;
 
 const downloads = [
@@ -15,70 +15,46 @@ const downloads = [
   { os: "Windows", items: [[d.windowsInstaller, "windows"]], note: d.windowsNote },
   { os: "Linux", items: [[".deb", "deb"], ["AppImage", "appImage"]], note: d.linuxNote },
 ] as const;
-
-const plugins = [
-  [t.plugins.whisperName, t.plugins.whisper],
-  ["HyperFrames", t.plugins.hyperframes],
-  ["Remotion", t.plugins.remotion],
-];
 ---
 
-<section id="start" class="start" data-marker={t.marker}>
+<section id="start" class="start">
   <div class="wrap">
     <h2 class="display">{t.title}</h2>
-
-    <ol class="steps">
-      <li>
+    <ol>
+      <li class="download">
         <h3>{d.title}</h3>
-        <div class="dl">
+        <div class="files">
           {
-            downloads.map((d) => (
-              <div class="dl-row">
-                <span class="os">{d.os}</span>
-                <span class="links">
-                  {d.items.map(([label, key]) => (
+            downloads.map(({ os, items, note }) => (
+              <div>
+                <strong>{os}</strong>
+                <p class="links">
+                  {items.map(([label, key]) => (
                     <a href={assetUrl(version, key)} data-asset={key}>
                       {label}
                     </a>
                   ))}
-                </span>
-                <span class="note">{d.note}</span>
+                </p>
+                <p>{note}</p>
               </div>
             ))
           }
         </div>
-        <p class="all">{d.allBefore} <a href={RELEASES}>{d.releasePage}</a>{d.allAfter}</p>
+        <p><a href={RELEASES}>{d.releasePage}</a></p>
       </li>
       <li>
-        <h3>{t.folder.title}</h3>
-        <p set:html={t.folder.body} />
-        <p class="aside">{t.folder.aside}</p>
+        <h3>{t.project.title}</h3>
+        <p set:html={t.project.body} />
       </li>
       <li>
         <h3>{t.connect.title}</h3>
         <p set:html={t.connect.body} />
-        <p class="aside" set:html={t.connect.aside} />
-        <p class="all"><a href={pathFor((Astro.currentLocale ?? "en") as Lang, "agents")}>{t.connect.more}</a></p>
-      </li>
-      <li>
-        <h3>{t.plugins.title}</h3>
-        <p set:html={t.plugins.body} />
-        <ul class="plugins">
-          {
-            plugins.map(([name, what]) => (
-              <li>
-                <code>{name}</code>
-                <span class="aside">{what}</span>
-              </li>
-            ))
-          }
-        </ul>
-        <p class="aside" set:html={t.plugins.developers} />
+        <p><a href={pathFor(lang, "agents")}>{t.connect.more}</a></p>
       </li>
       <li>
         <h3>{t.ask.title}</h3>
-        <p set:html={t.ask.body} />
-        <p class="all"><a href={pathFor((Astro.currentLocale ?? "en") as Lang, "agents")}>{t.ask.more}</a></p>
+        <p>{t.ask.body}</p>
+        <p><a href={pathFor(lang, "docs", "first-video")}>{t.ask.more}</a></p>
       </li>
     </ol>
   </div>
@@ -86,156 +62,82 @@ const plugins = [
 
 <style>
   .start {
-    padding-block: clamp(56px, 8vw, 110px);
+    padding-block: var(--section);
   }
 
-  h2 {
-    font-size: clamp(2.3rem, 6vw, 5rem);
-  }
-
-  .steps {
-    margin: clamp(40px, 6vw, 72px) 0 0;
+  ol {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: clamp(36px, 4vw, 56px) clamp(28px, 4vw, 56px);
+    margin: clamp(32px, 4vw, 52px) 0 0;
     padding: 0;
     list-style: none;
     counter-reset: step;
   }
 
-  .steps > li {
-    position: relative;
-    display: grid;
-    grid-template-columns: 220px minmax(0, 1fr);
-    gap: 10px 40px;
-    padding: 28px 0 32px;
-    border-top: 1px solid var(--line);
+  ol > li {
     counter-increment: step;
   }
 
-  .steps > li > :not(h3) {
-    grid-column: 2;
-  }
-
   h3 {
-    grid-row: 1 / span 4;
-    margin: 0;
-    font-size: 1.3rem;
-    font-weight: 700;
-    font-stretch: 112%;
-    line-height: 1.25;
+    margin: 0 0 10px;
+    font-size: 1.35rem;
+    font-weight: 650;
+    line-height: 1.2;
   }
 
   h3::before {
-    content: counter(step);
-    display: block;
-    margin-bottom: 6px;
-    color: var(--tally);
-    font: 500 14px var(--mono);
+    content: counter(step) ". ";
   }
 
   p {
     margin: 0;
-    max-width: 62ch;
-    color: var(--muted);
+    color: var(--soft);
   }
 
-  p :global(code) {
-    color: var(--text);
-  }
-
-  .aside {
-    color: var(--faint);
-    font-size: 14px;
-  }
-
-  .dl {
-    display: flex;
-    flex-direction: column;
-    border: 1px solid var(--line);
-    border-radius: 6px;
-  }
-
-  .dl-row {
-    display: grid;
-    grid-template-columns: 110px auto minmax(0, 1fr);
-    align-items: baseline;
-    gap: 8px 24px;
-    padding: 14px 18px;
-  }
-
-  .dl-row + .dl-row {
-    border-top: 1px solid var(--line-soft);
-  }
-
-  .os {
-    font-weight: 700;
-    font-stretch: 110%;
-  }
-
-  .links {
-    display: flex;
-    gap: 16px;
-  }
-
-  .links a {
-    color: var(--tally);
-    text-underline-offset: 3px;
-    white-space: nowrap;
-  }
-
-  .note {
-    color: var(--faint);
-    font-size: 14px;
-  }
-
-  .all {
-    font-size: 14px;
-  }
-
-  .plugins {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: 12px;
-    margin: 12px 0 0;
-    padding: 0;
-    list-style: none;
-  }
-
-  .plugins .aside {
-    display: block;
-    margin-top: 4px;
-  }
-
-  .aside :global(code) {
-    color: var(--text);
-  }
-
-  p :global(strong) {
-    color: var(--text);
-  }
-
-  p + .aside,
-  .plugins + .aside {
+  p + p {
     margin-top: 10px;
   }
 
-  @media (max-width: 760px) {
-    .steps > li {
+  p :global(a),
+  p :global(strong) {
+    color: #000;
+  }
+
+  .download {
+    grid-column: 1 / -1;
+    padding: clamp(22px, 3vw, 36px);
+    background: var(--sheet);
+  }
+
+  .files {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 24px clamp(28px, 4vw, 56px);
+    margin: 18px 0 20px;
+  }
+
+  .files strong {
+    font: 400 2rem / 1 var(--display);
+  }
+
+  .files .links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 20px;
+    margin: 8px 0 6px;
+    font-weight: 600;
+  }
+
+  .files p + p {
+    margin-top: 0;
+    font-size: 15px;
+  }
+
+  @media (max-width: 820px) {
+    ol,
+    .files {
       grid-template-columns: minmax(0, 1fr);
-    }
-
-    .steps > li > :not(h3) {
-      grid-column: 1;
-    }
-
-    h3 {
-      grid-row: auto;
-    }
-
-    .dl-row {
-      grid-template-columns: 90px minmax(0, 1fr);
-    }
-
-    .note {
-      grid-column: 1 / -1;
     }
   }
 </style>

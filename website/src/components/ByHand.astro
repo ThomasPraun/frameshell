@@ -1,0 +1,432 @@
+---
+import { strings } from "../i18n";
+
+const t = strings(Astro.currentLocale).byHand;
+const words = t.transcript.words;
+// Demo angles, by position: wide, host (left of the clip), guest (right). Each is a crop of the
+// carousel's poster.
+const angleKind = ["wide", "host", "guest"];
+const anglePic = [
+  "background-size: 100%; background-position: 50% 50%",
+  "background-size: 160%; background-position: 6% 36%",
+  "background-size: 170%; background-position: 88% 36%",
+];
+const startShots = [1, 2, 0, 1];
+---
+
+<section class="hand">
+  <div class="wrap">
+    <div class="head">
+      <h2 class="display">{t.title}</h2>
+      <p class="lede">{t.lede}</p>
+    </div>
+
+    <div class="sheet" data-tx>
+      <p class="words">
+        {
+          words.map(([w, , cut]) =>
+            cut ? (
+              <Fragment>
+                <button type="button" class="struck" data-word aria-pressed="false">
+                  {w}
+                </button>{" "}
+              </Fragment>
+            ) : (
+              <Fragment>
+                <span data-word>{w}</span>{" "}
+              </Fragment>
+            ),
+          )
+        }
+      </p>
+      <div class="strip" aria-hidden="true">
+        {words.map(([, d, cut]) => <span style={`--d:${d}`} class:list={{ gone: cut }} />)}
+      </div>
+      <div class="note">
+        <h3>{t.transcript.title}</h3>
+        <p>{t.transcript.body}</p>
+        <p class="kept" aria-live="polite" data-tx-dur></p>
+      </div>
+    </div>
+
+    <div class="two">
+      <div class="mc" data-mc>
+        <div class="angles">
+          {
+            t.multicam.angles.map((name, i) => (
+              <button type="button" class:list={["angle", angleKind[i]]} data-angle={i} data-kind={angleKind[i]} aria-pressed={i === 1 ? "true" : "false"}>
+                <span class="pic" style={anglePic[i]} />
+                <span class="label">
+                  <kbd>{i + 1}</kbd> <span data-name>{name}</span>
+                </span>
+              </button>
+            ))
+          }
+        </div>
+        <ol class="shots" data-mc-shots aria-label={t.multicam.program}>
+          {startShots.map((a) => <li class={angleKind[a]}>{t.multicam.angles[a]}</li>)}
+        </ol>
+        <h3>{t.multicam.title}</h3>
+        <p>{t.multicam.body}</p>
+      </div>
+
+      <div class="review">
+        <ol class="hist" data-hist data-you={t.review.you}>
+          {
+            t.review.steps.map((what, i) => (
+              <li>
+                <span class="by">{i === 1 ? t.review.you : "Claude"}</span>
+                <span class="what">{what}</span>
+                <button type="button">{t.review.revert}</button>
+              </li>
+            ))
+          }
+        </ol>
+        <h3>{t.review.title}</h3>
+        <p>{t.review.body}</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<style>
+  .hand {
+    padding-block: var(--section);
+  }
+
+  .head {
+    display: grid;
+    grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr);
+    align-items: end;
+    gap: 16px clamp(32px, 5vw, 72px);
+    margin-bottom: clamp(32px, 4vw, 52px);
+  }
+
+  h3 {
+    margin: 0 0 6px;
+    font-size: 1.2rem;
+    font-weight: 650;
+    line-height: 1.25;
+  }
+
+  p {
+    margin: 0;
+  }
+
+  .note p,
+  .mc > p,
+  .review > p {
+    max-width: 54ch;
+    color: var(--soft);
+  }
+
+  /* The transcript as a printed sheet, marked up with a wax pencil. */
+  .sheet {
+    padding: clamp(24px, 4.5vw, 60px);
+    background: var(--sheet);
+  }
+
+  .words {
+    font-size: clamp(1.6rem, 3.7vw, 3.05rem);
+    font-weight: 450;
+    font-stretch: 92%;
+    line-height: 1.36;
+    letter-spacing: -0.012em;
+  }
+
+  .words button {
+    position: relative;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    font-stretch: inherit;
+    letter-spacing: inherit;
+  }
+
+  .words .struck {
+    color: #6d6e6c;
+    cursor: pointer;
+  }
+
+  .words .struck::after {
+    content: "";
+    position: absolute;
+    left: -0.1em;
+    right: -0.08em;
+    top: 54%;
+    height: 0.09em;
+    border-radius: 50% 40% 60% 30%;
+    background: var(--pencil);
+    transform: rotate(-1.6deg);
+  }
+
+  .words .struck:hover {
+    color: #000;
+  }
+
+  .words .struck:nth-of-type(even)::after {
+    transform: rotate(1.1deg);
+  }
+
+  /* The voice track below: a cut word takes no room, a restored one opens up again. */
+  .strip {
+    display: flex;
+    gap: 2px;
+    height: 30px;
+    margin: clamp(22px, 3vw, 36px) 0 clamp(20px, 2.4vw, 28px);
+  }
+
+  .strip span {
+    flex: var(--d) 0 0;
+    border-radius: 2px;
+    background: var(--audio);
+    transition:
+      flex-grow 0.35s ease-out,
+      margin 0.35s ease-out;
+  }
+
+  .strip span.gone {
+    flex-grow: 0;
+    margin-right: -2px;
+  }
+
+  .note {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr) auto;
+    gap: 8px 40px;
+  }
+
+  .kept {
+    color: #000;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .two {
+    display: grid;
+    grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr);
+    gap: 48px clamp(32px, 5vw, 72px);
+    margin-top: clamp(48px, 6vw, 80px);
+  }
+
+  .angles {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  .angle {
+    display: block;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .pic {
+    display: block;
+    aspect-ratio: 16 / 9;
+    background-image: url(/media/podcast-poster.jpg);
+    background-repeat: no-repeat;
+  }
+
+  .angle[aria-pressed="true"] .pic {
+    outline: 5px solid var(--c);
+    outline-offset: -5px;
+  }
+
+  .label {
+    display: block;
+    padding: 8px 0;
+    font-size: 15px;
+  }
+
+  kbd {
+    display: inline-block;
+    min-width: 22px;
+    margin-right: 4px;
+    padding: 1px 6px;
+    border-radius: 3px;
+    background: #000;
+    color: #fff;
+    text-align: center;
+  }
+
+  .mc :global(.wide) {
+    --c: var(--video);
+  }
+
+  .mc :global(.host) {
+    --c: var(--gen);
+  }
+
+  .mc :global(.guest) {
+    --c: var(--sub);
+  }
+
+  .shots {
+    display: flex;
+    gap: 2px;
+    margin: 0 0 24px;
+    padding: 0;
+    list-style: none;
+  }
+
+  .shots :global(li) {
+    flex: 1 1 0;
+    min-width: 0;
+    padding: 0 9px;
+    border-radius: 3px;
+    background: var(--c);
+    font-size: 14px;
+    line-height: 34px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .shots :global(li.fresh) {
+    animation: cut-in 0.3s ease-out;
+  }
+
+  @keyframes cut-in {
+    from {
+      flex-grow: 0.001;
+    }
+  }
+
+  .review {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .hist {
+    margin: 0 0 auto;
+    padding: 0 0 24px;
+    list-style: none;
+  }
+
+  .hist :global(li) {
+    display: grid;
+    grid-template-columns: 58px minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 10px;
+    min-height: 48px;
+    padding: 6px 0;
+    border-bottom: 1px solid var(--rule);
+    font-size: 15.5px;
+  }
+
+  .hist :global(.by) {
+    font-weight: 650;
+  }
+
+  .hist :global(li.reverted .what) {
+    color: var(--soft);
+    text-decoration: line-through;
+  }
+
+  .hist :global(button) {
+    padding: 6px 12px;
+    border: 0;
+    border-radius: 4px;
+    background: var(--sheet);
+    color: #000;
+    font: 500 14px var(--sans);
+    cursor: pointer;
+  }
+
+  .hist :global(button:hover) {
+    background: #fff;
+  }
+
+  .hist :global(button:disabled) {
+    visibility: hidden;
+  }
+
+  @media (max-width: 900px) {
+    .head,
+    .two {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .note {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+</style>
+
+<script>
+  import { runtime } from "../scripts/i18n";
+
+  const strs = runtime();
+  const tx = document.querySelector<HTMLElement>("[data-tx]");
+  if (tx) {
+    const words = [...tx.querySelectorAll<HTMLElement>("[data-word]")];
+    const bars = [...tx.querySelectorAll<HTMLElement>(".strip span")];
+    const out = tx.querySelector<HTMLElement>("[data-tx-dur]")!;
+    const dur = (el: HTMLElement) => Number(el.style.getPropertyValue("--d"));
+    const total = bars.reduce((a, b) => a + dur(b), 0);
+    const render = () => {
+      const kept = bars.filter((b) => !b.classList.contains("gone")).reduce((a, b) => a + dur(b), 0);
+      out.textContent = strs.kept.replace("{kept}", kept.toFixed(1)).replace("{total}", total.toFixed(1));
+    };
+    words.forEach((w, i) => {
+      if (!(w instanceof HTMLButtonElement)) return;
+      w.addEventListener("click", () => {
+        const restored = !w.classList.toggle("struck");
+        w.setAttribute("aria-pressed", String(restored));
+        bars[i].classList.toggle("gone", !restored);
+        render();
+      });
+    });
+    render();
+  }
+
+  // A click or a number key cuts to that angle, adding a shot to the track.
+  const mc = document.querySelector<HTMLElement>("[data-mc]");
+  if (mc) {
+    const angles = [...mc.querySelectorAll<HTMLButtonElement>("[data-angle]")];
+    const shots = mc.querySelector<HTMLOListElement>("[data-mc-shots]")!;
+    const cut = (a: number) => {
+      const btn = angles[a];
+      angles.forEach((b) => b.setAttribute("aria-pressed", String(b === btn)));
+      const li = document.createElement("li");
+      li.className = btn.dataset.kind + " fresh";
+      li.textContent = btn.querySelector("[data-name]")!.textContent;
+      shots.append(li);
+      while (shots.children.length > 6) shots.firstElementChild!.remove();
+    };
+    angles.forEach((b, i) => b.addEventListener("click", () => cut(i)));
+    mc.addEventListener("keydown", (e) => {
+      if (e.altKey || e.ctrlKey || e.metaKey) return;
+      const n = Number(e.key);
+      if (n >= 1 && n <= angles.length) {
+        e.preventDefault();
+        cut(n - 1);
+        angles[n - 1].focus();
+      }
+    });
+  }
+
+  const hist = document.querySelector<HTMLOListElement>("[data-hist]");
+  hist?.addEventListener("click", (e) => {
+    const button = (e.target as Element).closest("button");
+    const row = button?.closest("li");
+    if (!button || !row) return;
+    const what = row.querySelector(".what")!.textContent;
+    row.classList.add("reverted");
+    button.disabled = true;
+    const undo = document.createElement("li");
+    undo.innerHTML = '<span class="by"></span><span class="what"></span><button type="button" disabled></button>';
+    undo.querySelector(".by")!.textContent = hist.dataset.you!;
+    undo.querySelector(".what")!.textContent = strs.revertOf.replace("{what}", what ?? "");
+    undo.querySelector("button")!.textContent = strs.revert;
+    hist.prepend(undo);
+    while (hist.children.length > 4) hist.lastElementChild!.remove();
+  });
+</script>

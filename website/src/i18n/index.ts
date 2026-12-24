@@ -25,7 +25,7 @@ export function pathFor(lang: Lang, page: Page = "home", slug?: string): string 
 
 // The markup indexes lists by position (tabs, replies, layer colours), so a translation with a
 // missing or extra item renders wrong without a type error. Fail the build instead.
-const FREE_LENGTH = new Set(["features.transcript.words"]);
+const FREE_LENGTH = new Set(["byHand.transcript.words"]);
 
 function sameShape(a: unknown, b: unknown, path: string): void {
   if (FREE_LENGTH.has(path)) return;

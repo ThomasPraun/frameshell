@@ -1,0 +1,94 @@
+---
+import { strings, pathFor, type Lang } from "../i18n";
+
+const lang = (Astro.currentLocale ?? "en") as Lang;
+const t = strings(lang).jobs;
+---
+
+<section id="features" class="jobs">
+  <div class="wrap">
+    <h2 class="display">{t.title}</h2>
+    <p class="lede">{t.lede}</p>
+    {
+      t.groups.map((group) => (
+        <ul>
+          {group.map(([slug, job, what]) => (
+            <li>
+              <a href={pathFor(lang, "docs", slug)}>{job}</a>
+              <span>{what}</span>
+            </li>
+          ))}
+        </ul>
+      ))
+    }
+  </div>
+</section>
+
+<style>
+  /* Set like a film's end credits: job on the left of a centre gutter, the work on the right. */
+  .jobs {
+    padding-block: var(--section);
+    background: #000;
+    color: #fff;
+  }
+
+  h2,
+  .lede {
+    text-align: center;
+  }
+
+  .lede {
+    margin: 18px auto 0;
+    color: #b9b9b9;
+  }
+
+  ul {
+    margin: clamp(44px, 5vw, 68px) 0 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  li {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: baseline;
+    gap: 4px clamp(20px, 2.6vw, 36px);
+    padding-block: 9px;
+  }
+
+  li a {
+    justify-self: end;
+    font: 400 clamp(1.8rem, 3vw, 2.5rem) / 1 var(--display);
+    text-align: right;
+    text-decoration-color: transparent;
+    text-underline-offset: 5px;
+  }
+
+  li a:hover {
+    text-decoration-color: currentColor;
+  }
+
+  li span {
+    max-width: 50ch;
+    color: #d2d2d2;
+    line-height: 1.45;
+    text-wrap: pretty;
+  }
+
+  @media (max-width: 700px) {
+    li {
+      grid-template-columns: minmax(0, 1fr);
+      padding-block: 13px;
+      text-align: center;
+    }
+
+    li a {
+      justify-self: center;
+    }
+
+    li span {
+      margin-inline: auto;
+      max-width: 38ch;
+    }
+  }
+</style>

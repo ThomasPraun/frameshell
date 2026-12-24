@@ -56,7 +56,6 @@ const groups = DOC_SECTIONS.map((section) => ({ section, pages: pages.filter((p)
       {
         current && rendered ? (
           <Fragment>
-            <p class="kicker">{t.sections[current.entry.data.section]}</p>
             <h1>{current.entry.data.title}</h1>
             <p class="lede">{current.entry.data.description}</p>
             {toc.length > 2 && (
@@ -85,13 +84,11 @@ const groups = DOC_SECTIONS.map((section) => ({ section, pages: pages.filter((p)
             {groups.map(({ section, pages: list }) => (
               <section class="index-group">
                 <h2>{t.sections[section]}</h2>
-                <ul class="cards">
+                <ul class="list">
                   {list.map((p) => (
                     <li>
-                      <a href={pathFor(lang, "docs", p.slug)}>
-                        <strong>{p.entry.data.title}</strong>
-                        <span>{p.entry.data.description}</span>
-                      </a>
+                      <a href={pathFor(lang, "docs", p.slug)}>{p.entry.data.title}</a>
+                      <span>{p.entry.data.description}</span>
                     </li>
                   ))}
                 </ul>
@@ -133,15 +130,15 @@ const groups = DOC_SECTIONS.map((section) => ({ section, pages: pages.filter((p)
 <style>
   .docs {
     display: grid;
-    grid-template-columns: 240px minmax(0, 1fr);
-    gap: clamp(24px, 4vw, 64px);
-    padding-block: clamp(32px, 5vw, 64px) 72px;
+    grid-template-columns: 230px minmax(0, 1fr);
+    gap: clamp(28px, 5vw, 80px);
+    padding-block: clamp(28px, 4vw, 56px) 88px;
   }
 
   .side details {
     position: sticky;
-    top: 88px;
-    max-height: calc(100vh - 110px);
+    top: 92px;
+    max-height: calc(100vh - 112px);
     overflow-y: auto;
   }
 
@@ -150,17 +147,14 @@ const groups = DOC_SECTIONS.map((section) => ({ section, pages: pages.filter((p)
   }
 
   .group + .group {
-    margin-top: 20px;
+    margin-top: 22px;
   }
 
   .group-title,
-  .kicker,
   .toc p {
-    margin: 0 0 6px;
-    color: var(--faint);
-    font: 600 0.72rem/1.4 var(--mono);
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
+    margin: 0 0 5px;
+    font-size: 0.95rem;
+    font-weight: 650;
   }
 
   .side ul,
@@ -172,133 +166,102 @@ const groups = DOC_SECTIONS.map((section) => ({ section, pages: pages.filter((p)
 
   .side a {
     display: block;
-    padding: 4px 10px;
-    border-left: 2px solid var(--line-soft);
-    color: var(--muted);
-    font-size: 0.93rem;
-    line-height: 1.4;
-    text-decoration: none;
+    padding: 4px 0;
+    color: var(--soft);
+    font-size: 0.95rem;
+    line-height: 1.35;
+    text-decoration-color: transparent;
   }
 
-  .side a:hover {
-    color: var(--text);
+  .side a:hover,
+  .side a[aria-current="page"] {
+    color: #000;
+    text-decoration-color: currentColor;
   }
 
   .side a[aria-current="page"] {
-    border-left-color: var(--tally);
-    color: var(--text);
+    font-weight: 650;
   }
 
   .body {
     min-width: 0;
-    max-width: 76ch;
   }
 
   h1 {
-    margin: 0 0 14px;
-    font-size: clamp(2rem, 4.4vw, 3rem);
-    font-weight: 800;
-    font-stretch: 118%;
-    letter-spacing: -0.02em;
-    line-height: 1.05;
+    margin: 0 0 16px;
+    font: 400 clamp(2.8rem, 5.6vw, 4.6rem) / 0.94 var(--display);
     text-wrap: balance;
   }
 
   .index-title {
-    font-size: clamp(2.8rem, 8vw, 6rem);
-    margin-bottom: 20px;
+    font-size: clamp(3.4rem, 8vw, 7rem);
   }
 
   .toc {
-    margin: 28px 0 0;
-    padding: 14px 18px;
-    border: 1px solid var(--line-soft);
-    border-radius: 8px;
-    background: var(--panel);
+    margin-top: 26px;
+  }
+
+  .toc ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 20px;
   }
 
   .toc li a {
-    color: var(--muted);
-    font-size: 0.93rem;
-    text-decoration: none;
-  }
-
-  .toc li a:hover {
-    color: var(--text);
+    font-size: 0.95rem;
   }
 
   .index-group {
-    margin-top: 44px;
+    margin-top: 48px;
   }
 
   .index-group h2 {
-    margin: 0 0 14px;
-    font-size: 1.4rem;
-    font-weight: 800;
-    font-stretch: 112%;
+    margin: 0 0 10px;
+    font: 400 2.1rem/1 var(--display);
   }
 
-  .cards {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-    gap: 12px;
+  .list {
     margin: 0;
     padding: 0;
     list-style: none;
   }
 
-  .cards a {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    height: 100%;
-    padding: 16px 18px;
-    border: 1px solid var(--line-soft);
-    border-radius: 8px;
-    background: var(--panel);
-    text-decoration: none;
-    transition: border-color 0.2s;
+  .list li {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+    gap: 2px 32px;
+    padding-block: 11px;
   }
 
-  .cards a:hover {
-    border-color: var(--tally);
+  .list a {
+    font-weight: 650;
+    line-height: 1.35;
   }
 
-  .cards span {
-    color: var(--muted);
-    font-size: 0.92rem;
-    line-height: 1.5;
+  .list span {
+    max-width: 62ch;
+    color: var(--soft);
+    font-size: 0.97rem;
+    line-height: 1.45;
   }
 
   .edit {
-    margin: 48px 0 0;
-    font-size: 0.9rem;
-  }
-
-  .edit a {
-    color: var(--faint);
+    margin: 36px 0 0;
+    color: var(--soft);
+    font-size: 0.95rem;
   }
 
   .pager {
     display: flex;
     justify-content: space-between;
-    gap: 12px;
-    margin-top: 24px;
-    padding-top: 24px;
-    border-top: 1px solid var(--line-soft);
+    gap: 20px;
+    max-width: 78ch;
+    margin-top: 32px;
   }
 
   .pager a {
-    display: flex;
-    flex-direction: column;
     max-width: 48%;
-    color: var(--text);
-    font-weight: 600;
-    text-decoration: none;
-  }
-
-  .pager a:hover {
-    color: var(--tally);
+    font-weight: 650;
   }
 
   .pager .next {
@@ -307,38 +270,37 @@ const groups = DOC_SECTIONS.map((section) => ({ section, pages: pages.filter((p)
   }
 
   .pager span {
-    color: var(--faint);
-    font: 600 0.72rem/1.6 var(--mono);
-    text-transform: uppercase;
-    letter-spacing: 0.08em;
+    display: block;
+    color: var(--soft);
+    font-size: 0.95rem;
+    font-weight: 400;
   }
 
-  /* Markdown body. */
+  /* Markdown body, on the same white sheet as the landing's transcript. */
   .prose {
+    max-width: 78ch;
     margin-top: 32px;
+    padding: clamp(20px, 4vw, 48px);
+    background: var(--sheet);
+  }
+
+  .prose > :global(:first-child) {
+    margin-top: 0;
+  }
+
+  .prose > :global(:last-child) {
+    margin-bottom: 0;
   }
 
   .prose :global(h2) {
-    margin: 48px 0 12px;
-    font-size: 1.55rem;
-    font-weight: 800;
-    font-stretch: 112%;
-    letter-spacing: -0.01em;
-    line-height: 1.15;
-    scroll-margin-top: 88px;
+    margin: 44px 0 10px;
+    font: 400 1.95rem/1.05 var(--display);
   }
 
   .prose :global(h3) {
-    margin: 32px 0 8px;
+    margin: 30px 0 6px;
     font-size: 1.12rem;
-    font-weight: 700;
-    font-stretch: 108%;
-    scroll-margin-top: 88px;
-  }
-
-  .prose :global(p),
-  .prose :global(li) {
-    color: var(--muted);
+    font-weight: 650;
   }
 
   .prose :global(p) {
@@ -346,13 +308,7 @@ const groups = DOC_SECTIONS.map((section) => ({ section, pages: pages.filter((p)
   }
 
   .prose :global(strong) {
-    color: var(--text);
-  }
-
-  .prose :global(a) {
-    color: var(--text);
-    text-decoration-color: var(--tally);
-    text-underline-offset: 3px;
+    font-weight: 650;
   }
 
   .prose :global(ul),
@@ -367,37 +323,34 @@ const groups = DOC_SECTIONS.map((section) => ({ section, pages: pages.filter((p)
 
   .prose :global(code) {
     padding: 1px 5px;
-    border-radius: 4px;
-    background: var(--raised);
-    color: var(--text);
+    border-radius: 3px;
+    background: #e3e4e2;
+    overflow-wrap: anywhere;
   }
 
   .prose :global(pre) {
     margin: 0 0 16px;
-    padding: 14px 16px;
+    padding: 16px 18px;
     overflow-x: auto;
-    border: 1px solid var(--line-soft);
-    border-radius: 8px;
-    background: var(--panel) !important;
+    border-radius: 4px;
+    background: var(--screen) !important;
     line-height: 1.55;
   }
 
   .prose :global(pre code) {
     padding: 0;
     background: none;
+    overflow-wrap: normal;
   }
 
   .prose :global(blockquote) {
     margin: 0 0 16px;
-    padding: 10px 16px;
-    border-left: 3px solid var(--tally);
-    border-radius: 0 6px 6px 0;
-    background: var(--tally-soft);
+    padding: 14px 18px;
+    background: #e3e4e2;
   }
 
   .prose :global(blockquote p) {
     margin: 0;
-    color: var(--text);
   }
 
   .prose :global(table) {
@@ -406,52 +359,44 @@ const groups = DOC_SECTIONS.map((section) => ({ section, pages: pages.filter((p)
     margin: 0 0 16px;
     overflow-x: auto;
     border-collapse: collapse;
-    font-size: 0.93rem;
+    font-size: 0.95rem;
   }
 
   .prose :global(th),
   .prose :global(td) {
-    padding: 8px 12px;
-    border-bottom: 1px solid var(--line-soft);
+    padding: 9px 20px 9px 0;
+    border-bottom: 1px solid #d3d4d2;
     text-align: left;
     vertical-align: top;
   }
 
   .prose :global(th) {
-    color: var(--text);
-  }
-
-  .prose :global(td) {
-    color: var(--muted);
+    font-weight: 650;
   }
 
   .prose :global(kbd) {
     padding: 1px 6px;
-    border: 1px solid var(--line);
-    border-bottom-width: 2px;
-    border-radius: 4px;
-    color: var(--text);
+    border-radius: 3px;
+    background: #000;
+    color: #fff;
   }
 
   @media (max-width: 860px) {
     .docs {
       grid-template-columns: minmax(0, 1fr);
-      gap: 20px;
+      gap: 24px;
     }
 
     .side details {
       position: static;
       max-height: none;
-      padding: 10px 14px;
-      border: 1px solid var(--line-soft);
-      border-radius: 8px;
-      background: var(--panel);
+      padding: 12px 16px;
+      background: var(--sheet);
     }
 
     .side summary {
       display: list-item;
-      color: var(--text);
-      font-weight: 600;
+      font-weight: 650;
       cursor: pointer;
     }
 
@@ -459,9 +404,13 @@ const groups = DOC_SECTIONS.map((section) => ({ section, pages: pages.filter((p)
       margin-top: 14px;
     }
 
-    /* The index lists every page as a card already. */
+    /* The index lists every page already. */
     .side.on-index {
       display: none;
+    }
+
+    .list li {
+      grid-template-columns: minmax(0, 1fr);
     }
   }
 </style>

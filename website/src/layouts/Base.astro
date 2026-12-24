@@ -41,14 +41,14 @@ const alternates = (["en", "es"] as const).map((l) => ({ lang: l, href: new URL(
     <link rel="alternate" hreflang="x-default" href={new URL(pathFor("en", page, slug), Astro.site)} />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-    <meta name="theme-color" content="#141517" />
+    <meta name="theme-color" content="#cfd0ce" />
     <meta property="og:type" content="website" />
     <meta property="og:title" content={meta.title} />
     <meta property="og:description" content={meta.description} />
     <meta property="og:url" content={canonical} />
     <meta property="og:locale" content={t.meta.ogLocale} />
-    <meta property="og:image" content={new URL("/apple-touch-icon.png", Astro.site)} />
-    <meta name="twitter:card" content="summary" />
+    <meta property="og:image" content={new URL("/og.png", Astro.site)} />
+    <meta name="twitter:card" content="summary_large_image" />
     <meta name="generator" content={Astro.generator} />
     <script type="application/json" id="i18n" set:html={JSON.stringify(t.runtime)} />
   </head>
