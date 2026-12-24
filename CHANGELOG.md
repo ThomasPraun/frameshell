@@ -120,7 +120,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- Website redesign: a light page with a dark band for the demo, new type, and a landing that covers what 0.19 does
+- Website redesign: one dark background from top to bottom, new type, and a landing that covers what 0.19 does
   (colour, music, sound, voiceover, shoot, brand, references, variants, Premiere and Resolve hand-off), each job linked
   to its guide. The agents page and the docs share the look, and shared links show a picture.
 

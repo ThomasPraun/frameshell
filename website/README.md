@@ -30,7 +30,7 @@ Needs Node >= 22.22 (Astro's minimum), pinned in `.node-version`.
 
 ## Design
 
-The page is the neutral grey of a grading room, so the pictures carry the colour. White sheets hold text to read or work on; the app and its demo sit on a full-width dark band (`.screen` in `Landing.astro`), which `Showcase.astro` fills. Headings are Special Gothic Condensed One, text is Special Gothic, and JetBrains Mono is for real code and keys only. Track colours (video, audio, subtitles, generated) mark media kinds, red only strikes cut words.
+The whole page keeps one background, the app's graphite (`--ink`); sections never change it. Slightly lighter panels (`--sheet`, `--raised`) hold text to read or work on, and controls. Headings are Special Gothic Condensed One, text is Special Gothic, and JetBrains Mono is for real code and keys only. Track colours (video, audio, subtitles, generated) mark media kinds, red only strikes cut words.
 
 Keep out what makes a page look generated: grids of equal cards, small uppercase or monospace labels over headings, numbers on things that are not steps, entrance animations, headings that end in a period. The landing claims only what the latest release does; check new claims against `CHANGELOG.md`.
 

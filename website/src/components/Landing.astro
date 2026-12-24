@@ -18,9 +18,7 @@ const version = await latestVersion();
   <Header />
   <main>
     <Hero version={version} />
-    <div class="screen">
-      <Showcase />
-    </div>
+    <Showcase />
     <ByHand />
     <Jobs />
     <Starts />
@@ -29,16 +27,6 @@ const version = await latestVersion();
   </main>
   <Footer />
 </Base>
-
-<style>
-  /* The demo keeps the app's dark surround; showcase.css hard-codes colours for it. */
-  .screen {
-    display: flow-root;
-    padding-bottom: var(--section);
-    background: var(--screen);
-    color: #e4e3dc;
-  }
-</style>
 
 <script>
   import "../scripts/page";

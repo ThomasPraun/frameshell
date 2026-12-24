@@ -196,11 +196,7 @@ const anchors = [...t.sections.map((s) => s.id), "pi"];
   li :global(a),
   p :global(strong),
   li :global(strong) {
-    color: #000;
-  }
-
-  .cmd code {
-    color: #e4e3dc;
+    color: var(--text);
   }
 
   .note {
@@ -232,7 +228,7 @@ const anchors = [...t.sections.map((s) => s.id), "pi"];
   }
 
   .agent .agent-intro {
-    color: #000;
+    color: var(--text);
     font-size: 1.1rem;
   }
 
@@ -251,7 +247,7 @@ const anchors = [...t.sections.map((s) => s.id), "pi"];
   }
 
   .row + .row {
-    border-top: 1px solid #d9dad8;
+    border-top: 1px solid var(--rule);
   }
 
   .row.head {
@@ -334,7 +330,6 @@ const anchors = [...t.sections.map((s) => s.id), "pi"];
 
   .asks {
     margin-top: clamp(36px, 5vw, 60px);
-    background: var(--sheet);
   }
 
   .asks ul {
@@ -342,7 +337,7 @@ const anchors = [...t.sections.map((s) => s.id), "pi"];
     column-gap: 48px;
     max-width: none;
     padding: 0;
-    color: #000;
+    color: var(--text);
     list-style: none;
   }
 
