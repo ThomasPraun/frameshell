@@ -148,7 +148,7 @@ test("the viewer works in its own window", async () => {
 test("while playing, every angle's video follows the playhead (decoder and frame measurement)", async () => {
   const testInfo = test.info();
   test.setTimeout(120_000);
-  await page.getByRole("button", { name: "Play" }).click();
+  await page.getByRole("button", { name: "Play", exact: true }).click();
   await expect(page.getByTestId("preview-frame")).toHaveAttribute("data-playing", "true");
   const probe = () =>
     page.evaluate(() =>

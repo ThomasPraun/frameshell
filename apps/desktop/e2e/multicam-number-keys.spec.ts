@@ -88,7 +88,7 @@ test.afterAll(async () => {
 
 test("2 then 1 while playing: two new shots at the press times, one undo removes both", async () => {
   test.setTimeout(120_000);
-  await page.getByRole("button", { name: "Play" }).click();
+  await page.getByRole("button", { name: "Play", exact: true }).click();
   await expect(page.getByTestId("preview-frame")).toHaveAttribute("data-playing", "true");
   await expect.poll(playhead).toBeGreaterThan(0.5);
   const first = await pressAt("2");
