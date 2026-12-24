@@ -14,6 +14,8 @@ Editing by hand lacked three things every editor has: holding a frame, playing a
 4. **`locked` is a track field.** The engine refuses operations that change a locked track's clips; `cut`, ripples and transitions over "every track" skip it, and so does the marker rule that asks whether every track moved. Undo and direct file edits still reach it: the lock guards against mistakes, it is not a permission.
 5. **Listening to a track alone is not stored.** It belongs to who is listening: the preview applies it, the export plays every track.
 
+This replaces one part of ADR 0033: on 2026-11-16 the owner decided the `freeze-cut` template would never be a freeze-frame operation on the timeline. On 2026-12-24 the owner accepted freeze frame in a list of hands-on editing tools. The template stays as it is, for a stop with a punch-in and a flash.
+
 ## Consequences
 
 - The files stay in `assets/` after an undo, as cut-outs do.
