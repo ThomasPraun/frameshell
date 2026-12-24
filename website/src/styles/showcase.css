@@ -61,7 +61,7 @@
 .sc-names span.on { opacity: 1; }
 .sc-lanes { position: relative; display: grid; gap: 4px; cursor: pointer; }
 .sc-lane { position: relative; height: 24px; border-radius: 3px; background: var(--sc-deep); overflow: hidden; }
-.sc-lane span { position: absolute; top: 0; height: 100%; padding: 0 7px; overflow: hidden; border-radius: 3px; border-right: 1px solid var(--sc-deep); line-height: 24px; white-space: nowrap; background: var(--clip); color: #fff; transition: left 0.5s var(--ease), width 0.5s var(--ease); }
+.sc-lane span { position: absolute; top: 0; height: 100%; padding: 0 7px; overflow: hidden; border-radius: 3px; border-right: 1px solid var(--sc-deep); line-height: 24px; white-space: nowrap; background: var(--clip); color: #fff; transition: left 0.5s cubic-bezier(0.2, 0.7, 0.2, 1), width 0.5s cubic-bezier(0.2, 0.7, 0.2, 1); }
 .sc-lane.video { --clip: #3f5373; }
 .sc-lane.audio { --clip: #2f5a45; }
 .sc-lane.subtitles { --clip: #5b4569; }
