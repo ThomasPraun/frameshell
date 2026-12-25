@@ -1,5 +1,5 @@
-import { beforeEach, describe, expect, it } from "vitest";
-import { type TransportPlayer, createTransport } from "../src/renderer/src/preview/transport.js";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { type TransportPlayer, createTransport, nextShuttle } from "../src/renderer/src/preview/transport.js";
 
 // Seam under test: the playhead store shared by the timeline panel, the preview controls and the player.
 
@@ -20,6 +20,35 @@ function fakePlayer(): TransportPlayer & { calls: string[]; clock: number } {
   };
   return player;
 }
+
+describe("shuttle (J, K, L)", () => {
+  beforeEach(() => void vi.useFakeTimers());
+  afterEach(() => void vi.useRealTimers());
+
+  it("doubles with each press the same way and starts again at normal speed the other way", () => {
+    expect([0, 1, 2, 4, 8, -2].map((rate) => nextShuttle(rate, 1))).toEqual([1, 2, 4, 8, 8, 1]);
+    expect([0, 1, -1, -8].map((rate) => nextShuttle(rate, -1))).toEqual([-1, -1, -2, -8]);
+  });
+
+  it("plays with L, runs faster with the next, back with J, and stops with a pause or at the start", () => {
+    const transport = createTransport();
+    transport.setProgram(300, 30);
+    transport.attach(fakePlayer());
+    transport.shuttle(1);
+    expect(transport.get()).toMatchObject({ playing: true, shuttle: 0 });
+    transport.shuttle(1);
+    expect(transport.get()).toMatchObject({ playing: false, shuttle: 2 });
+    vi.advanceTimersByTime(1000);
+    expect(transport.get().time).toBeGreaterThan(1.8);
+    transport.pause();
+    const { time } = transport.get();
+    vi.advanceTimersByTime(500);
+    expect(transport.get()).toMatchObject({ time, shuttle: 0 });
+    transport.shuttle(-1);
+    vi.advanceTimersByTime(4000);
+    expect(transport.get()).toMatchObject({ time: 0, playing: false, shuttle: 0 });
+  });
+});
 
 describe("transport", () => {
   let transport: ReturnType<typeof createTransport>;

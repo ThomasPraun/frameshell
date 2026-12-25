@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { MouseEvent, ReactNode } from "react";
 import type { HistoryCommand } from "../../../shared/api.js";
 import { t } from "../i18n.js";
 import { isMac, shortcutLabel } from "../shortcuts.js";
@@ -13,6 +13,9 @@ export interface TimelineToolsProps {
   onBlade: () => void;
   onHistory: (command: HistoryCommand) => void;
   onCommand: (command: EditCommand) => void;
+  onDuplicate: () => void;
+  /** Opens the menu of texts under the pressed button. */
+  onText: (event: MouseEvent<HTMLButtonElement>) => void;
   snapping: boolean;
   onSnapping: () => void;
   rippling: boolean;
@@ -50,6 +53,12 @@ export function TimelineTools(props: TimelineToolsProps) {
         </div>
       )}
       <div className="timeline-tool-group">
+        {!image && (
+          <Tool label={t.timeline.duplicateTool} tipKey={shortcutLabel("Mod+D")} disabled={!anySelected} onClick={props.onDuplicate}>
+            <rect x="2" y="2" width="8.5" height="8.5" rx="1.2" />
+            <path d="M13 5.5h.3a.7.7 0 0 1 .7.7v7.1a.7.7 0 0 1-.7.7H6.2a.7.7 0 0 1-.7-.7V13" />
+          </Tool>
+        )}
         <Tool label={t.timeline.deleteTool} tipKey={shortcutLabel("Delete")} disabled={!anySelected} onClick={() => props.onCommand({ kind: "delete", ripple: false })} path="M2.5 4h11M6 4V2.5h4V4M4 4l.7 9.5h6.6L12 4M6.7 6.5v4.5M9.3 6.5v4.5" />
         {!image && (
           <Tool
@@ -64,6 +73,9 @@ export function TimelineTools(props: TimelineToolsProps) {
       <div className="timeline-tool-group">
         <Tool label={t.timeline.snapping} tip={t.timeline.snappingTitle(isMac)} pressed={props.snapping} onClick={props.onSnapping} path="M4 2.5v6a4 4 0 0 0 8 0v-6M4 5.5h2.5M9.5 5.5H12" />
         <Tool label={t.timeline.rippleTrim} tip={t.timeline.rippleTrimTitle} pressed={props.rippling} onClick={props.onRippling} path="M2 4.5h5v7H2M9 4.5h5v7H9M7 8h2M11.5 8l-1.5-1.5M11.5 8L10 9.5" />
+        {!image && (
+          <Tool label={t.timeline.textTool} tip={t.timeline.textToolTitle} text menu onClick={props.onText} path="M3 4.5V3h10v1.5M8 3v10M6.2 13h3.6" />
+        )}
         <Tool label={t.timeline.addSubtitleTrack} tip={t.timeline.addSubtitleTitle} disabled={!props.canSubtitle} onClick={props.onSubtitles}>
           <rect x="1.75" y="3.25" width="12.5" height="9.5" rx="1.5" />
           <path d="M4.5 9.5h3.5M9.5 9.5h2M4.5 7h1.5M7.5 7h4" />
@@ -87,6 +99,7 @@ function Tool({
   tip = label,
   tipKey,
   text = false,
+  menu = false,
   pressed,
   disabled = false,
   onClick,
@@ -98,10 +111,12 @@ function Tool({
   tipKey?: string;
   /** Show the label beside the icon. */
   text?: boolean;
+  /** It opens a menu. */
+  menu?: boolean;
   /** Set on a switch: whether it is on. */
   pressed?: boolean;
   disabled?: boolean;
-  onClick: () => void;
+  onClick: (event: MouseEvent<HTMLButtonElement>) => void;
   path?: string;
   children?: ReactNode;
 }) {
@@ -111,6 +126,7 @@ function Tool({
       className={`icon-button timeline-tool${text ? " with-text" : ""}${pressed ? " on" : ""}`}
       aria-label={label}
       aria-pressed={pressed}
+      aria-haspopup={menu ? "menu" : undefined}
       data-tip={tip}
       data-tip-key={tipKey}
       disabled={disabled}

@@ -26,7 +26,7 @@ test.describe.configure({ mode: "serial" });
 
 test.beforeAll(async () => {
   ({ app, page } = await launch(box));
-  await page.getByRole("button", { name: "Transcript", exact: true }).click();
+  await page.getByRole("button", { name: "Show transcript", exact: true }).click();
   await expect(picker()).toBeEnabled();
 });
 

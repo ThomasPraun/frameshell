@@ -86,8 +86,10 @@ test("the gap between two clips closes from its menu", async () => {
   await click(11, V1_MIDDLE, "right");
   await page.getByRole("menuitem", { name: "Close gap (2.0s)" }).click();
   // c_three moved from 12 to 10 s: 11.5 s is now inside it.
-  await click(11.5, V1_MIDDLE);
-  await expect(lanes()).toHaveAttribute("data-selected", "c_three");
+  await expect(async () => {
+    await click(11.5, V1_MIDDLE);
+    await expect(lanes()).toHaveAttribute("data-selected", "c_three", { timeout: 1000 });
+  }).toPass();
 });
 
 test("? lists the shortcuts, and keys do not edit behind the dialog", async () => {
@@ -97,5 +99,50 @@ test("? lists the shortcuts, and keys do not edit behind the dialog", async () =
   await page.keyboard.press("Delete");
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
+  await expect(lanes()).toHaveAttribute("data-clips", "4");
+});
+
+test("Ctrl+C, Ctrl+X and Ctrl+V copy, cut and paste clips at the playhead", async () => {
+  await click(11.5, V1_MIDDLE);
+  await page.keyboard.press("ControlOrMeta+c");
+  await click(20, 8);
+  await page.keyboard.press("ControlOrMeta+v");
+  await expect(lanes()).toHaveAttribute("data-clips", "5");
+  // The pasted clip starts at the playhead and is selected: cut it, and paste it further on.
+  await expect(lanes()).not.toHaveAttribute("data-selected", "c_three");
+  await page.keyboard.press("ControlOrMeta+x");
+  await expect(lanes()).toHaveAttribute("data-clips", "4");
+  await click(16, 8);
+  await page.keyboard.press("ControlOrMeta+v");
+  await expect(lanes()).toHaveAttribute("data-clips", "5");
+  await click(16.5, V1_MIDDLE);
+  await expect(lanes()).not.toHaveAttribute("data-selected", "");
+  for (const left of ["4", "5", "4"]) {
+    await tool("Undo").click();
+    await expect(lanes()).toHaveAttribute("data-clips", left);
+  }
+});
+
+test("the clip menu and the toolbar duplicate, and an empty lane pastes at the pointer", async () => {
+  await click(11.5, V1_MIDDLE);
+  await tool("Duplicate").click();
+  await expect(lanes()).toHaveAttribute("data-clips", "5");
+  await tool("Undo").click();
+  await expect(lanes()).toHaveAttribute("data-clips", "4");
+
+  await click(11.5, V1_MIDDLE, "right");
+  await page.getByRole("menuitem", { name: "Copy clip" }).click();
+  await click(30, V1_MIDDLE, "right");
+  await page.getByRole("menuitem", { name: "Paste clip here" }).click();
+  await expect(lanes()).toHaveAttribute("data-clips", "5");
+  await tool("Undo").click();
+  await expect(lanes()).toHaveAttribute("data-clips", "4");
+});
+
+test("Text says which plugin makes it and opens Plugins when the project has none", async () => {
+  await tool("Text").click();
+  await page.getByRole("menuitem", { name: "Name and role" }).click();
+  await expect(page.getByText("install it from Plugins")).toBeVisible();
+  await expect(page.getByRole("tab", { name: "Plugins" })).toHaveAttribute("aria-selected", "true");
   await expect(lanes()).toHaveAttribute("data-clips", "4");
 });

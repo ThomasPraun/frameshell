@@ -286,6 +286,13 @@ export const operationArgs = {
           "already says it. A cue that overlaps one is hidden whole. Replaces the track's gaps; `[]` clears them.",
       ),
     muted: z.boolean().optional().describe("Video, audio and program tracks: true silences the whole track in export and preview; false plays it again."),
+    locked: z
+      .boolean()
+      .optional()
+      .describe(
+        "Video, audio and program tracks: true protects the track's clips: operations that would change them are refused, and `cut` " +
+          "and `ripple` over every track leave it where it is. false opens it again. A person usually locks a track they finished: ask before unlocking it.",
+      ),
     hidden: z
       .boolean()
       .optional()
@@ -380,6 +387,18 @@ export const operationArgs = {
     start: TimeRef("New timeline time of the first frame. Default: unchanged.").optional(),
     track: TrackRef.optional().describe("Track to move the clip to (same kind). Default: unchanged."),
   }),
+  "clip.copy": z.strictObject({
+    snapTo: snapToArg,
+    clip: ClipRef.optional().describe("Clip to copy; it stays as it is. Give this or `content`."),
+    content: AnyClipSchema.optional().describe(
+      "Instead of `clip`: a whole clip as the timeline file stores it, e.g. one copied before it was changed or removed. Its `id` is " +
+        "ignored; `track` is required.",
+    ),
+    start: TimeRef("Timeline time of the copy's first frame. Default: right after `clip`; with `content`, its own `start`.").optional(),
+    track: TrackRef.optional().describe("Track for the copy (same kind). Default: the clip's own."),
+    ripple: rippleArg("Make room: clips starting at or after the copy's start move right by its length."),
+    rippleTracks: rippleTracksArg,
+  }),
   "clip.trim": z.strictObject({
     snapTo: snapToArg,
     clip: ClipRef,
@@ -403,7 +422,9 @@ export const operationArgs = {
   "clip.remove": z.strictObject({ clip: ClipRef }),
   "clip.set": z.strictObject({
     clip: ClipRef,
-    speed: z.number().positive().optional().describe("`media` only: playback rate; the start stays, the end moves."),
+    speed: z.number().positive().optional().describe("`media` only: playback rate, pitch kept; the start stays, the end moves."),
+    ripple: rippleArg("With `speed`: clips starting at or after the clip's old end move by its change in length."),
+    rippleTracks: rippleTracksArg,
     gain: z.number().optional().describe("Audio gain in dB."),
     muted: z.boolean().optional(),
     audioFadeInMs: audioFadeArg("start"),
@@ -857,6 +878,7 @@ export type OperationName = keyof typeof operationArgs;
 export const TIME_REF_FIELDS = {
   "clip.add": ["start"],
   "clip.move": ["start"],
+  "clip.copy": ["start"],
   "clip.trim": ["start", "end"],
   "clip.split": ["at"],
   cut: ["from", "to"],
@@ -1346,6 +1368,9 @@ const ProgramGroupSchema = z.string().optional().describe("Program tracks: id of
 /** Track mute in track views, as stored. */
 const TrackMutedViewSchema = z.literal(true).optional().describe("True: the track plays no sound (`track.set` `muted`); absent otherwise.");
 
+/** Track lock in track views, as stored. */
+const TrackLockedViewSchema = z.literal(true).optional().describe("True: the track's clips cannot be changed until it is unlocked (`track.set` `locked`); absent otherwise.");
+
 /** Track hide in track views, as stored. */
 const TrackHiddenViewSchema = z.literal(true).optional().describe("True: the track shows no picture, its sound still plays (`track.set` `hidden`); absent otherwise.");
 
@@ -1364,6 +1389,7 @@ export type TrackSummary = {
   group?: string | undefined;
   style?: { preset?: string | undefined; position?: "top" | "center" | "bottom" | undefined; speakerNames?: boolean | undefined; [key: string]: unknown } | undefined;
   muted?: true | undefined;
+  locked?: true | undefined;
   hidden?: true | undefined;
   behind?: string | undefined;
   clips: number;
@@ -1382,6 +1408,7 @@ export const TrackSummarySchema: z.ZodType<TrackSummary> = z.object({
   group: ProgramGroupSchema,
   style: StoredStyleSchema,
   muted: TrackMutedViewSchema,
+  locked: TrackLockedViewSchema,
   hidden: TrackHiddenViewSchema,
   behind: TrackBehindViewSchema,
   clips: z.int().describe("Number of clips (shots on a program track); 0 for subtitle tracks."),
@@ -1435,6 +1462,7 @@ export const TimelineViewSchema = z.object({
       group: ProgramGroupSchema,
       style: StoredStyleSchema,
       muted: TrackMutedViewSchema,
+  locked: TrackLockedViewSchema,
       hidden: TrackHiddenViewSchema,
       behind: TrackBehindViewSchema,
       phrases: z.array(CaptionPhraseSchema).optional().describe("Subtitle tracks: hand-chunked phrases as stored (`captions.set`); absent when none."),

@@ -77,6 +77,7 @@ export {
   type ShapeSettings,
   type DuckSettings,
   PaintedTurnSchema,
+  PictureCropSchema,
   TransformSchema,
   ClipAudioSchema,
   MediaClipAudioSchema,
@@ -495,6 +496,7 @@ export {
 } from "./script.js";
 export {
   IDENTITY_PLACEMENT,
+  type PictureCut,
   type Placement,
   type Size,
   type LayerRect,
@@ -502,6 +504,9 @@ export {
   placementOf,
   isIdentityPlacement,
   layerRect,
+  pictureCut,
+  picturePoint,
+  turnedSize,
   composePlacement,
   flattenTimeline,
   movedProgramGroups,

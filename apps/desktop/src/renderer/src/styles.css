@@ -697,78 +697,239 @@ code {
 
 /* ---------- Sidebar ---------- */
 
-.view-switch-wrap {
+.sidebar-split {
   display: flex;
-  align-items: center;
-  min-width: 0;
-  flex: 1 1 auto;
+  flex: 1;
+  min-height: 0;
 }
 
-.view-switch {
+.sidebar-view {
   display: flex;
-  gap: 0;
+  flex-direction: column;
+  flex: 1;
   min-width: 0;
-  overflow-x: auto;
-  scrollbar-width: none;
 }
 
-/* Tabs cut off at an edge fade out there: the strip says it goes on (#736). */
-.view-switch-wrap.has-after .view-switch {
-  mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent);
-}
-
-.view-switch-wrap.has-before .view-switch {
-  mask-image: linear-gradient(to left, #000 calc(100% - 24px), transparent);
-}
-
-.view-switch-wrap.has-before.has-after .view-switch {
-  mask-image: linear-gradient(to right, transparent, #000 24px, #000 calc(100% - 24px), transparent);
-}
-
-.view-more {
+.sidebar-rail {
   flex: none;
-  display: inline-flex;
-  align-items: center;
-  gap: 1px;
-  font-size: 11px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 36px;
+  padding: 4px 3px;
+  overflow-y: auto;
+  scrollbar-width: none;
+  border-right: 1px solid var(--line-soft);
 }
 
-.view-more-count {
-  font-variant-numeric: tabular-nums;
-}
-
-.view-more svg {
-  width: 12px;
-  height: 12px;
-}
-
-.view-more {
-  width: auto;
-  padding: 0 4px;
-  color: var(--text-muted);
-}
-
-.view-more:hover {
-  color: var(--text);
-}
-
-.view-tab {
+.rail-tab {
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
   border: 0;
+  border-radius: 5px;
   background: none;
-  padding: 3px 5px;
-  white-space: nowrap;
-  border-radius: 4px;
   color: var(--text-muted);
   cursor: pointer;
 }
 
-.view-tab:hover {
+.rail-tab svg {
+  width: 17px;
+  height: 17px;
+}
+
+.rail-tab:hover {
   color: var(--text);
 }
 
-.view-tab.is-active {
-  color: var(--text);
+.rail-tab.is-active {
+  color: var(--accent);
   background: var(--bg-raised);
+}
+
+.media-panel {
+  padding: 8px;
+}
+
+.media-bar {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.media-bar input {
+  flex: 1;
+  min-width: 0;
+  padding: 3px 7px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--bg-app);
+  color: var(--text);
+  font: inherit;
+}
+
+.media-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.media-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 11px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.media-thumb {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: contain;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--bg-app);
+}
+
+.media-thumb svg {
+  width: 20px;
+  height: 20px;
+}
+
+.media-card:hover,
+.media-card.is-active {
+  color: var(--text);
+}
+
+.media-card.is-active .media-thumb {
+  border-color: var(--accent);
+}
+
+.media-name {
+  margin-top: 3px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.media-length {
+  position: absolute;
+  right: 4px;
+  bottom: 22px;
+  padding: 0 4px;
+  border-radius: 3px;
+  background: rgb(0 0 0 / 70%);
+  color: #fff;
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+}
+
+.media-used {
+  position: absolute;
+  top: 5px;
+  left: 5px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+.source-viewer,
+.source-player {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  outline: none;
+}
+
+.source-picture {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8px;
+  background: var(--bg-app);
+}
+
+.source-picture video,
+.source-picture img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+
+.source-picture video.is-sound {
+  display: none;
+}
+
+.source-note {
+  color: var(--text-muted);
+}
+
+.source-scrub {
+  position: relative;
+  flex: none;
+  height: 16px;
+  margin: 6px 10px 0;
+  border-radius: 3px;
+  background: var(--bg-raised);
+  cursor: pointer;
+  touch-action: none;
+}
+
+.source-range {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-inline: 2px solid var(--accent);
+  background: color-mix(in srgb, var(--accent) 30%, transparent);
+}
+
+.source-head {
+  position: absolute;
+  top: -2px;
+  bottom: -2px;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--text);
+}
+
+.source-actions {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 10px;
+}
+
+.source-actions [aria-pressed="true"] {
+  border-color: var(--accent);
+}
+
+.source-place {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-left: auto;
 }
 
 .tree,
@@ -1197,7 +1358,7 @@ code {
 .preview-stage {
   flex: 1;
   /* #745: an open inspector never squeezes the picture below about half the panel; the inspector scrolls. */
-  min-height: 45%;
+  min-height: 50%;
   display: grid;
   place-items: center;
   padding: 14px;
@@ -1541,6 +1702,29 @@ code {
 .layer-handle.ne,
 .layer-handle.sw {
   cursor: nesw-resize;
+}
+
+/* Inside the top edge: a picture filling the frame leaves no room above it. */
+.layer-turn {
+  position: absolute;
+  top: 10px;
+  left: 50%;
+  min-width: 15px;
+  height: 15px;
+  padding: 0 3px;
+  transform: translateX(-50%);
+  border: 1px solid #151617;
+  border-radius: 8px;
+  background: var(--accent);
+  color: #151617;
+  font-size: 10px;
+  line-height: 13px;
+  text-align: center;
+  cursor: grab;
+}
+
+.layer-turn:active {
+  cursor: grabbing;
 }
 
 /* ---------- Clip inspector (under the preview) ---------- */
@@ -2615,7 +2799,7 @@ code {
 
 .timeline-heads {
   flex: none;
-  width: 144px;
+  width: 184px;
   display: flex;
   flex-direction: column;
   border-right: 1px solid var(--line-soft);
@@ -3281,8 +3465,8 @@ button.track-head:focus-visible {
 }
 
 /* A sidebar view shown in its own window. */
-.view-tab.is-detached {
-  font-style: italic;
+.rail-tab.is-detached {
+  opacity: 0.5;
 }
 
 /* The editor's detach button, at the right end of its tab strip. */
@@ -3364,9 +3548,48 @@ button.track-head:focus-visible {
   overflow: clip;
 }
 
-/* #745: a narrow preview (default layout at 1280 px, inspector open) keeps Play: buttons on their own row, the
-   frame tools under them, the notice last. The panel title gives way to the timecode and duration. */
-@container preview (max-width: 760px) {
+.preview-main {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+/* A wide preview: the settings of the selection stand in a column beside the picture, whose size then never changes
+   with what is selected. */
+@container preview (min-width: 860px) {
+  .preview-main {
+    display: grid;
+    grid-template: minmax(0, 1fr) auto / minmax(0, 1fr) clamp(280px, 26cqw, 360px);
+  }
+
+  .preview-main > .preview-stage {
+    min-height: 0;
+  }
+
+  .preview-main > .clip-inspector {
+    grid-column: 2;
+    grid-row: 1 / -1;
+    max-height: none;
+    align-content: flex-start;
+    padding: 10px 12px;
+    border-top: 0;
+    border-left: 1px solid var(--line-soft);
+  }
+
+  .preview-main > .clip-inspector > .clip-inspector-group {
+    flex-basis: 100%;
+  }
+
+  .preview-main > .preview-transport {
+    grid-column: 1;
+    grid-row: 2;
+  }
+}
+
+/* #745: a narrow transport (default layout at 1280 px, inspector open) keeps Play: buttons on their own row, the
+   frame tools under them, the notice last. Beside the settings column it is narrow in a wider panel too. */
+@container preview (max-width: 760px) or ((min-width: 860px) and (max-width: 1080px)) {
   .preview-body .preview-transport {
     height: auto;
     min-height: 32px;
@@ -3443,7 +3666,7 @@ button.track-head:focus-visible {
 }
 
 .preview-body:fullscreen > .panel-header,
-.preview-body:fullscreen > .clip-inspector {
+.preview-body:fullscreen .clip-inspector {
   display: none;
 }
 
@@ -6281,7 +6504,12 @@ button.track-head:focus-visible {
 }
 
 .program-head > button.track-head {
-  padding-right: 52px;
+  padding-right: 90px;
+}
+
+/* The turn lanes switch sits right of the others. */
+.program-head:has(> .turn-lanes-toggle) > button.track-head {
+  padding-right: 114px;
 }
 
 .track-toggle {
@@ -6313,6 +6541,11 @@ button.track-head:focus-visible {
 .track-toggle.on {
   opacity: 1;
   color: var(--danger);
+}
+
+/* Heard alone and locked are choices, not something missing from the film. */
+.track-toggle.on.is-choice {
+  color: var(--accent);
 }
 
 /* The prompt of a video made from an idea, readable and copyable without an agent running (#752). */
@@ -6376,4 +6609,20 @@ button.track-head:focus-visible {
 .write-script-error {
   margin: 0;
   color: var(--danger);
+}
+
+/* What a title says: one line per text, as wide as the panel lets it. */
+.clip-texts {
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.clip-texts .clip-field-label {
+  min-width: 110px;
+}
+
+.clip-texts .clip-field-input.is-text {
+  flex: 1;
+  width: auto;
+  max-width: 420px;
 }

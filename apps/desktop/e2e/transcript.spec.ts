@@ -122,7 +122,7 @@ test.afterAll(async () => {
 });
 
 test("the transcript tab strikes the word the cut removed and keeps the rest", async () => {
-  await page.getByRole("button", { name: "Transcript", exact: true }).click();
+  await page.getByRole("button", { name: "Show transcript", exact: true }).click();
   await expect(page.getByRole("tab", { name: "Transcript" })).toHaveAttribute("aria-selected", "true");
   for (const k of [3, 7]) await expect(word(k)).toHaveAttribute("data-state", "struck");
   for (const k of [0, 1, 2, 4, 5, 6, 8]) await expect(word(k)).toHaveAttribute("data-state", "kept");

@@ -7,6 +7,43 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Copy, cut, paste and duplicate clips: Ctrl/Cmd+C, X, V and D, the clip menu, the toolbar and "Paste clip here" on an
+  empty lane. A copy keeps everything set on the clip, and never covers another one: it goes to a free track when there
+  is no room. New operation `clip.copy` (protocol 200), `frameshell clip copy` in the CLI.
+
+- Text button over the timeline: a title, a name and role, or one big word over the picture at the playhead, made from
+  the HyperFrames templates with the project's colours and fonts. The clip settings of any HyperFrames clip have a field
+  for each of its texts.
+
+- Clip speed in the app: the clip settings have a speed field and 0.5×, 1×, 1.5× and 2× buttons for video and audio
+  clips. Later clips of the track follow the clip's end. `clip.set` with `speed` takes `ripple` and `rippleTracks` for it.
+
+- Rotate and crop a video or picture clip (ADR 0055): `transform.rotation` and `transform.crop`, `clip set --rotation` and
+  `--crop-left` to `--crop-bottom` in the CLI, fields and quarter-turn buttons in the clip settings, and a handle on the
+  picture (Shift turns by 15°).
+
+- Source viewer: a video, sound or picture opened in the app plays in its tab, where I and O mark its start and end; the
+  marked stretch goes on the timeline with a drag, at the end of its track, or at the playhead, moving what follows.
+- Media view in the sidebar: the project's media as thumbnails, with search and Import.
+- J, K and L play the timeline or a source backwards, stop it and play it, faster with each press.
+- Freeze a frame and play a clip backwards, from a clip's right-click menu, `clip freeze` and `clip reverse`; the new
+  files go into `assets/`, the source is never changed (ADR 0056).
+- Lock a track so nothing on it changes by mistake, and listen to one track alone in the preview, from its header;
+  `track set --locked` (ADR 0056).
+
+### Changed
+
+- With no file open in the editor, the preview takes the whole row, and the clip settings stand in a column beside the
+  picture, which keeps its size whatever is selected. An open file or the transcript takes its half back.
+- The sidebar shows its views as a column of icons, so none is hidden behind a More button.
+
+### Fixed
+
+- Right-clicking the middle of a short clip opens its menu (copy, split, delete) with the timeline zoomed out, where
+  it only offered transitions.
+
 ## [0.20.0] - 2026-12-24
 
 ### Added

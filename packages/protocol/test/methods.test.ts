@@ -137,6 +137,7 @@ describe("idempotency keys", () => {
       expect.arrayContaining([
         "file.write",
         "clip.move",
+        "clip.copy",
         "clip.trim",
         "clip.split",
         "clip.remove",

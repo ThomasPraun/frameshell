@@ -8,6 +8,9 @@ import { t } from "../i18n.js";
 /** Gain range the field accepts, dB. */
 const GAIN_MIN = -60;
 const GAIN_MAX = 24;
+/** Speed range the field accepts, %: what the preview's `<video>` elements play. */
+const SPEED_MIN = 10;
+const SPEED_MAX = 1000;
 /** Label drag: this many px per step. */
 const SCRUB_PX = 3;
 
@@ -82,6 +85,15 @@ const FIELDS = {
     step: 1,
     decimals: 1,
   },
+  rotation: {
+    label: t.inspector.fieldRotation,
+    title: t.inspector.fieldRotationTitle,
+    unit: "°",
+    show: (v) => round(v, 1),
+    store: (v) => (v >= -360 && v <= 360 ? round(v, 1) : null),
+    step: 1,
+    decimals: 1,
+  },
   opacity: {
     label: t.inspector.fieldOpacity,
     title: t.inspector.fieldOpacityTitle,
@@ -98,6 +110,15 @@ const FIELDS = {
     show: (v) => round(v, 1),
     store: (v) => (v >= GAIN_MIN && v <= GAIN_MAX ? round(v, 1) : null),
     step: 0.5,
+    decimals: 1,
+  },
+  speed: {
+    label: t.inspector.fieldSpeed,
+    title: t.inspector.fieldSpeedTitle(SPEED_MIN, SPEED_MAX),
+    unit: "%",
+    show: (v) => round(v * 100, 1),
+    store: (v) => (v >= SPEED_MIN && v <= SPEED_MAX ? round(v / 100, 3) : null),
+    step: 5,
     decimals: 1,
   },
   count: {
@@ -300,10 +321,10 @@ export function NumberField({ name, stored, disabled, onCommit }: { name: FieldN
 }
 
 /**
- * A text setting: Enter or leaving the field saves it, Escape restores the saved text; empty is refused.
+ * A text setting: Enter or leaving the field saves it, Escape restores the saved text; empty is refused unless `optional`.
  * An entry the daemon refuses gives way to the saved text again.
  */
-export function TextField({ label, title, stored, onCommit }: { label: string; title: string; stored: string; onCommit: FieldCommit<string> }) {
+export function TextField({ label, title, stored, optional = false, onCommit }: { label: string; title: string; stored: string; optional?: boolean; onCommit: FieldCommit<string> }) {
   const [text, setText] = useState(stored);
   const [invalid, setInvalid] = useState(false);
   const latest = useRef(stored);
@@ -314,7 +335,7 @@ export function TextField({ label, title, stored, onCommit }: { label: string; t
   }, [stored]);
   const commit = () => {
     const value = text.trim();
-    if (value === "") {
+    if (value === "" && !optional) {
       setInvalid(true);
       return;
     }

@@ -156,14 +156,27 @@ export function withSolo<
   },
 >(view: View, solo: MixSolo | null): View {
   if (!solo) return view;
+  return withSound(view, ({ id }) =>
+    id === solo.keep ? true : solo.mute.includes(id) ? false : null,
+  );
+}
+
+/**
+ * `view` with every track `heard` answers for playing (true) or silent (false), for the preview only; null keeps the
+ * track's own mute. The same object when nothing changes.
+ */
+export function withSound<
+  View extends {
+    tracks: readonly { id: string; muted?: boolean | undefined }[];
+  },
+>(
+  view: View,
+  heard: (track: View["tracks"][number]) => boolean | null,
+): View {
   let changed = false;
   const tracks = view.tracks.map((track) => {
-    const muted =
-      track.id === solo.keep
-        ? false
-        : solo.mute.includes(track.id)
-          ? true
-          : track.muted === true;
+    const plays = heard(track);
+    const muted = plays === null ? track.muted === true : !plays;
     if (muted === (track.muted === true)) return track;
     changed = true;
     const { muted: _was, ...rest } = track;

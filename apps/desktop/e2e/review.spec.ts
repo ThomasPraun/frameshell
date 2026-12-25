@@ -145,6 +145,9 @@ test("Reject discards the next proposal; the file and the timeline stay as they 
 });
 
 test("the bar shows in detached editor and terminal windows too; Reject there settles it everywhere", async () => {
+  // The docked editor is hidden while no file is open.
+  await click(page.getByRole("tab", { name: "Explorer" }));
+  await page.getByRole("treeitem", { name: "frameshell.json", exact: true }).getByRole("button").first().click();
   const editorOpened = panelWindow(app, "editor");
   await page.getByTestId("editor-detach").click();
   const editor = await editorOpened;

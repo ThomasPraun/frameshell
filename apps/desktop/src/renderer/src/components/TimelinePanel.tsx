@@ -21,6 +21,7 @@ import type {
   EditOptions,
   HistoryCommand,
   TimelineEdit,
+  TitleKind,
 } from "../../../shared/api.js";
 import { turnsKey } from "../angles/model.js";
 import { useGroupsTurns } from "../angles/useTurns.js";
@@ -48,6 +49,8 @@ import { useClipRenders } from "../preview/useClipRenders.js";
 import { withRenders } from "../timeline/render-marks.js";
 import { canOpenFiles, openInEditor } from "../editor-opener.js";
 import { useMatteStatus } from "../preview/useSubjectMattes.js";
+import { isImagePath } from "../../../shared/image-files.js";
+import { trackSolo, useTrackSolo } from "../timeline/track-solo.js";
 import {
   SELECTION_TIMELINE,
   type SelectedScene,
@@ -129,6 +132,7 @@ import {
 } from "../timeline/transitions.js";
 import {
   addToTimeline,
+  droppedRanges,
   carriesMedia,
   droppedMedia,
   onMediaAdded,
@@ -141,7 +145,8 @@ import {
   shotSpans,
   unpaintEdits,
 } from "../timeline/turn-lanes.js";
-import { useTimelineView } from "../timeline/useTimelineView.js";
+import { timelineSnapshot, useTimelineView } from "../timeline/useTimelineView.js";
+import { type CopiedClips, clipClipboard, copyClips, duplicateEdits, pasteEdits } from "../timeline/clipboard.js";
 import { useTranscripts } from "../transcript/useTranscripts.js";
 import { uiLink } from "../ui-link.js";
 import { type MenuItem, contextMenu } from "./ContextMenu.js";
@@ -159,6 +164,8 @@ const TIMELINE = SELECTION_TIMELINE;
 const ZOOM_STEP = 1.5;
 /** User Timing entry of one paint; read by the performance e2e test and DevTools. */
 const PAINT_MEASURE = "timeline-paint";
+/** Seconds into a new text at which its entrance is over: the playhead goes there so the text is in sight. */
+const TEXT_SHOWN_S = 1.5;
 /** A press becomes a drag past this many px: a click on a clip never nudges it. */
 const DRAG_THRESHOLD_PX = 3;
 /** Edges snap to targets within this many px. */
@@ -1312,6 +1319,14 @@ function TimelineCanvas({
     const frames = event.shiftKey ? 10 : 1;
     if (mod && !event.altKey && event.key.toLowerCase() === "k")
       command({ kind: "split" });
+    else if (
+      mod &&
+      !event.altKey &&
+      !event.shiftKey &&
+      event.key.toLowerCase() === "d" &&
+      !image
+    )
+      duplicateClips();
     else if (event.metaKey || event.ctrlKey || event.altKey) return false;
     else if (event.key === "?") shortcutsDialog.open();
     else if (event.code === "KeyM" && !event.shiftKey) markPlayhead();
@@ -1367,6 +1382,99 @@ function TimelineCanvas({
   };
 
   // The editing keys after a click on Play, the picture or a toolbar button: the lanes need not have the focus.
+  /** Keep clips `ids` for Paste; the text for the system clipboard, or null when there is nothing to copy. */
+  const keepClips = (ids: readonly string[]): string | null => {
+    const view = timelineSnapshot(TIMELINE);
+    const copied = view && !image ? copyClips(view, ids) : null;
+    if (!copied) return null;
+    onStatus({ tone: "info", text: t.timeline.copied(copied.clips.length) });
+    return clipClipboard.put(copied);
+  };
+
+  /** Remove copied clips `ids`, as one "Cut" step. */
+  const cutClips = (ids: readonly string[]) =>
+    send(
+      ids.map((clip) => ({ op: "clip.remove", args: { clip } })),
+      undefined,
+      { label: clipsLabel("Cut", ids.length) },
+    );
+
+  /** Send `edits` that make `copied` again; a single new clip becomes the selection, ready to move. */
+  const placeCopies = (
+    verb: "Paste" | "Duplicate",
+    copied: CopiedClips,
+    edits: TimelineEdit[] | null,
+  ) => {
+    if (!edits) {
+      onStatus({ tone: "info", text: t.timeline.noRoomForShot });
+      return;
+    }
+    const { length } = copied.clips;
+    send(
+      edits,
+      (result) => {
+        const added = result?.changes.added[0];
+        if (length === 1 && added) selection.selectClips([added], "timeline");
+      },
+      { label: clipsLabel(verb, length) },
+    );
+  };
+
+  const pasteClips = (copied: CopiedClips, at: number) => {
+    const current = latest.current;
+    if (current.layout)
+      placeCopies(
+        "Paste",
+        copied,
+        pasteEdits(copied, current.layout, at, current.fps),
+      );
+  };
+
+  const duplicateClips = (ids: readonly string[] = selectedClips) => {
+    const current = latest.current;
+    const view = timelineSnapshot(TIMELINE);
+    const copied = view && copyClips(view, ids);
+    if (!copied || !current.layout)
+      onStatus({ tone: "info", text: t.timeline.selectClipFirst });
+    else
+      placeCopies(
+        "Duplicate",
+        copied,
+        duplicateEdits(copied, current.layout, current.fps),
+      );
+  };
+
+  /** Copy, cut and paste, from their keys and the Edit menu alike: both arrive as clipboard events. */
+  const onClipboard = (event: ClipboardEvent) => {
+    if (event.defaultPrevented || image || !reachesTimeline(event.target))
+      return;
+    if (event.type === "paste") {
+      const copied = clipClipboard.matching(
+        event.clipboardData?.getData("text/plain") ?? "",
+      );
+      if (!copied) return;
+      event.preventDefault();
+      pasteClips(copied, transport.get().time);
+      return;
+    }
+    // Text marked in the panel keeps the plain copy.
+    if (windowOf(event.target).getSelection()?.toString()) return;
+    const text = keepClips(selectedClips);
+    if (text === null) return;
+    event.preventDefault();
+    event.clipboardData?.setData("text/plain", text);
+    if (event.type === "cut") cutClips(selectedClips);
+  };
+  const clipboardRef = useRef(onClipboard);
+  clipboardRef.current = onClipboard;
+  useEffect(() => {
+    const listen = (event: ClipboardEvent) => clipboardRef.current(event);
+    const offs = (["copy", "cut", "paste"] as const).map((type) =>
+      listenEverywhere(type, listen),
+    );
+    return () => offs.forEach((off) => off());
+  }, []);
+
   const editKeyRef = useRef(editKey);
   editKeyRef.current = editKey;
   useEffect(
@@ -1381,9 +1489,9 @@ function TimelineCanvas({
   /** Select every clip of known or unknown length (not subtitle cues): the start of a group move. */
   const selectAllClips = () => {
     const ids =
-      latest.current.layout?.rows.flatMap((row) =>
-        row.clips.map((clip) => clip.id),
-      ) ?? [];
+      latest.current.layout?.rows
+        .filter((row) => !row.locked)
+        .flatMap((row) => row.clips.map((clip) => clip.id)) ?? [];
     if (ids.length > 0) selection.selectClips(ids, "timeline");
   };
 
@@ -1426,7 +1534,7 @@ function TimelineCanvas({
       row && (row.kind === "video" || row.kind === "audio")
         ? { track: row.id, start: onGrid(timeAt(x)) }
         : undefined;
-    void addToTimeline(paths, target);
+    void addToTimeline(paths, target, droppedRanges(event.dataTransfer));
   };
 
   /** On the frame grid, as a stroke on a turn lane names frames the agent can address. */
@@ -1553,6 +1661,10 @@ function TimelineCanvas({
       return;
     }
     const grab = grabAt(layout, state.current, at.x, at.y);
+    if (grab && isLocked(grab.clip.id) && (blade || grab.part !== "body")) {
+      onStatus({ tone: "info", text: t.timeline.trackLocked });
+      if (blade) return;
+    }
     if (grab && blade) {
       splitAt(grab.clip, bladeAt(at.x, event.altKey));
       return;
@@ -1591,6 +1703,8 @@ function TimelineCanvas({
     // Pressing a selected clip keeps the others selected until release: the press may start a drag.
     if (!toggle && !selected.has(grab.clip.id))
       selection.selectClips([grab.clip.id], "timeline");
+    // A clip of a locked track is selected, to see its settings, but never dragged.
+    if (isLocked(grab.clip.id)) return;
     gesture.current = {
       kind: "clip",
       pointer: event.pointerId,
@@ -1605,6 +1719,34 @@ function TimelineCanvas({
     };
     box.setPointerCapture(event.pointerId);
     setHover(null);
+  };
+
+  /** Whether clip `id` is on a locked track. */
+  const isLocked = (id: string) =>
+    latest.current.layout?.rows.some(
+      (row) => row.locked && row.clips.some((clip) => clip.id === id),
+    ) ?? false;
+
+  /** Hold the frame of `clip` at `at`, or play the clip backwards; both make a file first, so say what is going on. */
+  const derive = async (clip: ClipBox, at: number | null) => {
+    onStatus({
+      tone: "info",
+      text: at === null ? t.timeline.reversing : t.timeline.freezing,
+    });
+    try {
+      if (at === null) await window.frameshell.timeline.reverse(TIMELINE, clip.id);
+      else
+        selection.selectClips(
+          [await window.frameshell.timeline.freeze(TIMELINE, clip.id, at)],
+          "timeline",
+        );
+      onStatus({
+        tone: "info",
+        text: at === null ? t.timeline.reversed : t.timeline.frozen,
+      });
+    } catch (failure) {
+      onStatus({ tone: "error", text: (failure as Error).message });
+    }
   };
 
   /** Time the blade cuts at under canvas `x`: snapped like a dragged edge (Alt inverts), on the frame grid. */
@@ -1921,10 +2063,33 @@ function TimelineCanvas({
       {
         label: t.timeline.splitHere,
         separated: true,
-        disabled: splitEdit(clip, at, current.fps).length === 0,
+        disabled:
+          isLocked(clip.id) || splitEdit(clip, at, current.fps).length === 0,
         run: () => splitAt(clip, at),
       },
       item(t.timeline.splitAtPlayhead, "S", { kind: "split" }),
+      ...(image
+        ? []
+        : [
+            {
+              label: t.timeline.copyClips(ids.length),
+              shortcut: shortcutLabel("Mod+C"),
+              separated: true,
+              run: () => copyFromMenu(ids),
+            },
+            {
+              label: t.timeline.cutClips(ids.length),
+              shortcut: shortcutLabel("Mod+X"),
+              run: () => {
+                if (copyFromMenu(ids)) cutClips(ids);
+              },
+            },
+            {
+              label: t.timeline.duplicateClips(ids.length),
+              shortcut: shortcutLabel("Mod+D"),
+              run: () => duplicateClips(ids),
+            },
+          ]),
       item(t.timeline.trimStartToPlayhead, "[", { kind: "trim", side: "head" }),
       item(t.timeline.trimEndToPlayhead, "]", { kind: "trim", side: "tail" }),
       ...(!image && sounding.length > 0
@@ -1940,6 +2105,27 @@ function TimelineCanvas({
                     args: { clip: box.id, muted: !clip.muted },
                   })),
                 ),
+            },
+          ]
+        : []),
+      ...(!image && clip.kind === "media" && clip.asset && !isImagePath(clip.asset)
+        ? [
+            ...(current.layout?.rows.some(
+              (row) => row.kind === "video" && row.clips.includes(clip),
+            )
+              ? [
+                  {
+                    label: t.timeline.freezeHere,
+                    separated: true,
+                    disabled: isLocked(clip.id),
+                    run: () => void derive(clip, at),
+                  },
+                ]
+              : []),
+            {
+              label: t.timeline.reverseClip,
+              disabled: isLocked(clip.id),
+              run: () => void derive(clip, null),
             },
           ]
         : []),
@@ -1968,6 +2154,66 @@ function TimelineCanvas({
     ];
   };
 
+  /** Copy from a menu entry, which has no clipboard event to fill; false when there was nothing to copy. */
+  const copyFromMenu = (ids: readonly string[]): boolean => {
+    const text = keepClips(ids);
+    if (text !== null)
+      void navigator.clipboard.writeText(text).catch(() => undefined);
+    return text !== null;
+  };
+
+  /** Put a text of `kind` at the playhead, selected; without the plugin that makes it, open Plugins and say so. */
+  const addText = async (kind: TitleKind) => {
+    onStatus({ tone: "info", text: t.timeline.textAdding });
+    try {
+      const at = transport.get().time;
+      const added = await window.frameshell.timeline.addTitle(
+        TIMELINE,
+        kind,
+        at,
+        [...t.timeline.textStart[kind]],
+      );
+      if ("needs" in added) {
+        showSidebarView("plugins");
+        onStatus({
+          tone: "error",
+          text:
+            added.needs === "install"
+              ? t.timeline.textNeedsPlugin
+              : t.timeline.textNeedsTrust,
+        });
+        return;
+      }
+      selection.selectClips([added.clip], "timeline");
+      transport.seek(at + TEXT_SHOWN_S);
+      onStatus({ tone: "info", text: t.timeline.textAdded });
+    } catch (failure) {
+      onStatus({ tone: "error", text: (failure as Error).message });
+    }
+  };
+
+  const textItems = (): MenuItem[] => [
+    { label: t.timeline.textHeadline, run: () => void addText("headline") },
+    {
+      label: t.timeline.textLowerThird,
+      run: () => void addText("lower-third"),
+    },
+    { label: t.timeline.textWord, run: () => void addText("word") },
+  ];
+
+  /** Paste at the pointer's `time`, while there are copied clips. */
+  const pasteItems = (time: number): MenuItem[] => {
+    const copied = clipClipboard.get();
+    if (!copied) return [];
+    return [
+      {
+        label: t.timeline.pasteHere(copied.clips.length),
+        separated: true,
+        run: () => pasteClips(copied, time),
+      },
+    ];
+  };
+
   /** The header's "Add subtitle track" button as a menu entry. */
   const addSubtitlesItem = (): MenuItem => ({
     label: t.timeline.addSubtitleTrack,
@@ -1975,10 +2221,10 @@ function TimelineCanvas({
     run: () => addSubtitles(),
   });
 
-  /** Mute or hide a track, or turn it back: the header switches and menu. */
+  /** Mute, hide or lock a track, or turn it back: the header switches and menu. */
   const setTrack = (
     row: TrackRow,
-    change: { muted: boolean } | { hidden: boolean },
+    change: { muted: boolean } | { hidden: boolean } | { locked: boolean },
   ) => send([{ op: "track.set", args: { track: row.id, ...change } }]);
 
   /** Add a video or audio track on top of the stack. */
@@ -2060,6 +2306,26 @@ function TimelineCanvas({
               {
                 label: row.hidden ? t.timeline.showTrack : t.timeline.hideTrack,
                 run: () => setTrack(row, { hidden: !row.hidden }),
+              },
+            ]
+          : []),
+        ...(row.kind !== "subtitles" && !image
+          ? [
+              {
+                label: trackSolo.get().has(row.id)
+                  ? t.timeline.unsoloTrack
+                  : t.timeline.soloTrack,
+                run: () => trackSolo.toggle(row.id),
+              },
+            ]
+          : []),
+        ...(row.kind !== "subtitles"
+          ? [
+              {
+                label: row.locked
+                  ? t.timeline.unlockTrack
+                  : t.timeline.lockTrack,
+                run: () => setTrack(row, { locked: !row.locked }),
               },
             ]
           : []),
@@ -2255,6 +2521,7 @@ function TimelineCanvas({
           ? clipItems(onClip, ids, onGrid(timeAt(x)))
           : empty
             ? [
+                ...pasteItems(onGrid(timeAt(x))),
                 ...gapItems,
                 ...addTrackItems(true),
                 addSubtitlesItem(),
@@ -2273,6 +2540,16 @@ function TimelineCanvas({
         onBlade={() => setBlade((on) => !on)}
         onHistory={onHistory}
         onCommand={(kind) => command(kind)}
+        onDuplicate={() => duplicateClips()}
+        onText={(event) => {
+          const box = event.currentTarget.getBoundingClientRect();
+          contextMenu.open(
+            box.left,
+            box.bottom,
+            textItems(),
+            windowOf(event.target),
+          );
+        }}
         snapping={snapping}
         onSnapping={() => setSnapping((on) => !on)}
         rippling={rippling}
@@ -2306,7 +2583,16 @@ function TimelineCanvas({
               {t.timeline.scenes}
             </div>
           )}
-          <div className="timeline-heads-rows">
+          <div
+            className="timeline-heads-rows"
+            // Focus on a switch out of sight makes the browser scroll this box: the lanes scroll instead, heads follow.
+            onScroll={(event) => {
+              const by = event.currentTarget.scrollTop;
+              if (by === 0) return;
+              event.currentTarget.scrollTop = 0;
+              scroller.current?.scrollBy(0, by);
+            }}
+          >
             <div ref={heads}>
               {layout?.rows.map((row) =>
                 row.kind === "program" ? (
@@ -2525,6 +2811,11 @@ function TimelineCanvas({
   );
 }
 
+/** History label of a call on `count` clips, as main composes its own: `Paste clip`, `Cut 3 clips`. */
+function clipsLabel(verb: string, count: number): string {
+  return count === 1 ? `${verb} clip` : `${verb} ${count} clips`;
+}
+
 /**
  * Whether a key pressed on `target` may edit the timeline: nothing focused, or the focus in the preview or timeline
  * panel, but not where the key means something else (typing, a list's own letters, a dialog, a menu).
@@ -2599,9 +2890,9 @@ function TrackState({ matte }: { matte: MatteBadge | null }) {
 }
 
 /**
- * Sound and picture switches of a track header, always shown: lit while the track is muted or hidden, a click turns
- * them (`track.set`, the same as the header menu). Sound on every clip track (not in image projects), picture on
- * video and program tracks.
+ * Switches of a track header, always shown: sound, heard alone, picture and lock, lit while in force; a click turns
+ * them, the same as the header menu. All are `track.set` but heard alone, which only the preview knows. Sound on every
+ * clip track (not in image projects), picture on video and program tracks, lock on every clip track.
  */
 function TrackToggles({
   row,
@@ -2611,12 +2902,15 @@ function TrackToggles({
 }: {
   row: TrackRow;
   image: boolean;
-  onSet: (change: { muted: boolean } | { hidden: boolean }) => void;
+  onSet: (
+    change: { muted: boolean } | { hidden: boolean } | { locked: boolean },
+  ) => void;
   style?: React.CSSProperties;
 }) {
   const sound = row.kind !== "subtitles" && !image;
   const picture = row.kind === "video" || row.kind === "program";
-  if (!sound && !picture) return null;
+  const alone = useTrackSolo().has(row.id);
+  if (row.kind === "subtitles") return null;
   return (
     <span
       className="track-toggles"
@@ -2624,6 +2918,8 @@ function TrackToggles({
       data-testid="track-toggles"
       data-muted={row.muted}
       data-hidden={row.hidden}
+      data-locked={row.locked}
+      data-solo={alone}
     >
       {sound && (
         <button
@@ -2660,6 +2956,27 @@ function TrackToggles({
                 strokeLinecap="round"
               />
             )}
+          </svg>
+        </button>
+      )}
+      {sound && (
+        <button
+          type="button"
+          className={`track-toggle is-choice${alone ? " on" : ""}`}
+          aria-label={t.timeline.soloTrack}
+          aria-pressed={alone}
+          data-tip={t.timeline.soloToggle(alone)}
+          data-testid="track-solo"
+          onClick={() => trackSolo.toggle(row.id)}
+        >
+          <svg viewBox="0 0 16 16" aria-hidden="true">
+            <path
+              d="M2.5 10V8a5.5 5.5 0 0 1 11 0v2M2.5 9.5h2v4h-2zM11.5 9.5h2v4h-2z"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.4"
+              strokeLinejoin="round"
+            />
           </svg>
         </button>
       )}
@@ -2702,6 +3019,30 @@ function TrackToggles({
           </svg>
         </button>
       )}
+      <button
+        type="button"
+        className={`track-toggle is-choice${row.locked ? " on" : ""}`}
+        aria-label={t.timeline.lockTrack}
+        aria-pressed={row.locked}
+        data-tip={t.timeline.lockToggle(row.locked)}
+        data-testid="track-lock"
+        onClick={() => onSet({ locked: !row.locked })}
+      >
+        <svg viewBox="0 0 16 16" aria-hidden="true">
+          <path
+            d={
+              row.locked
+                ? "M3.5 7.5h9v6h-9zM5.5 7.5V5a2.5 2.5 0 0 1 5 0v2.5"
+                : "M3.5 7.5h9v6h-9zM5.5 7.5V5a2.5 2.5 0 0 1 4.8-1"
+            }
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.4"
+            strokeLinejoin="round"
+            strokeLinecap="round"
+          />
+        </svg>
+      </button>
     </span>
   );
 }
@@ -2807,6 +3148,7 @@ const OP_LABELS: Record<string, string> = {
   "clip.move": t.timeline.ops.move,
   "clip.trim": t.timeline.ops.trim,
   "clip.split": t.timeline.ops.split,
+  "clip.copy": t.timeline.ops.copy,
   "clip.remove": t.timeline.ops.remove,
   "clip.set": t.timeline.ops.clipSet,
   cut: t.timeline.ops.cut,

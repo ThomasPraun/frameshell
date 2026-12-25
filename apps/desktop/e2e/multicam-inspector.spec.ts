@@ -159,7 +159,7 @@ test("the group's angles: a rename shows on the shot, and the program track head
     .slice(-2);
   expect(ops).toEqual([expect.objectContaining({ op: "multicam.angle", author: "ui" }), expect.objectContaining({ op: "multicam.angle", author: "ui" })]);
 
-  await page.locator('.track-head[data-track="t_program"]').click();
+  await page.locator('.track-head[data-track="t_program"] .track-id').click();
   const group = page.getByRole("group", { name: "Angles of program track P1" });
   await expect(group.getByRole("group", { name: "Angle Ana" })).toBeVisible();
   await expect(group.getByRole("group", { name: "Angle lime" })).toBeVisible();

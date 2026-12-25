@@ -3,8 +3,9 @@ import { type MouseEvent, useCallback, useEffect, useReducer, useRef, useState }
 import { createPortal } from "react-dom";
 import { type SceneLink, type ScriptLinks, linkScenes } from "../../../shared/script-links.js";
 import { askAgent, askItems } from "../ask/ask-agent.js";
+import { SourceViewer } from "./SourceViewer.js";
 import { exportMediaKind } from "../export/viewer.js";
-import { addToTimeline, isTimelineMedia } from "../timeline/media-drag.js";
+import { isTimelineMedia } from "../timeline/media-drag.js";
 import { mediaSrc } from "../preview/media-src.js";
 import { t } from "../i18n.js";
 import { languageFor, monaco } from "../monaco.js";
@@ -209,6 +210,11 @@ export function EditorArea({
       rerender();
       return;
     }
+    if (isSourceMedia(active)) {
+      editor.current?.setModel(null);
+      rerender();
+      return;
+    }
     if (!language) {
       doc.error = t.editor.noEditor;
       editor.current?.setModel(null);
@@ -404,14 +410,10 @@ export function EditorArea({
         </div>
       )}
       {active && <ExportMedia path={active} mediaUrl={mediaUrl} />}
+      {active && isSourceMedia(active) && <SourceViewer path={active} mediaUrl={mediaUrl} timeline={transcript} />}
       {activeDoc?.error && (
         <div className="empty editor-empty">
           <p>{activeDoc.error}</p>
-          {active && transcript && active.startsWith("assets/") && isTimelineMedia(active) && (
-            <button className="button" data-testid="editor-add-to-timeline" onClick={() => void addToTimeline([active])}>
-              {t.editor.addToTimeline}
-            </button>
-          )}
         </div>
       )}
     </div>
@@ -474,6 +476,11 @@ function sceneDecorations(scene: SceneLink, wholeSelected: boolean): monaco.edit
     heading,
     { range: new monaco.Range(scene.line + 1, 1, scene.endLine, 1), options: { isWholeLine: true, className: "scene-selected" } },
   ];
+}
+
+/** Media of the project, which opens in the {@link SourceViewer}. */
+function isSourceMedia(path: string): boolean {
+  return path.startsWith("assets/") && isTimelineMedia(path);
 }
 
 /** A finished export or cover under `exports/`, played or shown in its tab (#825); nothing for any other file. */

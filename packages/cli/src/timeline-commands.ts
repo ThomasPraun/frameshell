@@ -44,10 +44,12 @@ mutations print the new revision):
            [--entry none|chars|words|line] [--keyword-color #rrggbb|none] [--keyword-scale 1-2]
   track set <track> [--name n | --clear-name] [--index n] [--follows <track>] [--preset p] [--position pos]
            [--entry none|chars|words|line] [--keyword-color #rrggbb|none] [--keyword-scale 1-2]
-           [--gap from-to … | --clear-gaps] [--muted | --unmuted] [--hidden | --shown] [--behind <plate track> | none]
+           [--gap from-to … | --clear-gaps] [--muted | --unmuted] [--hidden | --shown] [--locked | --unlocked] [--behind <plate track> | none]
            [--format <id> [--reset]]
                                --muted silences a video, audio or program track; --hidden leaves a video or
                                program track's pictures out of export and preview (its sound still plays);
+                               --locked protects the track's clips: edits to them are refused, cuts and ripples over
+                               every track leave it alone (ask the person before --unlocked);
                                --behind puts a video track's pictures behind the person in front on a lower video
                                track (export makes the plate's subject matte when missing; not in the preview yet).
                                --format <id> (a format other than the primary) sets a subtitle track's style
@@ -62,8 +64,11 @@ mutations print the new revision):
   clip add <track> [asset] [--start s] [--in s] [--out s | --duration s] [--speed x]
            [--type media|timeline|<adapter>] [--source path] [--props json]
            [--gain dB] [--muted] [--audio-fade-in ms] [--audio-fade-out ms] [--x px] [--y px] [--scale k]
-           [--opacity 0-1] [--script-ref ref] [--ripple [--ripple-track <track>…]] [--snap] [--snap-window s]
+           [--opacity 0-1] [--rotation deg] [--crop-left f] [--crop-top f] [--crop-right f] [--crop-bottom f]
+           [--script-ref ref] [--ripple [--ripple-track <track>…]] [--snap] [--snap-window s]
   clip move <clip> [--start s] [--track <track>]
+  clip copy <clip> [--start s] [--track <track>] [--ripple [--ripple-track <track>…]]
+                               A second one with everything set on it; default place: right after the original
   clip trim <clip> [--in s | --start s] [--out s | --end s] [--ripple [--ripple-track <track>…]]
            [--no-snap] [--snap-window s]
   clip split <clip> --at s
@@ -96,6 +101,13 @@ mutations print the new revision):
                                shape. Writes scale, x and y keys (replacing the clip's own), one transaction,
                                revert undoes it. Correct the keys with clip key or in the app. A Shoot screen
                                shot: its screen file is placed over it (muted, new track Screen zoom), then zoomed
+  clip freeze <clip> --at <seconds> [--duration 2]
+                               Hold the frame shown at that timeline time: the clip is split there and a still of it
+                               (a new PNG in assets/) goes in between, silent. What starts later on every unlocked
+                               track moves right; music playing across goes on. One transaction, revert undoes it
+  clip reverse <clip>          Play a media clip backwards, picture and sound: its stretch is written reversed as a new
+                               file in assets/ and the clip plays it, same place, length and settings. At most 10
+                               minutes of the file; revert gives the original back
   clip verify <clip> [--probes n] [--tolerance 0-255]
                                Check that a generated clip (a motion clip, any adapter with a live preview) paints
                                a pure function of time: captures --probes frames (default 12, 2 to 48) at
@@ -151,8 +163,9 @@ mutations print the new revision):
                                final of that one frame per variant, unless its whole final is cached); over 5 minutes
                                estimated it is refused until --yes, which you pass only once the person agreed. Prints
                                the clip set command that keeps each variant's props. Changes nothing
-  clip set <clip> [--speed x] [--gain dB] [--muted | --unmuted] [--audio-fade-in ms] [--audio-fade-out ms]
+  clip set <clip> [--speed x [--ripple [--ripple-track <track>…]]] [--gain dB] [--muted | --unmuted] [--audio-fade-in ms] [--audio-fade-out ms]
            [--x px] [--y px] [--scale k] [--opacity 0-1] [--props json] [--elements json | --clear-elements]
+           [--rotation deg] [--crop-left f] [--crop-top f] [--crop-right f] [--crop-bottom f] [--clear-crop]
            [--voice | --voice-preset name | --audio-effects json | --clear-audio-effects]
            [--script-ref ref | --clear-script-ref]
            [--glass] [--backdrop-blur px] [--backdrop-saturate x] [--backdrop-dim 0-1] [--clear-backdrop]
@@ -163,6 +176,8 @@ mutations print the new revision):
            [--grain 0-1] [--grain-size 1-4] [--grain-seed n] [--clear-grain]
            [--format <id> [--x px] [--y px] [--scale k] [--opacity 0-1] [--props json] [--elements json]
            [--hidden | --shown] [--reset]]
+                               --rotation turns a media clip's picture clockwise about its center; --crop-* cut
+                               fractions (0 to below 1) off its sides, and the sides not given go back to 0
                                --format <id> (a format other than the primary, see format list) sets the clip in
                                that format only, where its automatic layout is wrong: placement, a generated clip's
                                props and elements, --hidden (no picture there, its sound still plays); --reset
@@ -412,7 +427,7 @@ mutations print the new revision):
   cut and clip trim move edges on media with audio into the nearest pause (±0.5 s, or frameshell.json
   editing.snapWindow; --snap-window 0.5-10 overrides); the output lists requested vs applied times.
   --no-snap uses the exact times. clip add snaps media in/out only with --snap.
-  --snap-to beat|bar|marker (clip add, clip move, clip trim, clip split, clip key, transition, marker add and set, cut)
+  --snap-to beat|bar|marker (clip add, clip move, clip copy, clip trim, clip split, clip key, transition, marker add and set, cut)
   moves each time of the command to the nearest beat, bar start or marker (within 1 s) first; a cut or clip trim
   then lands exactly (no pause snapping, so --snap-window is refused with it). beat and bar are refused without a
   tempo, and on a LOW confidence grid (check beats show, correct edits in the beats file or measure again with --bpm).
@@ -427,7 +442,7 @@ mutations print the new revision):
   hides cues in that range (repeatable). Preview and export look the same.
   Negative values need =, e.g. --gain=-6.
   Times on the timeline clock (--at, --from, --to of cut, marker, transition, clip split and clip key; --start and
-  --end of clip add, clip move and clip trim; --from and --to of captions set and direct; --time of multicam
+  --end of clip add, clip move, clip copy and clip trim; --from and --to of captions set and direct; --time of multicam
   reframe; --at, --from, --to of sound place and sound music's --at, --sections and --accents) are seconds or a
   marker id or label, with an optional offset:
   --at hook, --at hook+0.5, --from intro --to outro-1. The daemon turns the name into seconds before the change
@@ -494,6 +509,8 @@ export const TIMELINE_OPTIONS = {
   "audio-fade-out": { type: "string" },
   muted: { type: "boolean" },
   unmuted: { type: "boolean" },
+  locked: { type: "boolean" },
+  unlocked: { type: "boolean" },
   hidden: { type: "boolean" },
   shown: { type: "boolean" },
   behind: { type: "string" },
@@ -501,6 +518,7 @@ export const TIMELINE_OPTIONS = {
   y: { type: "string" },
   scale: { type: "string" },
   opacity: { type: "string" },
+  rotation: { type: "string" },
   props: { type: "string" },
   elements: { type: "string" },
   "clear-elements": { type: "boolean" },
@@ -659,17 +677,20 @@ const ALLOWED: Record<string, string[]> = {
   "timeline show": [],
   "track list": [],
   "track add": ["name", "follows", "index", "preset", "position", "entry", "keyword-color", "keyword-scale"],
-  "track set": ["name", "clear-name", "index", "follows", "preset", "position", "entry", "keyword-color", "keyword-scale", "gap", "clear-gaps", "muted", "unmuted", "hidden", "shown", "behind", "format", "reset"],
+  "track set": ["name", "clear-name", "index", "follows", "preset", "position", "entry", "keyword-color", "keyword-scale", "gap", "clear-gaps", "muted", "unmuted", "locked", "unlocked", "hidden", "shown", "behind", "format", "reset"],
   "captions set": ["text", "file", "from", "to", "replace"],
   "track remove": ["force"],
-  "clip add": ["type", "source", "start", "in", "out", "duration", "speed", "gain", "muted", "audio-fade-in", "audio-fade-out", "x", "y", "scale", "opacity", "props", "script-ref", "ripple", "ripple-track", "snap", "snap-window", "snap-to"],
+  "clip add": ["type", "source", "start", "in", "out", "duration", "speed", "gain", "muted", "audio-fade-in", "audio-fade-out", "x", "y", "scale", "opacity", "rotation", "crop-left", "crop-top", "crop-right", "crop-bottom", "props", "script-ref", "ripple", "ripple-track", "snap", "snap-window", "snap-to"],
   "clip move": ["start", "track", "snap-to"],
+  "clip copy": ["start", "track", "ripple", "ripple-track", "snap-to"],
   "clip trim": ["in", "out", "start", "end", "ripple", "ripple-track", "no-snap", "snap-window", "snap-to"],
   "clip split": ["at", "snap-to"],
   "clip remove": [],
   "clip key": ["prop", "at", "value", "ease", "remove", "clear", "snap-to", "format"],
   "clip reframe": ["format", "person", "anchor"],
   "clip zoom": ["follow", "scale", "pointer"],
+  "clip freeze": ["at", "duration"],
+  "clip reverse": [],
   "clip verify": ["probes", "tolerance"],
   "clip text-fit": ["props", "at"],
   "grade analyze": ["at", "from", "to", "samples"],
@@ -678,6 +699,8 @@ const ALLOWED: Record<string, string[]> = {
   "clip compare": ["look", "at", "out", "tile-width", "format", "final", "yes"],
   "clip set": [
     "speed",
+    "ripple",
+    "ripple-track",
     "gain",
     "muted",
     "unmuted",
@@ -687,6 +710,12 @@ const ALLOWED: Record<string, string[]> = {
     "y",
     "scale",
     "opacity",
+    "rotation",
+    "crop-left",
+    "crop-top",
+    "crop-right",
+    "crop-bottom",
+    "clear-crop",
     "props",
     "elements",
     "clear-elements",
@@ -776,6 +805,7 @@ const ARITY: Record<string, [number, number]> = {
   "track remove": [1, 1],
   "clip add": [1, 2],
   "clip move": [1, 1],
+  "clip copy": [1, 1],
   "clip trim": [1, 1],
   "clip split": [1, 1],
   "clip remove": [1, 1],
@@ -793,6 +823,8 @@ const ARITY: Record<string, [number, number]> = {
   "letterbox clear": [0, 0],
   "clip reframe": [1, 1],
   "clip zoom": [1, 1],
+  "clip freeze": [1, 1],
+  "clip reverse": [1, 1],
   "clip verify": [1, 1],
   "clip text-fit": [1, 1],
   "grade analyze": [1, 1],
@@ -1037,7 +1069,11 @@ export function parseTimelineCommand(positionals: string[], values: Values): Tim
     throw new UsageError(`--${flag}: expected a JSON array, e.g. '[{"kind":"highpass","frequency":85}]'.`);
   };
   const transform = () => {
-    const t = { x: num("x"), y: num("y"), scale: num("scale"), opacity: num("opacity") };
+    const sides = { left: num("crop-left"), top: num("crop-top"), right: num("crop-right"), bottom: num("crop-bottom") };
+    const cropped = Object.values(sides).some((v) => v !== undefined);
+    if (cropped && values["clear-crop"] === true) throw new UsageError("Pass --crop-left, --crop-top, --crop-right and --crop-bottom, or --clear-crop, not both.");
+    const crop = cropped ? Object.fromEntries(Object.entries(sides).filter(([, v]) => v !== undefined)) : values["clear-crop"] === true ? {} : undefined;
+    const t = { x: num("x"), y: num("y"), scale: num("scale"), opacity: num("opacity"), rotation: num("rotation"), crop };
     return Object.values(t).some((v) => v !== undefined) ? t : undefined;
   };
   const style = () => {
@@ -1108,6 +1144,7 @@ export function parseTimelineCommand(positionals: string[], values: Values): Tim
       if (index !== undefined && (!Number.isInteger(index) || index < 0)) throw new UsageError("--index: expected an integer >= 0.");
       if (values["muted"] === true && values["unmuted"] === true) throw new UsageError("Pass --muted or --unmuted, not both.");
       if (values["hidden"] === true && values["shown"] === true) throw new UsageError("Pass --hidden or --shown, not both.");
+      if (values["locked"] === true && values["unlocked"] === true) throw new UsageError("Pass --locked or --unlocked, not both.");
       Object.assign(params, {
         track: args[0],
         name: values["clear-name"] === true ? null : str("name"),
@@ -1116,6 +1153,7 @@ export function parseTimelineCommand(positionals: string[], values: Values): Tim
         style: style(),
         gaps: gaps(),
         muted: values["muted"] === true ? true : values["unmuted"] === true ? false : undefined,
+        locked: values["locked"] === true ? true : values["unlocked"] === true ? false : undefined,
         hidden: values["hidden"] === true ? true : values["shown"] === true ? false : undefined,
         behind: str("behind") === "none" ? null : str("behind"),
         ...inFormat(),
@@ -1163,6 +1201,11 @@ export function parseTimelineCommand(positionals: string[], values: Values): Tim
       method = "clip.move";
       if ((tracks?.length ?? 0) > 1) throw new UsageError("--track: clip move takes one track.");
       Object.assign(params, { clip: args[0], start: when("start"), track: tracks?.[0], ...snapTo() });
+      break;
+    case "clip copy":
+      method = "clip.copy";
+      if ((tracks?.length ?? 0) > 1) throw new UsageError("--track: clip copy takes one track.");
+      Object.assign(params, { clip: args[0], start: when("start"), track: tracks?.[0], ...ripple(), ...snapTo() });
       break;
     case "clip trim":
       method = "clip.trim";
@@ -1327,6 +1370,7 @@ export function parseTimelineCommand(positionals: string[], values: Values): Tim
       Object.assign(params, {
         clip: args[0],
         speed: num("speed"),
+        ...ripple(),
         gain: num("gain"),
         muted: values["muted"] === true ? true : values["unmuted"] === true ? false : undefined,
         audioFadeInMs: num("audio-fade-in"),
@@ -1477,6 +1521,15 @@ export function parseTimelineCommand(positionals: string[], values: Values): Tim
       method = "clip.reframe";
       if (str("person") !== undefined && str("anchor") !== undefined) throw new UsageError("Pass --person or --anchor, not both: they are two ways to place the picture.");
       Object.assign(params, { clip: args[0], format: str("format"), person: str("person"), anchor: num("anchor") });
+      break;
+    case "clip freeze":
+      method = "clip.freeze";
+      if (num("at") === undefined) throw new UsageError("`frameshell clip freeze` needs --at <seconds>: the timeline time of the frame to hold.");
+      Object.assign(params, { clip: args[0], at: num("at"), duration: num("duration") });
+      break;
+    case "clip reverse":
+      method = "clip.reverse";
+      params["clip"] = args[0];
       break;
     case "clip zoom": {
       method = "clip.zoom";
@@ -1784,6 +1837,10 @@ export async function executeTimeline(
   if (inv.method === "grade.compare") return formatGradeCompare(result as GradeCompareResult);
   if (inv.method === "clip.compare") return formatClipCompare(result as ClipCompareResult);
   if (inv.method === "track.duck") return formatTrackDuck(result as TrackDuckResult);
+  if (inv.method === "clip.freeze" || inv.method === "clip.reverse") {
+    const { asset, clip } = result as MethodResult<"clip.reverse">;
+    return `${inv.method === "clip.freeze" ? "Still" : "Reversed copy"} ${asset} · clip ${clip}\n${formatOperation(result as OperationResult)}`;
+  }
   if (inv.method === "image.cutout") {
     const { asset, track, clip } = result as MethodResult<"image.cutout">;
     return `Cut-out ${asset} · layer ${clip} on new track ${track}\n${formatOperation(result as OperationResult)}`;
@@ -2203,9 +2260,9 @@ function formatMarkers(result: MarkerListResult): string {
   return `${lines.join("\n")}\n`;
 }
 
-/** `  muted`, `  hidden`, `  behind <plate>` or several, as a track line ends; empty for a plain track. */
-function trackState(track: { muted?: true | undefined; hidden?: true | undefined; behind?: string | undefined }): string {
-  return `${track.muted ? "  muted" : ""}${track.hidden ? "  hidden" : ""}${track.behind ? `  behind ${track.behind}` : ""}`;
+/** `  muted`, `  locked`, `  hidden`, `  behind <plate>` or several, as a track line ends; empty for a plain track. */
+function trackState(track: { muted?: true | undefined; locked?: true | undefined; hidden?: true | undefined; behind?: string | undefined }): string {
+  return `${track.muted ? "  muted" : ""}${track.locked ? "  locked" : ""}${track.hidden ? "  hidden" : ""}${track.behind ? `  behind ${track.behind}` : ""}`;
 }
 
 /** A subtitle track's look as rendered, e.g. `big-keyword at the bottom`; an unknown preset is named. */

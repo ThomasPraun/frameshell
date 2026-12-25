@@ -208,6 +208,8 @@ const RANGE_BAR = 3;
 const DRAGGED_ALPHA = 0.35;
 /** Clips of a hidden track are drawn faded: they play their sound but show no picture. */
 const HIDDEN_TRACK_ALPHA = 0.5;
+/** Lines over a locked track: its clips stay readable. */
+const LOCKED_HATCH_ALPHA = 0.35;
 /** Stand-in length of a diff place whose end is unknown, s (as `layout.ts` does for clips). */
 const DIFF_UNKNOWN_LENGTH_S = 2;
 /** Half the width of a key diamond, px. */
@@ -265,6 +267,11 @@ export function paintTimeline<Img>(ctx: Paint2D<Img>, input: PaintInput<Img>): {
       if (paintClip(ctx, input, row, clip, top, colors)) mediaDrawn++;
       ctx.globalAlpha = 1;
       clipsDrawn++;
+    }
+    if (row.locked) {
+      ctx.globalAlpha = LOCKED_HATCH_ALPHA;
+      paintHatch(ctx, 0, width, top, row.height, theme.textFaint);
+      ctx.globalAlpha = 1;
     }
     paintTransitions(ctx, input, row, top, t0, t1);
     if (row.lanes.length > 0) paintTurnLanes(ctx, input, row, scrollTop, t0, t1, colors);
@@ -843,6 +850,7 @@ export function clipBadges(clip: ClipBox): string[] {
   else if (clip.gain !== 0) badges.push(`${clip.gain > 0 ? "+" : ""}${Number(clip.gain.toFixed(1))} dB`);
   const tr = clip.transform;
   if (tr && (tr.x !== 0 || tr.y !== 0 || tr.scale !== 1)) badges.push(`${Math.round(tr.scale * 100)}%`);
+  if (clip.cut && clip.cut.rotation !== 0) badges.push(`${Math.round(clip.cut.rotation)}°`);
   if (tr && tr.opacity !== 1) badges.push(t.timeline.opacity(Math.round(tr.opacity * 100)));
   if (clip.shot?.doubtful && clip.shot.confidence !== null) badges.push(t.timeline.doubtful(Math.round(clip.shot.confidence * 100)));
   return badges;

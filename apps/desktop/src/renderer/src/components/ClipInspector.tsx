@@ -22,7 +22,8 @@ import { filled, fragileSelector, idRequest } from "../preview/element-edit.js";
 import { useElementMode } from "../preview/element-mode.js";
 import { useTransport } from "../preview/transport.js";
 import { useClipRenders } from "../preview/useClipRenders.js";
-import { useAssets, useNestedViews, useProjectKind, useResolution } from "../preview/useProgram.js";
+import { useAssets, useNestedViews, useProjectFormats, useProjectKind, useResolution } from "../preview/useProgram.js";
+import { turnedFit, wrapDegrees } from "../preview/transform-edit.js";
 import { fitOf } from "../layers/model.js";
 import { isImagePath } from "../../../shared/image-files.js";
 import { GeneratedControl } from "./GeneratedControl.js";
@@ -36,7 +37,8 @@ import { useTimelineView } from "../timeline/useTimelineView.js";
 import { projectStyle } from "../project-style.js";
 import { t } from "../i18n.js";
 import { sendClipEdit } from "./clip-edits.js";
-import { NumberField } from "./inspector-fields.js";
+import { NumberField, TextField } from "./inspector-fields.js";
+import { useCompositionTexts } from "../composition-texts.js";
 import { ShotInspector } from "./ShotInspector.js";
 
 /**
@@ -65,10 +67,12 @@ export function ClipInspector({ format = null, fillOf = null }: { format?: strin
   const image = useProjectKind() === "image";
   const assets = useAssets(image ? (stored?.revision ?? null) : null);
   const resolution = useResolution();
+  const formats = useProjectFormats();
   const mode = useElementMode();
   const view = useMemo(() => (stored && format ? clipsInFormat(stored, format) : stored), [stored, format]);
   const layout = useMemo(() => (view ? layoutTimeline(view) : null), [view]);
   const [error, setError] = useState<string | null>(null);
+  const [reversing, setReversing] = useState(false);
   const target = clips.length === 1 && layout ? find(layout.rows, clips[0]!) : null;
   const renders = useClipRenders(stored, useNestedViews(stored));
 
@@ -107,6 +111,17 @@ export function ClipInspector({ format = null, fillOf = null }: { format?: strin
     send({ op: "clip.key", args: { clip: clip.id, prop, time: playhead, value, ...inFormat(prop) } }, { label: "Change keyframe" });
   const setTransform = (name: "x" | "y" | "scale" | "opacity", value: number) =>
     clip.keys[name] ? setKeyed(name, value) : send({ op: "clip.set", args: { clip: clip.id, transform: { ...fill, [name]: value }, ...inFormat(name) } });
+  // Later clips of the track follow the new end, so a slower clip has room and a faster one leaves no gap.
+  const setSpeed = (speed: number) =>
+    send({ op: "clip.set", args: { clip: clip.id, speed, ripple: true, rippleTracks: [row.id] } }, { label: "Change speed" });
+  const reverse = () => {
+    setError(null);
+    setReversing(true);
+    window.frameshell.timeline
+      .reverse(SELECTION_TIMELINE, clip.id)
+      .catch((failure: unknown) => setError((failure as Error).message))
+      .finally(() => setReversing(false));
+  };
   const placed = row.kind === "video";
   const override = format !== null ? storedOverride(stored, clip.id, format) : null;
   // An image project has no sound (ADR 0017).
@@ -115,7 +130,20 @@ export function ClipInspector({ format = null, fillOf = null }: { format?: strin
   const layerName = view?.tracks.find((track) => track.clips.some((each) => each.id === clip.id))?.name || clip.name.replace(/(.)\.[^.]+$/, "$1");
   // The same action reads per what the clip shows (#746): a video clip takes an image in its place.
   const replacesVideo = clip.asset !== null && !isImagePath(clip.asset);
-  const moved = fill === null && (transform.x !== 0 || transform.y !== 0 || transform.scale !== 1 || transform.opacity !== 1);
+  // Crop and turn belong to a file's picture; a generated clip does both in its composition.
+  const cuttable = placed && clip.kind === "media" && !clip.id.includes("/");
+  const { rotation, crop } = clip.cut ?? { rotation: 0, crop: { left: 0, top: 0, right: 0, bottom: 0 } };
+  const setCut = (cut: { rotation?: number; crop?: Partial<typeof crop>; scale?: number }, label: string) =>
+    send({ op: "clip.set", args: { clip: clip.id, transform: { ...fill, ...cut }, ...inFormat("x") } }, { label });
+  // A quarter turn of a picture that was whole keeps it whole.
+  const turnBy = (degrees: number) => {
+    const next = wrapDegrees(rotation + degrees);
+    const size = assets?.get(clip.asset ?? "")?.media?.video;
+    const frame = (format !== null && formats.find((entry) => entry.id === format)) || resolution;
+    const whole = size && frame && fill === null && !clip.keys.scale && Math.abs(transform.scale - turnedFit(size, frame, rotation)) < 0.002;
+    setCut({ rotation: next, ...(whole ? { scale: turnedFit(size, frame, next) } : {}) }, "Rotate clip");
+  };
+  const moved = clip.cut !== null || fill === null && (transform.x !== 0 || transform.y !== 0 || transform.scale !== 1 || transform.opacity !== 1);
 
   return (
     <div className="clip-inspector" role="group" aria-label={t.inspector.settingsOfClip(clip.name)} data-clip={clip.id}>
@@ -140,6 +168,9 @@ export function ClipInspector({ format = null, fillOf = null }: { format?: strin
           onSend={send}
         />
       )}
+      {clip.kind === "generated" && clip.source !== null && (
+        <TextsControl clip={clip.id} source={clip.source} props={storedClip(stored, clip.id)?.["props"] as Record<string, unknown> | undefined} onSend={send} />
+      )}
       {placed && (
         <div className="clip-inspector-group" role="group" aria-label={t.inspector.placement}>
           {(["x", "y", "scale", "opacity"] as const).map((name) =>
@@ -159,7 +190,7 @@ export function ClipInspector({ format = null, fillOf = null }: { format?: strin
             className="clip-inspector-button"
             disabled={!moved}
             data-tip={t.inspector.resetTitle}
-            onClick={() => send({ op: "clip.set", args: { clip: clip.id, transform: { x: 0, y: 0, scale: 1, opacity: 1 }, ...inFormat("x") } })}
+            onClick={() => send({ op: "clip.set", args: { clip: clip.id, transform: { x: 0, y: 0, scale: 1, opacity: 1, ...(clip.cut ? { rotation: 0, crop: {} } : {}) }, ...inFormat("x") } })}
           >
             {t.inspector.reset}
           </button>
@@ -200,6 +231,44 @@ export function ClipInspector({ format = null, fillOf = null }: { format?: strin
               {replacesVideo ? t.inspector.replaceVideoWithImage : t.inspector.replaceImage}
             </button>
           )}
+        </div>
+      )}
+      {cuttable && (
+        <div className="clip-inspector-group" role="group" aria-label={t.inspector.turnAndCrop}>
+          <NumberField name="rotation" stored={rotation} onCommit={(value) => setCut({ rotation: wrapDegrees(value) }, "Rotate clip")} />
+          <button className="clip-inspector-button" aria-label={t.inspector.turnLeft} data-tip={t.inspector.turnLeft} onClick={() => turnBy(-90)}>
+            ↺ 90°
+          </button>
+          <button className="clip-inspector-button" aria-label={t.inspector.turnRight} data-tip={t.inspector.turnRight} onClick={() => turnBy(90)}>
+            ↻ 90°
+          </button>
+        </div>
+      )}
+      {cuttable && (
+        <div className="clip-inspector-group" role="group" aria-label={t.inspector.crop}>
+          <span className="key-control-label clip-inspector-heading">{t.inspector.crop}</span>
+          {(["left", "top", "right", "bottom"] as const).map((side) => (
+            <NumberField key={side} name={CROP_FIELDS[side]} stored={crop[side]} onCommit={(value) => setCut({ crop: { ...crop, [side]: value } }, "Crop clip")} />
+          ))}
+        </div>
+      )}
+      {audible && clip.asset !== null && !isImagePath(clip.asset) && (
+        <div className="clip-inspector-group" role="group" aria-label={t.inspector.speed}>
+          <NumberField name="speed" stored={clip.speed} onCommit={setSpeed} />
+          {SPEED_PRESETS.map((speed) => (
+            <button
+              key={speed}
+              className={`clip-inspector-button${clip.speed === speed ? " on" : ""}`}
+              aria-pressed={clip.speed === speed}
+              data-tip={t.inspector.speedPresetTitle}
+              onClick={() => clip.speed !== speed && setSpeed(speed)}
+            >
+              {speed}×
+            </button>
+          ))}
+          <button className="clip-inspector-button" disabled={reversing} data-tip={t.inspector.reverseTitle} data-testid="clip-reverse" onClick={reverse}>
+            {reversing ? t.inspector.reversing : t.inspector.reverse}
+          </button>
         </div>
       )}
       {audible && (
@@ -274,6 +343,37 @@ export function ClipInspector({ format = null, fillOf = null }: { format?: strin
   );
 }
 
+/** What a generated clip says: one field per text its composition declares, saved in the clip's `props`. */
+function TextsControl({
+  clip,
+  source,
+  props,
+  onSend,
+}: {
+  clip: string;
+  source: string;
+  props: Record<string, unknown> | undefined;
+  onSend: (edit: TimelineEdit, options?: EditOptions) => void;
+}) {
+  const texts = useCompositionTexts(source);
+  if (texts.length === 0) return null;
+  return (
+    <div className="clip-inspector-group clip-texts" role="group" aria-label={t.inspector.text}>
+      {texts.map(({ id, label, default: initial }) => (
+        <TextField
+          key={id}
+          label={Object.hasOwn(t.inspector.textNames, id) ? t.inspector.textNames[id]! : label}
+          title={t.inspector.textTitle}
+          optional
+          stored={typeof props?.[id] === "string" ? props[id] : initial}
+          // `clip.set` replaces the whole `props`.
+          onCommit={(value) => onSend({ op: "clip.set", args: { clip, props: { ...props, [id]: value } } }, { label: "Change text" })}
+        />
+      ))}
+    </div>
+  );
+}
+
 /** Clip `id` as stored on `view`'s tracks (top level only); undefined when absent. */
 function storedClip(view: TimelineView | null, id: string): Record<string, unknown> | undefined {
   return view?.tracks.flatMap((track) => track.clips).find((clip) => clip.id === id) as Record<string, unknown> | undefined;
@@ -298,6 +398,10 @@ function storedOverride(view: TimelineView | null, id: string, format: string): 
   const formats = clip?.["formats"] as Record<string, ClipFormatOverride> | undefined;
   return formats?.[format] ?? null;
 }
+
+/** Speeds one click away. */
+const CROP_FIELDS = { left: "cropLeft", top: "cropTop", right: "cropRight", bottom: "cropBottom" } as const;
+const SPEED_PRESETS = [0.5, 1, 1.5, 2];
 
 const EDGE_LABELS = { in: () => t.inspector.transitionStart, out: () => t.inspector.transitionEnd };
 const PROP_LABELS: Record<KeyProp, () => string> = {

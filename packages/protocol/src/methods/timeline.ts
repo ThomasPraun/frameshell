@@ -475,6 +475,49 @@ export const timelineMethods = {
       downbeats: z.array(z.number()).describe("The beats that start a bar, source-asset seconds."),
     }),
   },
+  "clip.freeze": {
+    mutating: true,
+    description:
+      "Hold one frame of a video clip still (a freeze frame). The frame of `clip` showing at timeline second `at` is written at " +
+      "full size as a new file `assets/<file name>-frame-<n>.png`, the clip is split there, and the still is placed in between " +
+      "for `duration` seconds with the clip's placement at that moment, crop, rotation, grade and finish. Everything that starts " +
+      "at or after `at`, on every unlocked track, moves right by `duration`; a clip of another track playing across `at` (music, a " +
+      "voice) goes on unchanged. The still has no sound. One transaction labelled `Freeze frame` (yours when one " +
+      "is open): reverting takes it out, the PNG stays in `assets/`. Example: `{ clip: \"c_0003\", at: 4.2, duration: 1.5 }`. Fails " +
+      "with InvalidOperation (not a video media clip, `at` outside it, locked track), ClipNotFound, or the Binary* errors.",
+    params: z.strictObject({
+      cwd: CwdParam,
+      timeline: TimelineIdSchema,
+      clip: z.string().min(1).describe("Id of a media clip on a video track, from `timeline.show`."),
+      at: z.number().nonnegative().describe("Timeline second of the frame to hold, inside the clip."),
+      duration: z.number().positive().max(600).default(2).describe("Seconds the frame is held. Default 2."),
+    }),
+    result: OperationResultSchema.extend({
+      asset: z.string().describe("Project-relative path of the still."),
+      clip: z.string().describe("Id of the still's clip."),
+    }),
+  },
+  "clip.reverse": {
+    mutating: true,
+    description:
+      "Play a media clip backwards, picture and sound. The stretch the clip plays (`in` to `out`, at most 10 minutes) is written " +
+      "reversed as a new file `assets/<file name>-reversed-<n>.mp4` (`.wav` for sound only; the source is never changed) and the clip " +
+      "plays that file instead. The clip keeps its id, place, length, speed, transitions and settings, and its keys keep their moments " +
+      "on the timeline. Its words leave the captions, since they are no longer spoken. Trimming it outwards has no more material than " +
+      "was reversed. Reverting gives the original back; the file stays in `assets/`. Takes about as long as an export of that stretch " +
+      "(`progress` notifications). One transaction labelled `Reverse clip` (yours when one is open). " +
+      "Example: `{ clip: \"c_0003\" }`. Fails with InvalidOperation (not a media clip, a still, a file with transparency, too long, " +
+      "locked track, the clip changed meanwhile), ClipNotFound, or the Binary* errors.",
+    params: z.strictObject({
+      cwd: CwdParam,
+      timeline: TimelineIdSchema,
+      clip: z.string().min(1).describe("Id of a media clip, from `timeline.show`."),
+    }),
+    result: OperationResultSchema.extend({
+      asset: z.string().describe("Project-relative path of the reversed file."),
+      clip: z.string().describe("Id of the clip, unchanged."),
+    }),
+  },
   "image.cutout": {
     mutating: true,
     description:

@@ -134,7 +134,8 @@ import { frameImageChoices, imageFromFrame } from "./frame-image.js";
 import { exportsFolder, imageExportPath } from "./export-paths.js";
 import { type ImageLayersDeps, addImageLayers, layerScale } from "./image-layers.js";
 import { imageFileSize } from "./image-size.js";
-import { type TimelineMediaDeps, addMediaClips } from "./timeline-media.js";
+import { type TimelineMediaDeps, addMediaClips, mediaRanges } from "./timeline-media.js";
+import { type TitleDeps, addTitle, isTitleKind } from "./titles.js";
 import { IMAGE_EXTENSIONS, MEDIA_EXTENSIONS, START_EXTENSIONS, isAudioFile, isImageFile, partitionFiles } from "./media-files.js";
 import { launchPaths, pathBatcher } from "./open-paths.js";
 import { BRIEF_FILE, briefMarkdown, checkIdea, formatSize, parseBrief, planIdeaProject } from "./idea-project.js";
@@ -1931,6 +1932,20 @@ function registerIpc(): void {
       return { imported: result.imported.map((item) => item.asset), refused };
     }),
   );
+  ipcMain.handle(Channel.mediaChoose, (event) =>
+    outcome(async () => {
+      const state = stateOf(event.sender);
+      const { project } = await requireProject(state);
+      const picked = await dialog.showOpenDialog(state.window, {
+        title: text.media.chooseMedia,
+        properties: ["openFile", "multiSelections"],
+        filters: [{ name: text.media.mediaFiles, extensions: [...START_EXTENSIONS] }],
+      });
+      if (picked.canceled || picked.filePaths.length === 0) return [];
+      const { imported } = await daemon.request("asset.import", { cwd: project.dir, files: picked.filePaths, mode: "copy" });
+      return imported.map((item) => item.asset);
+    }),
+  );
 
     ipcMain.handle(Channel.filesTree, async (event) => (await requireProject(stateOf(event.sender))).files.tree());
   ipcMain.handle(Channel.filesRead, async (event, path: string) =>
@@ -2075,12 +2090,24 @@ function registerIpc(): void {
       return addImageLayers(project.dir, String(timeline), Array.isArray(assets) ? assets.map(String) : [], await imageLayerDeps(project.dir));
     }),
   );
-  ipcMain.handle(Channel.timelineAddMedia, (event, timeline: string, assets: string[], target?: { track: string; start: number }) =>
+  ipcMain.handle(Channel.timelineAddMedia, (event, timeline: string, assets: string[], target?: { track?: unknown; start: number; insert?: unknown }, ranges?: unknown) =>
     outcome(async () => {
       const { project } = await requireProject(stateOf(event.sender));
-      const aim = target && typeof target.track === "string" && Number.isFinite(target.start) ? { track: target.track, start: Math.max(0, target.start) } : undefined;
+      const aim =
+        target && Number.isFinite(target.start)
+          ? { ...(typeof target.track === "string" ? { track: target.track } : {}), start: Math.max(0, target.start), insert: target.insert === true }
+          : undefined;
       const deps: TimelineMediaDeps = { request: (method, params) => daemon.request(method, params), alone: (work) => editor.alone(work) };
-      return addMediaClips(project.dir, String(timeline), Array.isArray(assets) ? assets.map(String) : [], deps, aim);
+      return addMediaClips(project.dir, String(timeline), Array.isArray(assets) ? assets.map(String) : [], deps, aim, mediaRanges(ranges));
+    }),
+  );
+  ipcMain.handle(Channel.timelineAddTitle, (event, timeline: string, kind: unknown, at: unknown, texts: unknown) =>
+    outcome(async () => {
+      const { project } = await requireProject(stateOf(event.sender));
+      if (!isTitleKind(kind)) throw new Error(`No kind of text "${String(kind)}".`);
+      const start = typeof at === "number" && Number.isFinite(at) ? Math.max(0, at) : 0;
+      const deps: TitleDeps = { request: (method, params) => daemon.request(method, params), alone: (work) => editor.alone(work), trackName: text.timeline.textTool };
+      return addTitle(project.dir, String(timeline), kind, start, Array.isArray(texts) ? texts.map(String) : [], deps);
     }),
   );
   ipcMain.handle(Channel.timelineCutOut, (event, timeline: string, clip: string, mask: string) =>
@@ -2088,6 +2115,21 @@ function registerIpc(): void {
       const { project } = await requireProject(stateOf(event.sender));
       const cut = await editor.alone(() => daemon.request("image.cutout", { cwd: project.dir, timeline: String(timeline), clip: String(clip), mask: String(mask) }));
       return cut.clip;
+    }),
+  );
+  ipcMain.handle(Channel.timelineFreeze, (event, timeline: string, clip: string, at: number) =>
+    outcome(async () => {
+      const { project } = await requireProject(stateOf(event.sender));
+      const still = await editor.alone(() => daemon.request("clip.freeze", { cwd: project.dir, timeline: String(timeline), clip: String(clip), at: Number(at) }));
+      return still.clip;
+    }),
+  );
+  ipcMain.handle(Channel.timelineReverse, (event, timeline: string, clip: string) =>
+    outcome(async () => {
+      const { project } = await requireProject(stateOf(event.sender));
+      // Not in the edit queue: making the copy may take a minute, and the person goes on editing.
+      await editor.settle();
+      await daemon.request("clip.reverse", { cwd: project.dir, timeline: String(timeline), clip: String(clip) });
     }),
   );
   ipcMain.handle(Channel.timelineExportImage, (event, timeline: string) =>

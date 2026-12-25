@@ -30,6 +30,8 @@ function sections(): { title: string; rows: [string[], string][] }[] {
         [["S", "Mod+K"], said.split],
         [["B"], said.blade],
         [["[", "]"], said.trim],
+        [["Mod+C", "Mod+X", "Mod+V"], said.clipboard],
+        [["Mod+D"], said.duplicate],
         [["Delete"], said.remove],
         [["Shift+Delete"], said.ripple],
         [[",", "."], said.nudge],
@@ -40,6 +42,8 @@ function sections(): { title: string; rows: [string[], string][] }[] {
       title: said.playback,
       rows: [
         [[said.space], said.play],
+        [["J", "K", "L"], said.shuttle],
+        [["I", "O"], said.marks],
         [["←", "→"], said.frame],
         [["Shift+←", "Shift+→"], said.second],
         [["Home", "End"], said.ends],

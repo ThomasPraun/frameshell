@@ -12,8 +12,8 @@ import { elementMode, useElementMode } from "../preview/element-mode.js";
 import { liveTarget } from "../preview/live.js";
 import { SAFE_ZONE_KEY, type SafeZoneChoice, addableFormats, formatName, framePlatform, readSafeZoneChoice, safeRect } from "../preview/safe-zone.js";
 import { PreviewPlayer } from "../preview/player.js";
-import { type PlaceholderReason, type PlaceholderSpan, type Program, letterboxOverlay, placeholdersAt } from "../preview/program.js";
-import { dragPlacement, frameBox as placedBox, layerAt, layerBox, layersAt, placementEdit } from "../preview/transform-edit.js";
+import { type PlaceholderReason, type PlaceholderSpan, type Program, letterboxOverlay, placeholdersAt, programAt } from "../preview/program.js";
+import { dragPlacement, dragRotation, frameBox as placedBox, layerAt, layerBox, layersAt, placementEdit, turnOrigin } from "../preview/transform-edit.js";
 import { transport, useTransport } from "../preview/transport.js";
 import { useProgram, useProjectFormats, useProjectKind, useResolution } from "../preview/useProgram.js";
 import { SELECTION_TIMELINE, selection, useSelection } from "../selection.js";
@@ -107,7 +107,7 @@ export function PreviewPanel({
   const program = useProgram(variant ? shown : undefined);
   const stillRef = useRef(still);
   stillRef.current = still;
-  const { time, playing, frames, fps } = useTransport();
+  const { time, playing, shuttle, frames, fps } = useTransport();
   const frameBox = useRef<HTMLDivElement>(null);
   const body = useRef<HTMLDivElement>(null);
   const player = useRef<PreviewPlayer | null>(null);
@@ -217,8 +217,11 @@ export function PreviewPanel({
       if (event.key === "Escape" && here && doc?.fullscreenElement) leaveFullScreen(doc);
       else if (event.key === "Escape" && elementMode.get().clip) elementMode.leave();
       else if ((event.key === "f" || event.key === "F") && !event.shiftKey && here) toggleFullScreen(panel);
-      else if (!timed && [" ", "ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+      else if (!timed && [" ", "ArrowLeft", "ArrowRight", "Home", "End", "j", "k", "l"].includes(event.key)) return;
       else if (event.key === " " && !isTag(event.target, "BUTTON")) transport.toggle();
+      else if (event.code === "KeyJ" && !event.shiftKey) transport.shuttle(-1);
+      else if (event.code === "KeyK" && !event.shiftKey) transport.pause();
+      else if (event.code === "KeyL" && !event.shiftKey) transport.shuttle(1);
       else if (event.key === "ArrowLeft") transport.step(event.shiftKey ? -second : -1);
       else if (event.key === "ArrowRight") transport.step(event.shiftKey ? second : 1);
       else if (event.key === "Home") transport.seek(0);
@@ -284,82 +287,85 @@ export function PreviewPanel({
           </>
         )}
       </PanelHeader>
-      <div className="preview-stage">
-        <div
-          ref={frameBox}
-          className="preview-frame"
-          style={{ "--frame-aspect": aspect } as CSSProperties}
-          data-testid="preview-frame"
-          data-playing={playing || undefined}
-          data-format={shown.id}
-          data-variant={variant || undefined}
-          role="img"
-          aria-label={empty ? t.preview.emptyMonitor : still ? t.preview.pictureMonitor : t.preview.monitorAt(formatTimecode(time, fps))}
-          onContextMenu={(event) => {
-            const picked = still ? pickedCutout(selection.get()) : null;
-            openAskMenu(
-              event,
-              picked
-                ? [{ label: t.preview.cutOut, run: () => void cutOut(picked).catch((error: Error) => setNotice(error.message)) }]
-                : still || empty
-                  ? []
-                  : [{ label: t.preview.imageFromFrame, shortcut: FRAME_IMAGE_SHORTCUT, run: () => void imageFromFrame().catch((error: Error) => setNotice(error.message)) }],
-            );
-          }}
-        >
-          {empty && <p className="preview-caption">{still ? t.preview.emptyPicture : t.preview.emptyCaption}</p>}
-          {program && <Placeholder program={program} frame={frame} output={shownFrame} />}
-          {/* A generated clip still rendering plays its composition live, above the canvas (ADR 0010). */}
-          <LivePreview
-            target={live}
-            timeline={view?.timeline ?? null}
-            time={time}
-            fps={fps}
-            resolution={resolution}
-            hidden={live !== null && mode.held?.clip === live.clip}
-            onLive={setLiveClip}
-          />
-          {program && <RenderSlates program={program} frame={frame} live={mode.held?.clip ?? liveClip?.clip ?? null} />}
-          {program && <LetterboxBars program={program} output={shownFrame} />}
-          {/* Subtitles read over every picture, the render slates and the letterbox bars. Neither takes a click. */}
-          <SubtitleOverlay size={canvasSize} frame={frame} format={shown} mediaUrl={project.mediaUrl} />
-          {safeZone.on && !empty && <SafeZoneOverlay platform={safePlatform} frame={shownFrame} />}
-          {program && !playing && !editing && <Handles program={program} frame={frame} frameRef={frameBox} alphaAt={alphaAt} format={variant ? shown : null} />}
-          {program && editing && view && !playing && !variant && !pickTool && (
-            <ElementLayer program={program} frame={frame} timeline={view.timeline} clip={mode.clip!} elements={elements} onNotice={setNotice} />
-          )}
-          <PickLayer active={pickTool && !empty && !variant} fps={fps} frame={frame} program={program} timeline={view?.timeline ?? null} alphaAt={alphaAt} photos={still} />
+      <div className="preview-main">
+        <div className="preview-stage">
+          <div
+            ref={frameBox}
+            className="preview-frame"
+            style={{ "--frame-aspect": aspect } as CSSProperties}
+            data-testid="preview-frame"
+            data-playing={playing || undefined}
+            data-format={shown.id}
+            data-variant={variant || undefined}
+            role="img"
+            aria-label={empty ? t.preview.emptyMonitor : still ? t.preview.pictureMonitor : t.preview.monitorAt(formatTimecode(time, fps))}
+            onContextMenu={(event) => {
+              const picked = still ? pickedCutout(selection.get()) : null;
+              openAskMenu(
+                event,
+                picked
+                  ? [{ label: t.preview.cutOut, run: () => void cutOut(picked).catch((error: Error) => setNotice(error.message)) }]
+                  : still || empty
+                    ? []
+                    : [{ label: t.preview.imageFromFrame, shortcut: FRAME_IMAGE_SHORTCUT, run: () => void imageFromFrame().catch((error: Error) => setNotice(error.message)) }],
+              );
+            }}
+          >
+            {empty && <p className="preview-caption">{still ? t.preview.emptyPicture : t.preview.emptyCaption}</p>}
+            {program && <Placeholder program={program} frame={frame} output={shownFrame} />}
+            {/* A generated clip still rendering plays its composition live, above the canvas (ADR 0010). */}
+            <LivePreview
+              target={live}
+              timeline={view?.timeline ?? null}
+              time={time}
+              fps={fps}
+              resolution={resolution}
+              hidden={live !== null && mode.held?.clip === live.clip}
+              onLive={setLiveClip}
+            />
+            {program && <RenderSlates program={program} frame={frame} live={mode.held?.clip ?? liveClip?.clip ?? null} />}
+            {program && <LetterboxBars program={program} output={shownFrame} />}
+            {/* Subtitles read over every picture, the render slates and the letterbox bars. Neither takes a click. */}
+            <SubtitleOverlay size={canvasSize} frame={frame} format={shown} mediaUrl={project.mediaUrl} />
+            {safeZone.on && !empty && <SafeZoneOverlay platform={safePlatform} frame={shownFrame} />}
+            {program && !playing && !editing && <Handles program={program} frame={frame} frameRef={frameBox} alphaAt={alphaAt} format={variant ? shown : null} />}
+            {program && editing && view && !playing && !variant && !pickTool && (
+              <ElementLayer program={program} frame={frame} timeline={view.timeline} clip={mode.clip!} elements={elements} onNotice={setNotice} />
+            )}
+            <PickLayer active={pickTool && !empty && !variant} fps={fps} frame={frame} program={program} timeline={view?.timeline ?? null} alphaAt={alphaAt} photos={still} />
+          </div>
         </div>
+        <Inspector
+          format={variant ? shown.id : null}
+          fillOf={
+            variant && program
+              ? (clip) => {
+                  const box = layerBox(program, frame, clip, shown);
+                  return box?.covered ? box.placement : null;
+                }
+              : null
+          }
+        />
+        <TransportBar
+          still={still}
+          playing={playing || shuttle !== 0}
+          shuttle={shuttle}
+          disabled={frames === 0}
+          notice={notice}
+          pickTool={pickTool && !variant}
+          onPickTool={togglePick}
+          formats={still ? [] : formats}
+          format={shown.id}
+          onFormat={(id) => {
+            setPickTool(false);
+            setFormatId(id);
+          }}
+          safeZone={still ? null : safeZone}
+          safePlatform={safePlatform}
+          onSafeZone={setSafeZone}
+          onNotice={setNotice}
+        />
       </div>
-      <Inspector
-        format={variant ? shown.id : null}
-        fillOf={
-          variant && program
-            ? (clip) => {
-                const box = layerBox(program, frame, clip, shown);
-                return box?.covered ? box.placement : null;
-              }
-            : null
-        }
-      />
-      <TransportBar
-        still={still}
-        playing={playing}
-        disabled={frames === 0}
-        notice={notice}
-        pickTool={pickTool && !variant}
-        onPickTool={togglePick}
-        formats={still ? [] : formats}
-        format={shown.id}
-        onFormat={(id) => {
-          setPickTool(false);
-          setFormatId(id);
-        }}
-        safeZone={still ? null : safeZone}
-        safePlatform={safePlatform}
-        onSafeZone={setSafeZone}
-        onNotice={setNotice}
-      />
     </div>
   );
 }
@@ -538,13 +544,18 @@ function Handles({
   const selected = clips.length === 1 ? clips[0]! : null;
   const output = format ?? program.resolution;
   const target = selected ? layerBox(program, frame, selected, output) : null;
-  const drag = useRef<{ pointer: number; kind: "move" | "scale"; from: { x: number; y: number }; start: Placement } | null>(null);
+  const drag = useRef<{ pointer: number; kind: "move" | "scale" | "turn"; from: { x: number; y: number }; start: Placement } | null>(null);
+  const turnable = target !== null && target.cut !== undefined ? target.cut.rotation : 0;
+  const [turning, setTurning] = useState<{ clip: string; rotation: number } | null>(null);
   const [ghost, setGhost] = useState<{ clip: string; placement: Placement } | null>(null);
 
   // The saved placement arrived (or the selection moved on): the ghost has done its job.
   useEffect(() => {
     if (ghost && (!target || ghost.clip !== selected || samePlacement(ghost.placement, target.placement))) setGhost(null);
   }, [ghost, selected, target]);
+  useEffect(() => {
+    if (turning && (!target || turning.clip !== selected || (drag.current === null && turning.rotation === turnable))) setTurning(null);
+  }, [turning, selected, target, turnable]);
 
   const local = (event: PointerEvent) => {
     const rect = frameRef.current!.getBoundingClientRect();
@@ -581,7 +592,7 @@ function Handles({
     });
   };
 
-  const onHandleDown = (kind: "move" | "scale") => (event: PointerEvent<HTMLElement>) => {
+  const onHandleDown = (kind: "move" | "scale" | "turn") => (event: PointerEvent<HTMLElement>) => {
     if (event.button !== 0 || !target) return;
     event.stopPropagation();
     event.currentTarget.setPointerCapture(event.pointerId);
@@ -590,7 +601,7 @@ function Handles({
   };
   const dragged = (event: PointerEvent) => {
     const active = drag.current;
-    if (!active || active.pointer !== event.pointerId) return null;
+    if (!active || active.kind === "turn" || active.pointer !== event.pointerId) return null;
     const at = local(event);
     return dragPlacement({ kind: active.kind, start: active.start, from: active.from, to: { x: at.x, y: at.y }, frame: at, project: program.resolution });
   };
@@ -616,8 +627,34 @@ function Handles({
     sendClipEdit(edit).catch(() => setGhost(null));
   };
 
+  const turned = (event: PointerEvent): number | null => {
+    const active = drag.current;
+    if (!active || active.kind !== "turn" || active.pointer !== event.pointerId) return null;
+    const at = local(event);
+    return dragRotation({ start: active.start, from: active.from, to: { x: at.x, y: at.y }, frame: at, project: program.resolution }, turnable, event.shiftKey);
+  };
+  const onTurnMove = (event: PointerEvent) => {
+    event.stopPropagation();
+    const rotation = turned(event);
+    if (rotation !== null && selected) setTurning({ clip: selected, rotation });
+  };
+  const onTurnUp = (event: PointerEvent) => {
+    event.stopPropagation();
+    const rotation = turned(event);
+    drag.current = null;
+    if (rotation === null || !selected || rotation === turnable) return setTurning(null);
+    setTurning({ clip: selected, rotation });
+    sendClipEdit(
+      { op: "clip.set", args: { clip: selected, transform: { ...(target?.covered ? target.placement : {}), rotation }, ...(format ? { format: format.id } : {}) } },
+      { label: "Rotate clip" },
+    ).catch(() => setTurning(null));
+  };
+
   const editable = target !== null && selected !== null && !selected.includes("/");
-  const shown = editable ? (ghost?.clip === selected ? placedBox(program.resolution, target.size, ghost.placement, output) : target.box) : null;
+  const shown = editable ? (ghost?.clip === selected ? placedBox(program.resolution, target.size, ghost.placement, output, target.cut) : target.box) : null;
+  const rotation = turning?.clip === selected ? turning!.rotation : turnable;
+  const origin = target?.cut ? turnOrigin(target.cut) : { x: 0.5, y: 0.5 };
+  const footage = target !== null && takesTurn(program, frame, target.layer);
   return (
     <div className="preview-hit" onPointerDown={onSelect} onDoubleClick={enterAt} data-testid="preview-hit">
       {shown && (
@@ -625,7 +662,13 @@ function Handles({
           className="layer-handles"
           data-testid="layer-handles"
           data-clip={selected}
-          style={{ left: percent(shown.left), top: percent(shown.top), width: percent(shown.width), height: percent(shown.height) }}
+          style={{
+            left: percent(shown.left),
+            top: percent(shown.top),
+            width: percent(shown.width),
+            height: percent(shown.height),
+            ...(rotation !== 0 ? { transform: `rotate(${rotation}deg)`, transformOrigin: `${percent(origin.x)} ${percent(origin.y)}` } : {}),
+          }}
           onPointerDown={onHandleDown("move")}
           onPointerMove={onHandleMove}
           onPointerUp={onHandleUp}
@@ -642,10 +685,28 @@ function Handles({
               onPointerUp={onHandleUp}
             />
           ))}
+          {footage && (
+            <span
+              className="layer-turn"
+              data-testid="layer-turn"
+              title={t.preview.turnHandle}
+              onPointerDown={onHandleDown("turn")}
+              onPointerMove={onTurnMove}
+              onPointerUp={onTurnUp}
+            >
+              {turning ? `${rotation}°` : null}
+            </span>
+          )}
         </div>
       )}
     </div>
   );
+}
+
+/** True when the picture on `layer` is a file's, which takes a turn and a crop; a generated clip does not. */
+function takesTurn(program: Program, frame: number, layer: number): boolean {
+  const kind = programAt(program, frame, layer)?.kind;
+  return kind === "media" || kind === "still";
 }
 
 function samePlacement(a: Placement, b: Placement): boolean {
@@ -777,6 +838,7 @@ function SafeZoneOverlay({ platform, frame }: { platform: PlatformId; frame: Siz
 function TransportBar({
   still,
   playing,
+  shuttle,
   disabled,
   notice,
   pickTool,
@@ -792,6 +854,8 @@ function TransportBar({
   /** An image project: the tools stay, the playback buttons go. */
   still: boolean;
   playing: boolean;
+  /** Speed of a fast or backward run; 0 without one. */
+  shuttle: number;
   disabled: boolean;
   notice: string | null;
   pickTool: boolean;
@@ -853,6 +917,11 @@ function TransportBar({
               {playing ? <path d="M4.5 3h2.5v10H4.5zM9 3h2.5v10H9z" fill="currentColor" /> : <path d="M4.5 2.5v11L13 8z" fill="currentColor" />}
             </svg>
           </button>
+          {shuttle !== 0 && (
+            <span className="panel-meta" data-testid="preview-shuttle">
+              {`${shuttle}×`}
+            </span>
+          )}
           <button className="icon-button" aria-label={t.preview.nextFrame} data-tip={t.preview.nextFrameHint} disabled={disabled} onClick={() => transport.step(1)}>
             <svg viewBox="0 0 16 16" aria-hidden="true">
               <path d="M6 3.5L11.5 8 6 12.5" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />

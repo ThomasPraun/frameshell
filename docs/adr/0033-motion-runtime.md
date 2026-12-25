@@ -87,7 +87,7 @@ Found while looking for why motion-blurred renders were not repeatable (owner de
 
 Owner decisions on single templates, taken in the template PRs of #466; the file header of each template points here.
 
-- **`freeze-cut`** (2026-11-16, PR #650): a template over an `image` prop, never a freeze-frame operation on the timeline. The still drifts and sways, then on the beat stops dead with a punch-in toward a focus point, a white flash (plain opacity, no blend mode) and an optional label. To freeze a moment of a video, export that frame (`frame`) and name the file.
+- **`freeze-cut`** (2026-11-16, PR #650): a template over an `image` prop, never a freeze-frame operation on the timeline (the timeline has had its own since ADR 0056). The still drifts and sways, then on the beat stops dead with a punch-in toward a focus point, a white flash (plain opacity, no blend mode) and an optional label. To freeze a moment of a video, export that frame (`frame`) and name the file.
 - **`pip-card`** (2026-11-16, PR #658): a still `image` in a rounded corner card with an optional caption chip, sliding in from its own edge. Image prop only: a live video in a corner stays the multicam picture-in-picture layout.
 - **`work-cards`** (PR #658): `items` are `title:status` lines, staggered in, pulsing as each starts, no icons, one shared progress curve that every started card's bar follows.
 - **`light-leak`** (2026-11-16, PR #658): an overlay clip over a cut, never a timeline operation, so the cut keeps its length; no `mix-blend-mode` (one rendered a whole film white).

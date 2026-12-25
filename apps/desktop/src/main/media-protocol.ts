@@ -9,21 +9,22 @@ import { Readable } from "node:stream";
 export const MEDIA_SCHEME = "frameshell-media";
 
 /**
- * What is served: daemon-derived proxies and sidecars (SPEC §5.1), baked
+ * What is served: daemon-derived proxies, sidecars and thumbnails (SPEC §5.1), baked
  * audio effects (ADR 0031), cached renders of generated clips (§6.5), subject mattes (ADR 0032), still images under
  * `assets/` (no proxy is built for stills; the preview draws the file), caption fonts under `assets/fonts/`
- * (ADR 0028), voiceover takes under `assets/voiceover/` (the report plays them) and finished exports under `exports/` (watched
+ * (ADR 0028), sounds under `assets/` (played in their editor tab and in the voiceover report) and finished exports under `exports/` (watched
  * in an editor tab, #825). `types` limits a folder to those extensions; null allows any.
  */
 const SERVED: readonly { dir: string; types: ReadonlySet<string> | null }[] = [
   { dir: ".frameshell/proxies/", types: null },
+  { dir: ".frameshell/thumbs/", types: new Set(["jpg"]) },
   { dir: ".frameshell/audio-fx/", types: new Set(["pcm"]) },
   { dir: ".frameshell/cache/clips/", types: new Set(["webm", "mp4"]) },
   { dir: ".frameshell/cache/mattes/", types: new Set(["mp4"]) },
   { dir: "assets/", types: new Set(["png", "jpg", "jpeg", "webp", "gif", "bmp"]) },
   { dir: "assets/fonts/", types: new Set(["ttf", "otf"]) },
-  // Voiceover takes, played one by one in the voiceover report (#756).
-  { dir: "assets/voiceover/", types: new Set(["wav"]) },
+  // Sounds, played in their editor tab (videos play their proxy).
+  { dir: "assets/", types: new Set(["wav", "mp3", "m4a", "aac", "flac", "ogg", "opus"]) },
   // Finished exports and covers, watched in an editor tab when opened from Files (#825).
   { dir: "exports/", types: new Set(["mp4", "webm", "mov", "png", "jpg", "jpeg", "webp", "gif"]) },
 ];
@@ -42,6 +43,12 @@ const TYPES: Record<string, string> = {
   ttf: "font/ttf",
   otf: "font/otf",
   wav: "audio/wav",
+  mp3: "audio/mpeg",
+  m4a: "audio/mp4",
+  aac: "audio/aac",
+  flac: "audio/flac",
+  ogg: "audio/ogg",
+  opus: "audio/ogg",
 };
 
 /** Renderer workers run on the page's `file://` origin: every reply allows it to read. */

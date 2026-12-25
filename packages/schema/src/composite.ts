@@ -67,17 +67,60 @@ export function isIdentityPlacement(placement: Placement): boolean {
   return placement.x === 0 && placement.y === 0 && placement.scale === 1 && placement.opacity === 1;
 }
 
+/** What a media clip's `transform` does to its picture before placing it: the crop, then the turn. Never keyed. */
+export interface PictureCut {
+  /** Degrees clockwise about the picture's center, above -180 and up to 180. */
+  rotation: number;
+  /** Fractions of the picture cut off each side. */
+  crop: { left: number; top: number; right: number; bottom: number };
+}
+
+/** The {@link PictureCut} of `clip`; null when it shows its whole picture upright, and for clips that take none (generated, nested). */
+export function pictureCut(clip: { type: string; transform?: Transform | undefined }): PictureCut | null {
+  if (clip.type !== "media" || !clip.transform) return null;
+  const { left = 0, top = 0, right = 0, bottom = 0 } = clip.transform.crop ?? {};
+  const turn = (((clip.transform.rotation ?? 0) % 360) + 360) % 360;
+  const rotation = turn > 180 ? turn - 360 : turn;
+  return rotation === 0 && left === 0 && top === 0 && right === 0 && bottom === 0 ? null : { rotation, crop: { left, top, right, bottom } };
+}
+
+/** Upright box around a `source`-sized picture turned by `rotation` degrees, whole pixels; the crop does not shrink it. */
+export function turnedSize(source: Size, rotation: number): Size {
+  if (rotation % 180 === 0) return source;
+  if (rotation % 90 === 0) return { width: source.height, height: source.width };
+  const angle = (rotation * Math.PI) / 180;
+  const [cos, sin] = [Math.abs(Math.cos(angle)), Math.abs(Math.sin(angle))];
+  return { width: Math.ceil(source.width * cos + source.height * sin), height: Math.ceil(source.width * sin + source.height * cos) };
+}
+
+/**
+ * Point of a `source`-sized picture, in fractions of all of it, that a layer cut by `cut` shows at (`x`, `y`), in the
+ * pixels of `rect` (its {@link layerRect} with that cut); null outside the picture that shows.
+ */
+export function picturePoint(source: Size, rect: LayerRect, cut: PictureCut | null | undefined, x: number, y: number): { u: number; v: number } | null {
+  const box = turnedSize(source, cut?.rotation ?? 0);
+  const dx = ((x - rect.left) / rect.width - 0.5) * box.width;
+  const dy = ((y - rect.top) / rect.height - 0.5) * box.height;
+  const angle = ((cut?.rotation ?? 0) * Math.PI) / 180;
+  const u = (dx * Math.cos(angle) + dy * Math.sin(angle)) / source.width + 0.5;
+  const v = (dy * Math.cos(angle) - dx * Math.sin(angle)) / source.height + 0.5;
+  const { left, top, right, bottom } = cut?.crop ?? { left: 0, top: 0, right: 0, bottom: 0 };
+  return u >= left && u < 1 - right && v >= top && v < 1 - bottom ? { u, v } : null;
+}
+
 /**
  * Where a `source`-sized picture lands in an `output`-sized frame. The
  * picture is first fitted (letterboxed, like an untransformed clip), then
  * scaled about its center, then offset by `x`/`y`, which are project pixels
  * (`project` = `frameshell.json` resolution) mapped onto the output. Sizes
- * round to whole pixels (at least 1), then the corner rounds.
+ * round to whole pixels (at least 1), then the corner rounds. With `cut`, the
+ * rectangle is the upright box around the turned picture, fitted as it was upright.
  */
-export function layerRect(source: Size, output: Size, project: Size, placement: Placement): LayerRect {
+export function layerRect(source: Size, output: Size, project: Size, placement: Placement, cut?: PictureCut | null): LayerRect {
   const fit = Math.min(output.width / source.width, output.height / source.height);
-  const width = Math.max(1, Math.round(source.width * fit * placement.scale));
-  const height = Math.max(1, Math.round(source.height * fit * placement.scale));
+  const box = cut ? turnedSize(source, cut.rotation) : source;
+  const width = Math.max(1, Math.round(box.width * fit * placement.scale));
+  const height = Math.max(1, Math.round(box.height * fit * placement.scale));
   const cx = output.width / 2 + (placement.x * output.width) / project.width;
   const cy = output.height / 2 + (placement.y * output.height) / project.height;
   return { left: Math.round(cx - width / 2), top: Math.round(cy - height / 2), width, height };
@@ -331,7 +374,7 @@ export function movedProgramGroups(timeline: Timeline, nested: NestedTimelines):
 
 /** True when `clip` moves or fades its picture away from an untransformed one: a transform, or `x`, `y`, `scale` or `opacity` keys. */
 export function movesPicture(clip: Clip): boolean {
-  return !isIdentityPlacement(placementOf(clip.transform)) || PICTURE_PROPS.some((prop) => clip.keys?.[prop] !== undefined);
+  return !isIdentityPlacement(placementOf(clip.transform)) || pictureCut(clip) !== null || PICTURE_PROPS.some((prop) => clip.keys?.[prop] !== undefined);
 }
 
 /** `shot` (nested seconds) cut to `[from, to)` and moved to the nested clip's timeline position; null when nothing of it plays. */
@@ -444,7 +487,12 @@ function composeHost(
   const moves = (video && !isIdentityPlacement(placementOf(host.transform))) || gain !== 0;
   if (keys === undefined && fadeIn === 0 && fadeOut === 0 && !shapeIn && !(animated && moves)) {
     if (video && host.transform) {
-      placed.transform = composePlacement(placementOf(host.transform), placementOf(part.transform));
+      const { rotation, crop } = part.transform ?? {};
+      placed.transform = {
+        ...composePlacement(placementOf(host.transform), placementOf(part.transform)),
+        ...(rotation !== undefined ? { rotation } : {}),
+        ...(crop !== undefined ? { crop } : {}),
+      };
     } else if (!video) {
       delete placed.transform;
     }

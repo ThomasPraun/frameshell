@@ -101,8 +101,8 @@ test("the viewer shows every angle, outlines the shot's, and a click cuts to an 
   // The tab button holds the focus after its click and Space skips buttons: park the focus on the page first.
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
   await viewer.locator('[data-angle="blue"]').click();
-  await expect.poll(() => shots().length).toBe(2);
-  expect(shots()).toEqual([
+  // The split and the angle are two writes: wait for both.
+  await expect.poll(shots).toEqual([
     [0, at, "solo", "red"],
     [at, 8, "solo", "blue"],
   ]);

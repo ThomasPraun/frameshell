@@ -12,6 +12,7 @@ import {
   type LayerRect,
   type MediaClip,
   type MulticamGroup,
+  type PictureCut,
   type Placement,
   type ShotClip,
   type ResolvedSubtitleTrack,
@@ -33,6 +34,7 @@ import {
   edgeTransitions,
   fixedPlacement,
   formatCrop,
+  croppedRect,
   hasPictureKeys,
   hostFades,
   hostShapes,
@@ -41,12 +43,14 @@ import {
   isProgramSound,
   subjectOf,
   layerRect,
+  pictureCut,
   nestingOf,
   placementOf,
   programGroup,
   programSound,
   shotLayers,
   showsPicture,
+  turnedSize,
   soundSamples,
   scaledCaptions,
   staticGain,
@@ -382,6 +386,8 @@ interface Placed {
   in: number;
   speed: number;
   placement: Placement;
+  /** Crop and turn of the clip's picture, done on the source picture before it is scaled ({@link cutFilters}). */
+  cut?: PictureCut;
   /** Sound of a program track, own or flattened (`isProgramSound`): placed on exact samples from the clip's seconds, not on frames (`soundSamples`). */
   exact?: true;
   /** The clip after this one on its track, muted or not: an `exact` sound ends where it starts (the later clip wins). */
@@ -1019,6 +1025,7 @@ function layoutTimeline(
       }
       const placement = fixedPlacement(clip);
       const picture = track.kind === "video" ? source.video : null;
+      const turned = picture ? pictureCut(clip) : null;
       // The listed clip: a generated clip's footage stand-in (`asFootage`) keeps only what places it.
       const look = picture ? gradeChainOf(listed) : null;
       const grade = look ? grades.get(gradeChainKey(look)) : undefined;
@@ -1034,6 +1041,7 @@ function layoutTimeline(
         in: Math.round(clip.in * fps),
         speed,
         placement,
+        ...(turned ? { cut: turned } : {}),
         ...exact,
         ...(edges ? { edges } : {}),
         ...(render ? { hold: true as const } : {}),
@@ -1168,7 +1176,7 @@ function layoutTimeline(
   /** Frames each side of the end of `placed` that a push or zoom moves it out over: then it is a layer, not concatenated. */
   const pushedOut = (placed: Placed) => (placed.shapeOut?.kind === "push" || placed.shapeOut?.kind === "zoom" ? (placed.trail ?? 0) : 0);
   // A base clip filling the frame is concatenated from where its dissolve ends; its dissolving head is a layer over the clip before.
-  const fills = (placed: Placed) => isIdentityPlacement(placed.placement) && !hasPictureKeys(placed.clip);
+  const fills = (placed: Placed) => isIdentityPlacement(placed.placement) && !placed.cut && !hasPictureKeys(placed.clip);
   const baseLayers = baseLayer.flatMap((placed): Span[] => {
     const lead = placed.lead ?? 0;
     if (!fills(placed)) return wipeSplit(placed);
@@ -1310,7 +1318,7 @@ function asFootage(clip: Clip, generated: ReadonlyMap<string, GeneratedSource>):
     start: adapter.start,
     in: clipIn,
     out: clipIn + adapter.duration,
-    ...(adapter.transform ? { transform: adapter.transform } : {}),
+    ...(adapter.transform ? { transform: placementOf(adapter.transform) } : {}),
     // Same clock as the render (from `in`, speed 1), so keys and nested hosts carry over as they are.
     ...(adapter.keys ? { keys: adapter.keys } : {}),
     ...(nestingOf(adapter) ? { nesting: nestingOf(adapter) } : {}),
@@ -1411,7 +1419,9 @@ function videoGraph(layout: Layout, from: number, to: number, out: GraphTarget):
   lines.push(`${joined}[base]`);
   let below = "base";
   pieces.forEach(({ placed, start, end }, n) => {
-    const rect = placed.tile?.rect ?? (placed.cover ? { left: 0, top: 0, width, height } : layerRect(placed.source.video!, { width, height }, out.project, placed.placement));
+    const rect = placed.tile?.rect ?? (placed.cover ? { left: 0, top: 0, width, height } : layerRect(placed.source.video!, { width, height }, out.project, placed.placement, placed.cut));
+    // Grain is sized on the upright picture, before the turn.
+    const upright = placed.cut ? layerRect(placed.source.video!, { width, height }, out.project, placed.placement) : rect;
     const { opacity } = placed.placement;
     const crop = placed.tile?.crop ?? placed.cover;
     const move = placed.tile?.move;
@@ -1425,7 +1435,8 @@ function videoGraph(layout: Layout, from: number, to: number, out: GraphTarget):
     const picture = placed.matte ? mattedPiece(placed, placed.matte, start, end, fps, inputs, lines, n) : gradedChain(placed, start, end, fps, inputs);
     const cut = move ? movingCrop(move.path, move.clock + start / fps, (end - start) / fps) : crop ? staticCrop(crop, placed.tile?.exact === true) : null;
     const head = [
-      lookedChain(placed, picture, cut, { start, end, rect }, out, `o${n}`, lines),
+      lookedChain(placed, picture, cut, { start, end, rect: upright }, out, `o${n}`, lines),
+      ...(placed.cut ? cutFilters(placed.source.video!, placed.cut) : []),
       ...(timed ? [`setpts=PTS+${num(start / fps)}/TB`] : []),
       `${zoomed?.scale ?? motion?.scale ?? `scale=${rect.width}:${rect.height}`},setsar=1,format=rgba`,
       ...(placed.tile?.backdrop ? [`pad=${width}:${height}:${rect.left}:${rect.top}:black`] : []),
@@ -1600,8 +1611,9 @@ function layerMotion(placed: Placed, start: number, end: number, from: number, o
   const { x, y } = layerOrigin(placed, time, first, last, out, ["overlay_w", "overlay_h"]);
   if (!isKeyed(clip, "scale")) return { x, y };
   const factor = placementExpressions(clip, "t", first, last).scale;
+  const box = turnedSize(video, placed.cut?.rotation ?? 0);
   const side = (fitted: number) => `'max(1,floor(${num(fitted)}*(${factor})+0.5))'`;
-  return { scale: `scale=w=${side(video.width * fit)}:h=${side(video.height * fit)}:eval=frame`, x, y };
+  return { scale: `scale=w=${side(box.width * fit)}:h=${side(box.height * fit)}:eval=frame`, x, y };
 }
 
 /**
@@ -1684,8 +1696,9 @@ function zoomedLayer(placed: Placed, zoom: NonNullable<PieceShape["zoom"]>, star
     return `'max(1,floor(${num(fitted)}*${factor}(${grown.s})+0.5))'`;
   };
   const video = placed.source.video!;
+  const box = turnedSize(video, placed.cut?.rotation ?? 0);
   const fit = Math.min(width / video.width, height / video.height);
-  const [w0, h0] = isKeyed(placed.clip, "scale") ? [video.width * fit, video.height * fit] : [rect.width, rect.height];
+  const [w0, h0] = isKeyed(placed.clip, "scale") ? [box.width * fit, box.height * fit] : [rect.width, rect.height];
   const moved = zoom(time);
   const place = (cx: string, shift: string, own: string) => `floor((${moved.s})*${cx}+(${shift})-${own}/2+0.5)`;
   return {
@@ -1703,6 +1716,27 @@ function perFrame(shape: TransitionShape | undefined): boolean {
 /** The `geq` alpha of a shape that cuts the picture with a per-pixel mask (everything but push and zoom). */
 function maskAlpha(shape: TransitionShape): typeof wipeAlpha {
   return shape.kind === "iris" ? irisAlpha : shape.kind === "slats" ? slatsAlpha : shape.kind === "grid" ? gridAlpha : wipeAlpha;
+}
+
+/**
+ * Filters that crop and turn a `source`-sized picture: what is cut off turns transparent, so the picture keeps its
+ * center and size, and the frame grows to its {@link turnedSize}. Quarter turns move pixels without resampling them.
+ */
+function cutFilters(source: Size, cut: PictureCut): string[] {
+  const { left, top, width, height } = croppedRect(source, cut.crop);
+  const whole = width === source.width && height === source.height;
+  const box = turnedSize(source, cut.rotation);
+  const turn =
+    cut.rotation === 0
+      ? []
+      : cut.rotation === 90
+        ? ["transpose=clock"]
+        : cut.rotation === -90
+          ? ["transpose=cclock"]
+          : cut.rotation === 180
+            ? ["hflip", "vflip"]
+            : [`rotate=a=${num(cut.rotation)}*PI/180:ow=${box.width}:oh=${box.height}:c=black@0`];
+  return ["format=rgba", ...(whole ? [] : [`crop=${width}:${height}:${left}:${top}`, `pad=${source.width}:${source.height}:${left}:${top}:black@0`]), ...turn];
 }
 
 /**

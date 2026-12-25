@@ -30,6 +30,7 @@ export function authorOf(author: string): AuthorView {
 const VERBS: Record<string, string> = {
   "clip.add": t.history.verbs.addClip,
   "clip.move": t.history.verbs.move,
+  "clip.copy": t.history.verbs.copyClip,
   "clip.trim": t.history.verbs.trim,
   "clip.split": t.history.verbs.split,
   "clip.remove": t.history.verbs.delete,

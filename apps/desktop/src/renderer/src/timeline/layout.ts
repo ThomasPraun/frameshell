@@ -9,6 +9,7 @@ import {
   SHOT_LOW_CONFIDENCE,
   type TransitionShape,
 } from "@frameshell/schema";
+import { type PictureCut, pictureCut } from "@frameshell/schema/composite";
 import { audioEffectsOf, normalizeAudioEffects, type NormalizedAudioEffect } from "@frameshell/schema/effects";
 import { type NormalizedGrade, normalizeGrade } from "@frameshell/schema/grade";
 import type { TransitionContext } from "@frameshell/schema/transitions";
@@ -91,6 +92,8 @@ export interface ClipBox {
   audioEffects: NormalizedAudioEffect[];
   /** Stored `transform` with defaults filled; null when the clip has none. */
   transform: { x: number; y: number; scale: number; opacity: number } | null;
+  /** Crop and turn of a media clip's picture; null when it shows whole and upright. */
+  cut: PictureCut | null;
   /** Shots: what they show; null for other clips. */
   shot: ShotBox | null;
   /** Stored `dissolve`, seconds; null when unset. */
@@ -180,6 +183,8 @@ export interface TrackRow {
   group: string | null;
   /** The track plays no sound (`track.set` `muted`). */
   muted: boolean;
+  /** The track's clips cannot be changed (`track.set` `locked`). */
+  locked: boolean;
   /** The track shows no picture (`track.set` `hidden`); its sound still plays. */
   hidden: boolean;
   /** Video tracks: id of the plate this track sits behind the person of (`track.set` `behind`, ADR 0032); null otherwise. */
@@ -333,6 +338,7 @@ export function layoutTimeline(
       followsLabel: track.follows ? (labels.get(track.follows) ?? track.follows) : null,
       group: track.kind === "program" ? (track.group ?? null) : null,
       muted: track.muted === true,
+      locked: track.locked === true,
       hidden: track.hidden === true,
       behind: track.kind === "video" ? (track.behind ?? null) : null,
       bottom: lowest,
@@ -411,6 +417,7 @@ function clipBox(clip: ClipView, nextStart: number | undefined, problem: string 
     ducked: fields["duck"] !== undefined && fields["duck"] !== null,
     audioEffects: normalizeAudioEffects(audioEffectsOf(clip) ?? []),
     transform: transform ? { x: part("x", 0), y: part("y", 0), scale: part("scale", 1), opacity: part("opacity", 1) } : null,
+    cut: pictureCut(clip as Parameters<typeof pictureCut>[0]),
     shot,
     dissolve: stored("dissolve"),
     shape: typeof fields["shape"] === "object" && fields["shape"] !== null ? (fields["shape"] as TransitionShape) : null,

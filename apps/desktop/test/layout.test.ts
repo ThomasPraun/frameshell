@@ -26,7 +26,7 @@ describe("layout model", () => {
   });
 
   it("clamps panel sizes to each panel's bounds when resizing", () => {
-    expect(resizePanel(DEFAULT_LAYOUT, "sidebar", 10).panels.sidebar.size).toBe(160);
+    expect(resizePanel(DEFAULT_LAYOUT, "sidebar", 10).panels.sidebar.size).toBe(200);
     expect(resizePanel(DEFAULT_LAYOUT, "terminal", 5000).panels.terminal.size).toBe(1200);
     expect(resizePanel(DEFAULT_LAYOUT, "timeline", 240).panels.timeline.size).toBe(240);
   });

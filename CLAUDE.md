@@ -50,7 +50,7 @@ One owner per concept. Export, preview, engine and CLI import it. Change one: ru
 
 | Concept | Owner | Parity / guard |
 |---|---|---|
-| Layer placement, nested flattening, shot layers + sound, fades, dissolve weights | `packages/schema/src/composite.ts` (`placementAt`, `gainAt`, `fadeWeight`, `dissolveWeights`, `shotLayers`, `shotSound`) | `apps/desktop/test/preview-*.test.ts` |
+| Layer placement, nested flattening, shot layers + sound, fades, dissolve weights | `packages/schema/src/composite.ts` (`placementAt`, `pictureCut` + `picturePoint` = crop + rotation ADR 0055, `gainAt`, `fadeWeight`, `dissolveWeights`, `shotLayers`, `shotSound`) | `apps/desktop/test/preview-*.test.ts` |
 | Transition lengths + shape geometry (wipe/push/iris = `dissolve` + `shape`; upper track: outgoing under inverse mask; hold edge frame past handle; OTIO + Premiere dissolves read them, never recompute) | `packages/schema/src/transitions.ts` (`edgeTransitions` = one truth for lengths, `shapeAt` = one truth for shape geometry) | export twins `packages/core/src/export/animation.ts` |
 | Formats: cover crop, caption scale, cover rules, per-format overrides | `packages/schema/src/formats.ts` (`resolveFormat`, `formatOf`, `formatCrop`, `scaledCaptions`) + `formatTimeline`: one truth for export, `frame`, clip renders, gc, preview | `apps/desktop/test/preview-formats.test.ts` |
 | Grade: `.cube` parse, table, `applyGradeTable` (= lut3d + shader math), LOG hint | `packages/schema/src/grade.ts` (`gradeTable`, `logFootageHint`: one evaluator) | `packages/core/test/grade-render.test.ts`, `apps/desktop/test/preview-grade.test.ts`, e2e `grade-preview.spec.ts` |

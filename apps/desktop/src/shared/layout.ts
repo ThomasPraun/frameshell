@@ -9,12 +9,12 @@ export type PanelId = "sidebar" | "terminal" | "timeline";
 /**
  * Panels that can move out to their own window (ADR 0012). Each terminal tab
  * moves on its own, in a window of its own; so does each sidebar view
- * (`explorer`, `history`, `plugins`, `angles`, `people`, `shoot`, `teleprompter`). The editor moves with all its tabs.
+ * (`explorer`, `media`, `history`, `plugins`, `angles`, `people`, `shoot`, `teleprompter`). The editor moves with all its tabs.
  */
 export type DetachablePanel = "preview" | "terminal" | "timeline" | "editor" | SidebarView;
 
 /** Every {@link DetachablePanel}, for validating stored and requested names. */
-export const DETACHABLE_PANELS: readonly DetachablePanel[] = ["preview", "terminal", "timeline", "editor", "explorer", "history", "plugins", "angles", "people", "shoot", "teleprompter"];
+export const DETACHABLE_PANELS: readonly DetachablePanel[] = ["preview", "terminal", "timeline", "editor", "explorer", "media", "history", "plugins", "angles", "people", "shoot", "teleprompter"];
 
 /**
  * Panels whose window opens again with the project. A terminal's session
@@ -27,7 +27,7 @@ export const REOPENED_PANELS: readonly DetachablePanel[] = DETACHABLE_PANELS.fil
 export const PANEL_WINDOW_PREFIX = "frameshell-panel:";
 
 /** Views of the left sidebar. */
-export type SidebarView = "explorer" | "history" | "plugins" | "angles" | "people" | "shoot" | "teleprompter";
+export type SidebarView = "explorer" | "media" | "history" | "plugins" | "angles" | "people" | "shoot" | "teleprompter";
 
 /** One resizable, collapsible panel. `size` is px along its drag axis and survives collapse. */
 export interface PanelState {
@@ -45,12 +45,12 @@ export interface Layout {
 
 /** Size bounds in px per panel: small enough to fit a laptop, large enough to stay usable. */
 export const PANEL_BOUNDS: Record<PanelId, { min: number; max: number }> = {
-  sidebar: { min: 160, max: 600 },
+  sidebar: { min: 200, max: 600 },
   terminal: { min: 280, max: 1200 },
   timeline: { min: 100, max: 900 },
 };
 
-const SIDEBAR_VIEWS: readonly SidebarView[] = ["explorer", "history", "plugins", "angles", "people", "shoot", "teleprompter"];
+const SIDEBAR_VIEWS: readonly SidebarView[] = ["explorer", "media", "history", "plugins", "angles", "people", "shoot", "teleprompter"];
 const CENTER_SPLIT = { min: 0.2, max: 0.8 };
 
 /**
@@ -60,7 +60,7 @@ const CENTER_SPLIT = { min: 0.2, max: 0.8 };
  */
 export const DEFAULT_LAYOUT: Layout = Object.freeze({
   panels: {
-    sidebar: { size: 240, collapsed: false },
+    sidebar: { size: 280, collapsed: false },
     terminal: { size: 520, collapsed: true },
     timeline: { size: 220, collapsed: false },
   },

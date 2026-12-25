@@ -11,6 +11,7 @@ import {
 import { useEffect, useMemo, useRef, useState } from "react";
 import { withSolo } from "../audition/model.js";
 import { useMixSolo } from "../audition/mix-solo.js";
+import { useTrackSolo, withTrackSolo } from "../timeline/track-solo.js";
 import { SELECTION_TIMELINE } from "../selection.js";
 import {
   timelineState,
@@ -47,14 +48,15 @@ export function useProgram(format?: ResolvedFormat): Program | null {
   const mattes = useSubjectMattes(stored, storedNested, assets);
   const grades = useGradeTables(stored, storedNested);
   const solo = useMixSolo();
+  const tracks = useTrackSolo();
   const { view: formatted, nested } = useMemo(
     () => viewsInFormat(stored, storedNested, format?.id),
     [stored, storedNested, format?.id],
   );
-  // "Play in the mix" (#803): one music candidate plays, the others are silent, in the preview only.
+  // "Play in the mix" (#803) and the headphones of a track header: what is heard changes in the preview only.
   const view = useMemo(
-    () => (formatted ? withSolo(formatted, solo) : formatted),
-    [formatted, solo],
+    () => (formatted ? withSolo(withTrackSolo(formatted, tracks), solo) : formatted),
+    [formatted, solo, tracks],
   );
   return useMemo(
     () =>

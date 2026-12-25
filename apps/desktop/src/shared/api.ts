@@ -200,6 +200,7 @@ export type AssetChange = { path: string; asset: AssetInfo | null } | { path: nu
  */
 export const TIMELINE_EDIT_OPS = [
   "clip.move",
+  "clip.copy",
   "clip.trim",
   "clip.split",
   "clip.remove",
@@ -237,6 +238,15 @@ export type TimelineEdit = { [K in TimelineEditOp]: { op: K; args: Omit<MethodPa
  * split, whose id the caller cannot know before the call runs. Anywhere else it is an ordinary clip id.
  */
 export const CREATED_CLIP = "$created";
+
+/** Kinds of text the timeline's Text button makes. */
+export type TitleKind = "headline" | "lower-third" | "word";
+
+/** What `timeline.addTitle` did: the new clip, or that the HyperFrames plugin has to be installed or trusted first. */
+export type AddedTitle = { clip: string } | { needs: "install" | "trust" };
+
+/** Stands for a `clip.copy`'s `track` after a `track.add` in the same call: the track the latest one made. */
+export const CREATED_TRACK = "$track";
 
 /**
  * How main groups and names the transaction of one `timeline.edit` call.
@@ -505,14 +515,25 @@ export interface FrameshellApi {
     /**
      * Put media among `assets` (project-relative videos, sounds, stills) on `timeline` as one undoable step (#738): with
      * `target`, from that time on that track (the drop point of a drag from Files); otherwise at the end of the first
-     * track of its kind, adding one when there is none. Resolves with the new clip ids and what the daemon refused.
+     * track of its kind, adding one when there is none. `target.insert` opens the timeline there instead: clips across
+     * that time are split and later ones make room. `ranges`: source seconds to use of an asset, by path. Resolves with the new clip ids and what the daemon refused.
      */
-    addMedia(timeline: string, assets: string[], target?: { track: string; start: number }): Promise<{ clips: string[]; refused: { asset: string; message: string }[] }>;
+    addMedia(timeline: string, assets: string[], target?: { track?: string; start: number; insert?: boolean }, ranges?: Record<string, { in: number; out: number }>): Promise<{ clips: string[]; refused: { asset: string; message: string }[] }>;
+    /**
+     * Put a text over the picture of `timeline` at second `at` as one undoable step: a title made from a HyperFrames
+     * template, saying `texts` (a lower third's name and role). Resolves with the new clip, or with what the project
+     * lacks to make one; nothing changed then.
+     */
+    addTitle(timeline: string, kind: TitleKind, at: number, texts: string[]): Promise<AddedTitle>;
     /**
      * Cut the part of a photo that `mask` (project-relative grayscale PNG, from a Pick) marks out as a new layer
      * right above it (`image.cutout`, ADR 0022), as one undoable step. Resolves with the new clip id.
      */
     cutOut(timeline: string, clip: string, mask: string): Promise<string>;
+    /** Hold the frame of `clip` at timeline second `at` still for 2 s (`clip.freeze`), as one undoable step. Resolves with the still's clip id. */
+    freeze(timeline: string, clip: string, at: number): Promise<string>;
+    /** Play `clip` backwards (`clip.reverse`), as one undoable step. Takes about as long as exporting it; other edits go on meanwhile. */
+    reverse(timeline: string, clip: string): Promise<void>;
     /**
      * Save the first frame of `timeline` as an image where the user picks in the OS dialog (PNG, JPEG or WebP
      * by the extension chosen), through the daemon's `frame`: the export of an image project. Resolves with the
@@ -646,6 +667,8 @@ export interface FrameshellApi {
      * paths made and the paths refused as not media. Rejects with the daemon's message.
      */
     import(paths: string[]): Promise<{ imported: string[]; refused: string[] }>;
+    /** Pick media with the OS dialog and {@link import} it. Resolves with the asset paths made; [] when cancelled. */
+    choose(): Promise<string[]>;
   };
   context: {
     /**
@@ -1247,6 +1270,7 @@ export const Channel = {
   projectStartOffered: "project:start-offered",
   projectVideosOffered: "project:videos-offered",
   mediaImport: "media:import",
+  mediaChoose: "media:choose",
   filesTree: "files:tree",
   filesRead: "files:read",
   filesWrite: "files:write",
@@ -1283,7 +1307,10 @@ export const Channel = {
   timelineAddLayers: "timeline:add-layers",
   timelineAddImages: "timeline:add-images",
   timelineAddMedia: "timeline:add-media",
+  timelineAddTitle: "timeline:add-title",
   timelineCutOut: "timeline:cut-out",
+  timelineFreeze: "timeline:freeze",
+  timelineReverse: "timeline:reverse",
   timelineExportImage: "timeline:export-image",
   timelineExportHandoff: "timeline:export-handoff",
   timelineExportVideo: "timeline:export-video",

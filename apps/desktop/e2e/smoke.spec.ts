@@ -104,7 +104,8 @@ test("the pty follows the terminal panel size", async () => {
 
   await runInTerminal("clear");
   await runInTerminal('echo "cols=$(tput cols)"');
-  await expect.poll(colsNow).toBeLessThan(before - 10);
+  // macOS CI windows open near 960 px: the terminal starts about 10 columns above its 280 px minimum.
+  await expect.poll(colsNow).toBeLessThan(before - 5);
 });
 
 test("layout persists per project across restarts", async () => {

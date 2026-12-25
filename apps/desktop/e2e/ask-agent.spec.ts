@@ -87,7 +87,7 @@ test.afterAll(async () => {
 });
 
 test("Cmd/Ctrl+L types the selected subtitle words at the agent's prompt, focused and unsent", async () => {
-  await page.getByRole("button", { name: "Transcript", exact: true }).click();
+  await page.getByRole("button", { name: "Show transcript", exact: true }).click();
   const two = await middle(1);
   const three = await middle(2);
   await page.mouse.move(two.x, two.y);

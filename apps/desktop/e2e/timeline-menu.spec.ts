@@ -75,12 +75,15 @@ test("a clip's menu lists the edit commands with their keys, and Split splits it
     "Copy reference",
     "Split here",
     "Split at playheadS",
+    /^Copy clip/,
+    /^Cut clip/,
+    /^Duplicate clip/,
     "Trim start to playhead[",
     "Trim end to playhead]",
     `Delete clip${DELETE}`,
     `Ripple delete clip${process.platform === "darwin" ? "⇧" : "Shift+"}${DELETE}`,
   ]);
-  await expect(menu().getByRole("separator")).toHaveCount(2);
+  await expect(menu().getByRole("separator")).toHaveCount(3);
   await menu().getByRole("menuitem", { name: /Split at playhead/ }).click();
   await expect(lanes()).toHaveAttribute("data-clips", "5");
   expect(savedIds()).toHaveLength(5);
@@ -94,6 +97,20 @@ test("commands the key would refuse are disabled: the playhead is not over the c
   await expect(menu().getByRole("menuitem", { name: /Trim start to playhead/ })).toBeDisabled();
   await expect(menu().getByRole("menuitem", { name: /^Delete clip/ })).toBeEnabled();
   await page.keyboard.press("Escape");
+});
+
+test("a locked track keeps its clips from the menu and the keys until its padlock is opened", async () => {
+  await head("v1").getByTestId("track-lock").click();
+  await expect.poll(() => savedTracks().find((track) => track.id === "v1")).toMatchObject({ locked: true });
+  await expect(head("v1").getByTestId("track-lock")).toHaveAttribute("aria-pressed", "true");
+  const { clips } = savedTracks().find((track) => track.id === "v1")!;
+  await rightClick(13.5, "v1");
+  await expect(menu().getByRole("menuitem", { name: "Split here" })).toBeDisabled();
+  await expect(menu().getByRole("menuitem", { name: /^Delete clip/ })).toBeDisabled();
+  await page.keyboard.press("Escape");
+  await head("v1").getByTestId("track-lock").click();
+  await expect.poll(() => savedTracks().find((track) => track.id === "v1")).not.toHaveProperty("locked");
+  expect(savedTracks().find((track) => track.id === "v1")!.clips).toEqual(clips);
 });
 
 test("an unselected clip's menu acts on that clip alone, not on the earlier selection", async () => {
@@ -128,7 +145,7 @@ const head = (track: string) => page.locator(`.track-head[data-track="${track}"]
 
 test("a track header's menu renames the track in place", async () => {
   await head("v2").click({ button: "right" });
-  await expect(menu().getByRole("menuitem")).toHaveText([/Chat about this/, "Copy reference", "Rename track", "Mute track", "Hide track", "Add subtitles of Cards", "Add video track", "Add audio track", "Delete track Cards and its clip"]);
+  await expect(menu().getByRole("menuitem")).toHaveText([/Chat about this/, "Copy reference", "Rename track", "Mute track", "Hide track", "Listen to this track alone", "Lock track", "Add subtitles of Cards", "Add video track", "Add audio track", "Delete track Cards and its clip"]);
   await menu().getByRole("menuitem", { name: "Rename track" }).click();
   const input = page.getByTestId("track-rename-input");
   await expect(input).toBeFocused();
@@ -168,6 +185,15 @@ test("the header's sound and picture switches mute and hide the track with one c
   await head("v2").getByRole("button", { name: "Hide track" }).click();
   await expect.poll(() => savedTracks().find((track) => track.id === "v2")).not.toHaveProperty("hidden");
   expect(savedTracks().find((track) => track.id === "v2")).not.toHaveProperty("muted");
+});
+
+test("listening to a track alone changes nothing in the project", async () => {
+  const before = readFileSync(mainFile, "utf8");
+  await head("v1").getByTestId("track-solo").click();
+  await expect(head("v1").getByTestId("track-solo")).toHaveAttribute("aria-pressed", "true");
+  await head("v1").getByTestId("track-solo").click();
+  await expect(head("v1").getByTestId("track-solo")).toHaveAttribute("aria-pressed", "false");
+  expect(readFileSync(mainFile, "utf8")).toBe(before);
 });
 
 test("tooltips name tracks and clips, never their ids", async () => {

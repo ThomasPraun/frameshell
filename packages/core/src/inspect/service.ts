@@ -14,7 +14,7 @@ import {
   type SegmentedPoint,
   markGenerated,
 } from "@frameshell/protocol";
-import { type AnyClip, type Size, type Timeline, isShotClip, isSubjectClip, layerRect, letterboxPicture, placementAt, programGroup, shotLayers, showsPicture } from "@frameshell/schema";
+import { type AnyClip, type Size, type Timeline, isShotClip, isSubjectClip, layerRect, letterboxPicture, pictureCut, picturePoint, placementAt, programGroup, shotLayers, showsPicture } from "@frameshell/schema";
 import type { InstallProgress } from "../binaries/manager.js";
 import { writeContext } from "../context.js";
 import { encodeGrayPng } from "../segment/png.js";
@@ -237,8 +237,9 @@ export class InspectService {
       if (!size) continue;
       // Keys and the nested clips it plays inside move it: where it is on this frame.
       const placement = placementAt(clip, frame / fps);
-      const rect = layerRect(size, resolution, resolution, placement);
-      if (pixel.x < rect.left || pixel.x >= rect.left + rect.width || pixel.y < rect.top || pixel.y >= rect.top + rect.height) continue;
+      const cut = pictureCut(clip);
+      const rect = layerRect(size, resolution, resolution, placement, cut);
+      if (!picturePoint(size, rect, cut, pixel.x, pixel.y)) continue;
       hits.unshift({ clip, type: generated ? clip.type : "media", paints: placement.opacity >= PAINT_MIN, generated, rect });
     }
     return hits;
