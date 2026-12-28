@@ -19,6 +19,7 @@ import type {
   MulticamTurnsResult,
   ScriptOutlineResult,
   SegmentedPoint,
+  StabilizeStrength,
   TimelineRejection,
   TimelineView,
   UiCommand,
@@ -540,6 +541,8 @@ export interface FrameshellApi {
     detectScreen(timeline: string, clip: string, at?: number, point?: { x: number; y: number }): Promise<string | null>;
     /** Play `clip` backwards (`clip.reverse`), as one undoable step. Takes about as long as exporting it; other edits go on meanwhile. */
     reverse(timeline: string, clip: string): Promise<void>;
+    /** Take the shake out of `clip` (`clip.stabilize`), as one undoable step; other edits go on meanwhile. Resolves to how much the picture was enlarged (1.06). */
+    stabilize(timeline: string, clip: string, strength: StabilizeStrength): Promise<number>;
     /**
      * Save the first frame of `timeline` as an image where the user picks in the OS dialog (PNG, JPEG or WebP
      * by the extension chosen), through the daemon's `frame`: the export of an image project. Resolves with the
@@ -1318,6 +1321,7 @@ export const Channel = {
   timelineFreeze: "timeline:freeze",
   timelineDetectScreen: "timeline:detect-screen",
   timelineReverse: "timeline:reverse",
+  timelineStabilize: "timeline:stabilize",
   timelineExportImage: "timeline:export-image",
   timelineExportHandoff: "timeline:export-handoff",
   timelineExportVideo: "timeline:export-video",

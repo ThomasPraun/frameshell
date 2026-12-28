@@ -109,6 +109,11 @@ mutations print the new revision):
   clip reverse <clip>          Play a media clip backwards, picture and sound: its stretch is written reversed as a new
                                file in assets/ and the clip plays it, same place, length and settings. At most 10
                                minutes of the file; revert gives the original back
+  clip stabilize <clip> [--strength light|normal|strong]
+                               Take the shake of the hand out of a video clip: its stretch is written steadied as a new
+                               file in assets/ and the clip plays it, same place, length, settings and words. Slow
+                               camera moves stay. The picture is enlarged as little as needed, at most 5 % (light),
+                               12 % (normal, default) or 25 % (strong). For another strength, revert first
   clip verify <clip> [--probes n] [--tolerance 0-255]
                                Check that a generated clip (a motion clip, any adapter with a live preview) paints
                                a pure function of time: captures --probes frames (default 12, 2 to 48) at
@@ -712,6 +717,7 @@ const ALLOWED: Record<string, string[]> = {
   "clip zoom": ["follow", "scale", "pointer"],
   "clip freeze": ["at", "duration"],
   "clip reverse": [],
+  "clip stabilize": ["strength"],
   "clip verify": ["probes", "tolerance"],
   "clip text-fit": ["props", "at"],
   "chroma detect": ["at", "point"],
@@ -852,6 +858,7 @@ const ARITY: Record<string, [number, number]> = {
   "clip zoom": [1, 1],
   "clip freeze": [1, 1],
   "clip reverse": [1, 1],
+  "clip stabilize": [1, 1],
   "clip verify": [1, 1],
   "clip text-fit": [1, 1],
   "chroma detect": [1, 1],
@@ -1570,6 +1577,10 @@ export function parseTimelineCommand(positionals: string[], values: Values): Tim
       method = "clip.reverse";
       params["clip"] = args[0];
       break;
+    case "clip stabilize":
+      method = "clip.stabilize";
+      Object.assign(params, { clip: args[0], strength: str("strength") });
+      break;
     case "clip zoom": {
       method = "clip.zoom";
       const follow = str("follow");
@@ -1897,6 +1908,10 @@ export async function executeTimeline(
   if (inv.method === "clip.freeze" || inv.method === "clip.reverse") {
     const { asset, clip } = result as MethodResult<"clip.reverse">;
     return `${inv.method === "clip.freeze" ? "Still" : "Reversed copy"} ${asset} · clip ${clip}\n${formatOperation(result as OperationResult)}`;
+  }
+  if (inv.method === "clip.stabilize") {
+    const { asset, clip, zoom } = result as MethodResult<"clip.stabilize">;
+    return `Steady copy ${asset} · clip ${clip} · enlarged ${Math.round((zoom - 1) * 1000) / 10} %\n${formatOperation(result as OperationResult)}`;
   }
   if (inv.method === "image.cutout") {
     const { asset, track, clip } = result as MethodResult<"image.cutout">;

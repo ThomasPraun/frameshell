@@ -1749,6 +1749,17 @@ function TimelineCanvas({
     }
   };
 
+  /** Take the shake out of `clip`; its steady copy takes a while, so say what is going on. */
+  const stabilize = async (clip: ClipBox) => {
+    onStatus({ tone: "info", text: t.timeline.stabilizing });
+    try {
+      const zoom = await window.frameshell.timeline.stabilize(TIMELINE, clip.id, "normal");
+      onStatus({ tone: "info", text: t.timeline.stabilized(Math.round((zoom - 1) * 100)) });
+    } catch (failure) {
+      onStatus({ tone: "error", text: (failure as Error).message });
+    }
+  };
+
   /** Time the blade cuts at under canvas `x`: snapped like a dragged edge (Alt inverts), on the frame grid. */
   const bladeAt = (x: number, invert: boolean) => {
     const current = latest.current;
@@ -2119,6 +2130,11 @@ function TimelineCanvas({
                     separated: true,
                     disabled: isLocked(clip.id),
                     run: () => void derive(clip, at),
+                  },
+                  {
+                    label: t.timeline.stabilizeClip,
+                    disabled: isLocked(clip.id),
+                    run: () => void stabilize(clip),
                   },
                 ]
               : []),

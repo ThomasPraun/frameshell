@@ -116,3 +116,16 @@ test("a clip plays backwards and one of its frames is held, from its menu", asyn
   await page.keyboard.press("ControlOrMeta+z");
   await expect.poll(() => clips().some((clip) => clip.asset?.endsWith(".png"))).toBe(false);
 });
+
+test("a clip's shake is taken out from its settings and its menu", async () => {
+  const asset = () => clips().find((clip) => clip.start === 1)?.asset;
+  const before = asset();
+  await clickClip(3, "left");
+  await page.getByTestId("clip-stabilize").getByRole("button", { name: "Light" }).click();
+  await expect.poll(asset, { timeout: 60_000 }).toMatch(/-stabilized-1\.mp4$/);
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect.poll(asset).toBe(before);
+  await clickClip(3, "right");
+  await page.getByRole("menuitem", { name: "Stabilize" }).click();
+  await expect.poll(asset, { timeout: 60_000 }).toMatch(/-stabilized-2\.mp4$/);
+});

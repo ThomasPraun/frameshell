@@ -12,7 +12,8 @@ import { runTool } from "./ffmpeg.js";
 export const MAX_REVERSED_S = 600;
 /** Decoded picture `reverse` may hold at once: 256 MB, 20 frames of 4K. */
 const MAX_CHUNK_BYTES = 256_000_000;
-const QUIET = ["-hide_banner", "-loglevel", "error", "-nostdin", "-y"];
+/** ffmpeg arguments of every render here: errors only, never a question. */
+export const QUIET = ["-hide_banner", "-loglevel", "error", "-nostdin", "-y"];
 
 /** A rendered file in its own temp folder; `cleanup` deletes the folder. */
 export interface DerivedFile {
@@ -28,7 +29,8 @@ export async function freeAssetName(projectDir: string, stem: string, kind: stri
   }
 }
 
-async function derived(name: string, render: (file: string, dir: string) => Promise<void>): Promise<DerivedFile> {
+/** Render a file called `name` in a temp folder of its own, deleted when `render` fails. */
+export async function derived(name: string, render: (file: string, dir: string) => Promise<void>): Promise<DerivedFile> {
   const dir = await mkdtemp(join(tmpdir(), "frameshell-derive-"));
   const cleanup = () => rm(dir, { recursive: true, force: true });
   try {
