@@ -11,6 +11,7 @@ import {
   MulticamGalleryResultSchema,
   MulticamTurnsResultSchema,
   OperationResultSchema,
+  StabilizeStrengthSchema,
   TimeRef,
   TimelineIdSchema,
   TimelineProblemSchema,
@@ -516,6 +517,32 @@ export const timelineMethods = {
     result: OperationResultSchema.extend({
       asset: z.string().describe("Project-relative path of the reversed file."),
       clip: z.string().describe("Id of the clip, unchanged."),
+    }),
+  },
+  "clip.stabilize": {
+    mutating: true,
+    description:
+      "Take the shake of the hand out of a video clip. Frameshell measures how the camera moved, keeps its slow movements (a pan " +
+      "stays a pan) and writes the steadied stretch as a new file `assets/<file name>-stabilized-<n>.mp4`, which the clip then plays; " +
+      "the source is never changed. The picture is enlarged a little so its edges never show: `zoom` in the result, only as much as " +
+      "the clip needs and at most 1.05 (`light`), 1.12 (`normal`) or 1.25 (`strong`). A jolt too big for that room is softened, not " +
+      "removed. The clip keeps its id, place, length, speed, transitions and settings, and its words and captions. The file holds " +
+      "up to 2 s more on each side of the stretch; for more, or for another strength, revert first and do it again: steadying a " +
+      "steadied clip enlarges it twice. Takes about as long as an export of that stretch (`progress` notifications). One " +
+      "transaction labelled `Stabilize clip` (yours when one is open). Look at the result (`frames.strip`): blur the shake left in " +
+      "single frames stays, and a person filling the frame can be taken for the scene. Example: `{ clip: \"c_0003\", strength: " +
+      "\"normal\" }`. Fails with InvalidOperation (no moving picture, a file with transparency, over 10 minutes, nothing in the " +
+      "picture to follow, locked track, the clip changed meanwhile), ClipNotFound, or the Binary* errors.",
+    params: z.strictObject({
+      cwd: CwdParam,
+      timeline: TimelineIdSchema,
+      clip: z.string().min(1).describe("Id of a media clip on a video track, from `timeline.show`."),
+      strength: StabilizeStrengthSchema.default("normal").describe("How much movement goes and how much picture it may cost. Default `normal`."),
+    }),
+    result: OperationResultSchema.extend({
+      asset: z.string().describe("Project-relative path of the steady file."),
+      clip: z.string().describe("Id of the clip, unchanged."),
+      zoom: z.number().describe("How much the picture was enlarged: 1.06 cuts away about 6 %."),
     }),
   },
   "image.cutout": {

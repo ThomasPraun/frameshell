@@ -91,6 +91,7 @@ const api: FrameshellApi = {
     freeze: (timeline, clip, at) => invokeOutcome(Channel.timelineFreeze, timeline, clip, at),
     detectScreen: (timeline, clip, at, point) => invokeOutcome(Channel.timelineDetectScreen, timeline, clip, at, point),
     reverse: (timeline, clip) => invokeOutcome(Channel.timelineReverse, timeline, clip),
+    stabilize: (timeline, clip, strength) => invokeOutcome(Channel.timelineStabilize, timeline, clip, strength),
     cutOut: (timeline, clip, mask) => invokeOutcome(Channel.timelineCutOut, timeline, clip, mask),
     exportImage: (timeline) => invokeOutcome(Channel.timelineExportImage, timeline),
     exportHandoff: (kind, timeline) => invokeOutcome(Channel.timelineExportHandoff, kind, timeline),

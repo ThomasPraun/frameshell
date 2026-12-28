@@ -1561,3 +1561,9 @@ export const MarkerListResultSchema = z.object({
 
 /** See {@link MarkerListResultSchema}. */
 export type MarkerListResult = z.output<typeof MarkerListResultSchema>;
+
+/** How much shake `clip.stabilize` takes out, and how much picture it may cost. */
+export const StabilizeStrengthSchema = z.enum(["light", "normal", "strong"]);
+
+/** See {@link StabilizeStrengthSchema}. */
+export type StabilizeStrength = z.infer<typeof StabilizeStrengthSchema>;

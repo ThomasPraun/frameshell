@@ -9,6 +9,7 @@
 | Per-asset EBU R128 loudness cache (`.frameshell/loudness/`, gc kind `loudness`; whole file or played part `SoundRange`, `playedRange`) | `loudness-store.ts`, `loudness-plan.ts` (gain maths, `planLevels`); ADR 0037 |
 | Audio effects bake (ADR 0031) | `audio-fx.ts`; `packages/schema/src/effects.ts` |
 | Audition (`audio.inspect`) | `spectrogram.ts` (pure), `audio-inspect.ts`; `packages/core/src/sound/CLAUDE.md` |
+| Files made from a clip's stretch: still, reversed (ADR 0056), steady copy (ADR 0058: own camera measure, no vid.stab since macOS ffmpeg lacks it; `perspective` counts `in` from 1; words copied along) | `derive.ts`; `stabilize.ts`, `camera-motion.ts`; clip swap = `playDerived` in `packages/core/src/daemon.ts` |
 
 ## Rules
 

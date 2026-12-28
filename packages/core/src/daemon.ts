@@ -80,7 +80,7 @@ import { ExportService, readTranscriptFile, subjectAssets } from "./export/servi
 import { BatchService } from "./batch/service.js";
 import { findClip } from "./batch/variant.js";
 import { EventHub, type EventSink } from "./events.js";
-import { canonicalPath, canonicalPathSync, exists, writeJsonAtomic, writeTextAtomic } from "./fs-util.js";
+import { canonicalPath, canonicalPathSync, exists, sha256File, writeJsonAtomic, writeTextAtomic } from "./fs-util.js";
 import { BinaryManager, type ProjectBinaries, inUse } from "./binaries/manager.js";
 import { type JobContext, JobQueue, type JobRequest } from "./jobs/queue.js";
 import { listenCleaningStaleSocket } from "./listen.js";
@@ -127,6 +127,7 @@ import { MATTE_MODEL_PIN } from "./matte/models.js";
 import { workerSegmentEngine } from "./segment/engine.js";
 import type { SegmentEngine } from "./segment/segmenter.js";
 import { MAX_REVERSED_S, freeAssetName, keysFrom, renderReversed, renderStill } from "./media/derive.js";
+import { MAX_STABILIZED_S, STABILIZED_HANDLE_S, renderStabilized, transcriptOfStretch } from "./media/stabilize.js";
 import { checkMask, cutoutTransform, isMediaClip, renderCutout, resolveMask } from "./segment/cutout.js";
 import { SEGMENT_MODEL_PIN, SegmentService } from "./segment/service.js";
 import { type GallerySource, galleryReport, planGallery } from "./multicam/gallery-plan.js";
@@ -1458,6 +1459,54 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
       return (await media.import(dir, [made.file], "copy")).imported[0]!.asset;
     } finally {
       await made.cleanup();
+    }
+  };
+  /**
+   * Make a clip play `asset`, a file made from its own from source second `from` on, in one transaction called `label`
+   * (the caller's when one is open). The clip keeps its id, place, length and settings.
+   */
+  const playDerived = async (swap: { dir: string; cwd: string; timeline: string; caller: Caller; clip: MediaClip; asset: string; from: number; op: string; label: string }) => {
+    const { dir, cwd, timeline, caller, clip, asset, from, op, label } = swap;
+    const key = authorOf(caller);
+    const next = transactions.next(key, { standalone: true });
+    const tx = transactions.isOpen(key, next) ? next : { id: next.id, label };
+    await transactions.touching(key, tx, { root: dir, timeline });
+    try {
+      const patch = (current: Timeline): OperationRequest => {
+        // The clip as it is now: it may have moved while the file was made, but must still play the same stretch.
+        const { track, clip: now } = mediaClipOf(current, clip.id, op);
+        if (now.asset !== clip.asset || now.in !== clip.in || now.out !== clip.out) {
+          const reason = `${clip.id} was changed while its new file was made. Try again.`;
+          throw new RpcError(ErrorCode.InvalidOperation, `${op}: ${reason}`, { op, reason, field: "clip" });
+        }
+        const formats = now.formats
+          ? Object.fromEntries(Object.entries(now.formats).map(([id, own]) => [id, own.keys ? { ...own, keys: keysFrom(own.keys, from) } : own]))
+          : undefined;
+        const round = (seconds: number) => Math.round(seconds * 1000) / 1000;
+        const start = round(now.in - from);
+        const changed: MediaClip = {
+          ...now,
+          asset,
+          in: start,
+          out: round(start + now.out - now.in),
+          ...(now.keys ? { keys: keysFrom(now.keys, from) } : {}),
+          ...(formats ? { formats } : {}),
+        };
+        return { op: "timeline.patch", args: { clips: [{ track: track.id, id: now.id, clip: changed }] } };
+      };
+      const result = await timelines.apply({
+        root: dir,
+        cwd,
+        timeline,
+        request: patch((await loadFor(dir, timeline, caller)).timeline),
+        prepare: async (current) => patch(current),
+        author: journalAuthorOf(caller),
+        tx,
+      });
+      await transactions.applied(key, tx);
+      return result;
+    } finally {
+      await settle(key, tx);
     }
   };
   /** Per-format overrides of a frame held still: the placement at clip-clock second `at` in place of the keys. */
@@ -3118,42 +3167,51 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
         },
       );
       const asset = await importDerived(dir, rendered);
-      const key = authorOf(caller);
-      const next = transactions.next(key, { standalone: true });
-      const tx = transactions.isOpen(key, next) ? next : { id: next.id, label: "Reverse clip" };
-      await transactions.touching(key, tx, { root: dir, timeline });
-      try {
-        const swap = (current: Timeline): OperationRequest => {
-          // The clip as it is now: it may have moved while the file was made, but must still play the same stretch.
-          const { track, clip: now } = mediaClipOf(current, clipId, "clip.reverse");
-          if (now.asset !== clip.asset || now.in !== clip.in || now.out !== clip.out) throw invalid(`${clipId} was changed while its reversed copy was made. Try again.`);
-          const formats = now.formats
-            ? Object.fromEntries(Object.entries(now.formats).map(([id, own]) => [id, own.keys ? { ...own, keys: keysFrom(own.keys, now.in) } : own]))
-            : undefined;
-          const reversed: MediaClip = {
-            ...now,
-            asset,
-            in: 0,
-            out: Math.round(length * 1000) / 1000,
-            ...(now.keys ? { keys: keysFrom(now.keys, now.in) } : {}),
-            ...(formats ? { formats } : {}),
-          };
-          return { op: "timeline.patch", args: { clips: [{ track: track.id, id: now.id, clip: reversed }] } };
-        };
-        const result = await timelines.apply({
-          root: dir,
-          cwd,
-          timeline,
-          request: swap((await loadFor(dir, timeline, caller)).timeline),
-          prepare: async (current) => swap(current),
-          author: journalAuthorOf(caller),
-          tx,
-        });
-        await transactions.applied(key, tx);
-        return { ...result, asset, clip: clipId, warnings: [...result.warnings, ...warnings] };
-      } finally {
-        await settle(key, tx);
+      const result = await playDerived({ dir, cwd, timeline, caller, clip, asset, from: clip.in, op: "clip.reverse", label: "Reverse clip" });
+      return { ...result, asset, clip: clipId, warnings: [...result.warnings, ...warnings] };
+    },
+    "clip.stabilize": async ({ cwd, timeline, clip: clipId, strength }, caller, request) => {
+      const dir = await root(cwd);
+      const invalid = (reason: string, field = "clip") => new RpcError(ErrorCode.InvalidOperation, `clip.stabilize: ${reason}`, { op: "clip.stabilize", reason, field });
+      const { clip } = mediaClipOf((await loadFor(dir, timeline, caller)).timeline, clipId, "clip.stabilize");
+      const { video, audio, duration } = await media.probe(dir, clip.asset);
+      if (!video || video.still) throw invalid(`${clipId} shows no moving picture to steady.`);
+      if (video.alpha) throw invalid(`${clip.asset} has transparency, which the steady copy would lose.`);
+      const length = clip.out - clip.in;
+      if (length > MAX_STABILIZED_S) throw invalid(`${clipId} plays ${Math.round(length)} s of its file; at most ${MAX_STABILIZED_S} s are steadied. Split it first.`);
+      const stem = basename(clip.asset, extname(clip.asset));
+      const warnings: string[] = [];
+      if (video.colorTransfer === "smpte2084" || video.colorTransfer === "arib-std-b67") warnings.push(`${clip.asset} is HDR: its steady copy has 8 bits per colour.`);
+      const fps = video.fps ?? (await readEnclosingProject(dir))?.config.fps ?? 30;
+      // Whole frames before the clip's first one, so the copy shows the frames the clip showed.
+      const from = Math.max(0, clip.in - Math.floor(Math.min(clip.in, STABILIZED_HANDLE_S) * fps) / fps);
+      const to = Math.max(clip.out, Math.min(duration ?? clip.out, clip.out + STABILIZED_HANDLE_S));
+      const source = join(dir, ...clip.asset.split("/"));
+      const rendered = await renderStabilized(
+        await projectFfmpeg(dir),
+        { path: source, from, to, picture: { width: video.width, height: video.height, fps }, sound: audio !== null },
+        strength,
+        await freeAssetName(dir, stem, "stabilized", ".mp4"),
+        (fraction) => {
+          // The caller may be gone: its progress is then dropped.
+          try {
+            request.progress({ message: `Stabilizing ${stem}: ${Math.round(fraction * 100)} %` });
+          } catch {
+            // Connection closed.
+          }
+        },
+      );
+      if (!rendered) throw invalid(`nothing in the picture of ${clipId} can be followed (too plain, dark or blurred), so its shake cannot be measured.`);
+      if (rendered.measured < 0.7) warnings.push(`The camera could be followed in only ${Math.round(rendered.measured * 100)} % of the frames: look at the result.`);
+      const asset = await importDerived(dir, rendered);
+      // Same sound: the words go with the picture, so captions stay.
+      const { previous: words } = await resolveTranscript(dir, clip.asset).catch(() => ({ previous: null }));
+      if (words && words.asset === clip.asset) {
+        if (`sha256:${await sha256File(source)}` !== words.assetHash) warnings.push(`${clip.asset} changed since it was transcribed, so its words were not copied: transcribe ${asset}.`);
+        else await writeJsonAtomic((await resolveTranscript(dir, asset)).path, transcriptOfStretch(words, from, to, asset, `sha256:${await sha256File(join(dir, ...asset.split("/")))}`));
       }
+      const result = await playDerived({ dir, cwd, timeline, caller, clip, asset, from, op: "clip.stabilize", label: "Stabilize clip" });
+      return { ...result, asset, clip: clipId, zoom: Math.round(rendered.zoom * 1000) / 1000, warnings: [...result.warnings, ...warnings] };
     },
     "multicam.faces": async ({ cwd, timeline, group, angles: named, replace }, caller, request) => {
       const dir = await root(cwd);

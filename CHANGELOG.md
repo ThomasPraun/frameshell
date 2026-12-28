@@ -34,6 +34,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   below show through. The Green screen switch in the clip settings reads the screen's colour by itself, or takes it from a
   click on the picture, with sliders for tolerance, edge softness and spill. `clip set --chroma-key` and
   `chroma detect` in the CLI, `chromaKey` and `chroma_detect` for agents. The preview shows what the export draws.
+- Stabilize a clip (ADR 0058, protocol 203): takes the shake of the hand out of footage and keeps slow camera moves, in
+  three strengths, from the clip settings, the clip's right-click menu, `clip stabilize` or `clip_stabilize`. The steady
+  copy goes into `assets/` with the clip's words, so captions stay; the picture is enlarged only as much as needed.
 - Lock a track so nothing on it changes by mistake, and listen to one track alone in the preview, from its header;
   `track set --locked` (ADR 0056).
 

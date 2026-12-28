@@ -12,7 +12,7 @@ import {
   clipInFormat,
   glassOf,
 } from "@frameshell/schema";
-import type { TimelineView } from "@frameshell/protocol";
+import type { StabilizeStrength, TimelineView } from "@frameshell/protocol";
 import { type Placement, keyedValueAt } from "@frameshell/schema/composite";
 import { BACKDROP_LIMITS } from "@frameshell/schema/effects";
 import { useEffect, useMemo, useState } from "react";
@@ -41,6 +41,9 @@ import { sendClipEdit } from "./clip-edits.js";
 import { NumberField, TextField } from "./inspector-fields.js";
 import { useCompositionTexts } from "../composition-texts.js";
 import { ShotInspector } from "./ShotInspector.js";
+
+/** Weakest first. */
+const STABILIZE_STRENGTHS: readonly StabilizeStrength[] = ["light", "normal", "strong"];
 
 /**
  * Settings of the one selected clip (SPEC §10): placement on video tracks
@@ -74,6 +77,7 @@ export function ClipInspector({ format = null, fillOf = null }: { format?: strin
   const layout = useMemo(() => (view ? layoutTimeline(view) : null), [view]);
   const [error, setError] = useState<string | null>(null);
   const [reversing, setReversing] = useState(false);
+  const [steadying, setSteadying] = useState<StabilizeStrength | null>(null);
   const target = clips.length === 1 && layout ? find(layout.rows, clips[0]!) : null;
   const renders = useClipRenders(stored, useNestedViews(stored));
 
@@ -122,6 +126,14 @@ export function ClipInspector({ format = null, fillOf = null }: { format?: strin
       .reverse(SELECTION_TIMELINE, clip.id)
       .catch((failure: unknown) => setError((failure as Error).message))
       .finally(() => setReversing(false));
+  };
+  const stabilize = (strength: StabilizeStrength) => {
+    setError(null);
+    setSteadying(strength);
+    window.frameshell.timeline
+      .stabilize(SELECTION_TIMELINE, clip.id, strength)
+      .catch((failure: unknown) => setError((failure as Error).message))
+      .finally(() => setSteadying(null));
   };
   const placed = row.kind === "video";
   const override = format !== null ? storedOverride(stored, clip.id, format) : null;
@@ -270,6 +282,16 @@ export function ClipInspector({ format = null, fillOf = null }: { format?: strin
           <button className="clip-inspector-button" disabled={reversing} data-tip={t.inspector.reverseTitle} data-testid="clip-reverse" onClick={reverse}>
             {reversing ? t.inspector.reversing : t.inspector.reverse}
           </button>
+        </div>
+      )}
+      {cuttable && !image && clip.asset !== null && !isImagePath(clip.asset) && (
+        <div className="clip-inspector-group" role="group" aria-label={t.inspector.stabilize} data-testid="clip-stabilize">
+          <span className="key-control-label clip-inspector-heading">{t.inspector.stabilize}</span>
+          {STABILIZE_STRENGTHS.map((strength) => (
+            <button key={strength} className="clip-inspector-button" disabled={steadying !== null} data-tip={t.inspector.stabilizeTitle} onClick={() => stabilize(strength)}>
+              {steadying === strength ? t.inspector.stabilizing : t.inspector.stabilizeStrengths[strength]}
+            </button>
+          ))}
         </div>
       )}
       {audible && (

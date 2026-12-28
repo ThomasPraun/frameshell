@@ -32,7 +32,7 @@ import { BinaryManager } from "@frameshell/core/binaries";
 import { showsDevItems, windowListItems } from "./window-menu.js";
 import { createShootShortcut } from "./shoot-shortcut.js";
 import { ErrorCode, RpcError, officialPlugin, officialPluginProviding, resolveAppDirs, resolveSocketPath } from "@frameshell/protocol";
-import type { EventParams, MethodResult, Progress, TimelineRejection, TimelineViewName, UiView } from "@frameshell/protocol";
+import type { EventParams, MethodResult, Progress, StabilizeStrength, TimelineRejection, TimelineViewName, UiView } from "@frameshell/protocol";
 import { BUILTIN_FORMAT_IDS } from "@frameshell/schema/formats";
 import {
   type AssetChange,
@@ -2149,6 +2149,15 @@ function registerIpc(): void {
       // Not in the edit queue: making the copy may take a minute, and the person goes on editing.
       await editor.settle();
       await daemon.request("clip.reverse", { cwd: project.dir, timeline: String(timeline), clip: String(clip) });
+    }),
+  );
+  ipcMain.handle(Channel.timelineStabilize, (event, timeline: string, clip: string, strength: StabilizeStrength) =>
+    outcome(async () => {
+      const { project } = await requireProject(stateOf(event.sender));
+      // Not in the edit queue, like a reversed copy.
+      await editor.settle();
+      const { zoom } = await daemon.request("clip.stabilize", { cwd: project.dir, timeline: String(timeline), clip: String(clip), strength });
+      return zoom;
     }),
   );
   ipcMain.handle(Channel.timelineExportImage, (event, timeline: string) =>
