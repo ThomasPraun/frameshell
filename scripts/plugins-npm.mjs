@@ -2,7 +2,7 @@
 // Usage:
 //   node scripts/plugins-npm.mjs verify             package.json + manifest checks only (no build, no network)
 //   node scripts/plugins-npm.mjs dry-run [outDir]   verify, pnpm pack, check the tarballs, npm publish --dry-run of new versions
-//   node scripts/plugins-npm.mjs publish [outDir]   dry-run, then stage each version npm lacks, with provenance (a maintainer approves it)
+//   node scripts/plugins-npm.mjs publish [outDir]   dry-run, then stage each version npm lacks, with provenance (a maintainer approves it); one refused does not stop the others
 // `dry-run` and `publish` need the plugins built (`pnpm exec tsc -b plugins/whisper-cpp plugins/hyperframes plugins/remotion plugins/blender plugins/openai-speech plugins/openai-transcription plugins/higgsfield`).
 // `publish` runs in GitHub Actions only: npm trusted publishing authenticates the workflow by its OIDC identity
 // (`id-token: write`, npm >= 11.5.1), so no npm token exists.
@@ -45,9 +45,18 @@ if (command === "dry-run") process.exit(0);
 
 if (!process.env.ACTIONS_ID_TOKEN_REQUEST_URL) fail("No GitHub Actions OIDC token: publish runs only in the Release workflow, with `id-token: write` (docs/release.md).");
 if (!npmSupportsTrustedPublishing()) fail("npm >= 11.5.1 is needed for trusted publishing (docs/release.md).");
+// One refused package does not hold back the others: each is tried, and the job fails at the end with the full list.
+const failures = [];
 for (const { plugin, file } of tarballs) {
   const id = `${plugin.pkg.name}@${plugin.pkg.version}`;
-  if (isPublished(plugin.pkg.name, plugin.pkg.version)) {
+  const lookup = lookUp(plugin.pkg.name, plugin.pkg.version);
+  if (lookup.error) {
+    failures.push(id);
+    summary(`- \`${id}\` **failed**: could not ask npm whether it is published`);
+    process.stderr.write(`${lookup.error}\n`);
+    continue;
+  }
+  if (lookup.published) {
     summary(`- \`${id}\` already on npm, skipped`);
     continue;
   }
@@ -60,13 +69,19 @@ for (const { plugin, file } of tarballs) {
     shell: WIN,
   });
   if (published.status !== 0) {
-    fail(
-      `npm stage publish ${id} failed. ENEEDAUTH means npm got no token from trusted publishing: check the "oidc" lines above and ` +
-        "the package's Trusted Publisher on npmjs.com (ThomasPraun / frameshell / release.yml, no environment); docs/release.md. " +
-        "A version already staged must be approved or rejected, not staged again.",
-    );
+    failures.push(id);
+    summary(`- \`${id}\` **failed**: npm refused it, see the job log`);
+    continue;
   }
   summary(`- \`${id}\` staged on npm (dist-tag \`${distTag(plugin.pkg.version)}\`): approve it with \`npm stage approve\` (docs/release.md)`);
+}
+if (failures.length > 0) {
+  fail(
+    `npm stage publish failed for ${failures.length} of ${tarballs.length} packages:\n${failures.map((id) => `  - ${id}`).join("\n")}\n` +
+      'ENEEDAUTH means npm got no token from trusted publishing: check the "oidc" lines above and ' +
+      "the package's Trusted Publisher on npmjs.com (ThomasPraun / frameshell / release.yml, no environment); docs/release.md. " +
+      "A version already staged must be approved or rejected, not staged again: do that before a retry, for the packages staged above too.",
+  );
 }
 
 /** Package.json and plugin manifest of `plugins/<dir>`. */
@@ -144,12 +159,19 @@ function checkTarball({ pkg, manifest }, file) {
   return problems;
 }
 
-/** True when the registry has `name@version`; false only on a clean 404. */
+/** True when the registry has `name@version`; stops the script when npm cannot tell. */
 function isPublished(name, version) {
+  const lookup = lookUp(name, version);
+  if (lookup.error) fail(lookup.error);
+  return lookup.published;
+}
+
+/** Whether the registry has `name@version`: absent only on a clean 404, `error` on anything else. */
+function lookUp(name, version) {
   const result = spawnSync("npm", ["view", `${name}@${version}`, "version", "--json"], { encoding: "utf8", shell: WIN });
-  if (result.status === 0) return result.stdout.trim() !== "";
-  if (/E404|404 Not Found/.test(`${result.stdout}${result.stderr}`)) return false;
-  fail(`npm view ${name}@${version} failed:\n${result.stderr}`);
+  if (result.status === 0) return { published: result.stdout.trim() !== "" };
+  if (/E404|404 Not Found/.test(`${result.stdout}${result.stderr}`)) return { published: false };
+  return { published: false, error: `npm view ${name}@${version} failed:\n${result.stderr}` };
 }
 
 /** True when the npm CLI is 11.5.1 or later, the first version with trusted publishing. */
