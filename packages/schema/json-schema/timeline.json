@@ -1142,6 +1142,39 @@
                           "type": "number",
                           "exclusiveMinimum": 0
                         },
+                        "chromaKey": {
+                          "type": "object",
+                          "properties": {
+                            "color": {
+                              "type": "string",
+                              "pattern": "^#[0-9a-fA-F]{6}$",
+                              "description": "The screen's colour as filmed, `#rrggbb`: read it off the picture with `chroma.detect`, never guess it. Greys are refused."
+                            },
+                            "tolerance": {
+                              "description": "How much weaker than the screen's colour still goes: higher also clears shadows and creases. Default 0.6.",
+                              "type": "number",
+                              "minimum": 0,
+                              "maximum": 0.95
+                            },
+                            "softness": {
+                              "description": "Width of the ramp from transparent to opaque: 0 a hard edge, higher keeps hair. Default 0.25.",
+                              "type": "number",
+                              "minimum": 0,
+                              "maximum": 1
+                            },
+                            "spill": {
+                              "description": "How much of the screen's colour is taken out of what stays (a green rim on hair and skin): 0 none, 1 all. Default 1.",
+                              "type": "number",
+                              "minimum": 0,
+                              "maximum": 1
+                            }
+                          },
+                          "required": [
+                            "color"
+                          ],
+                          "additionalProperties": false,
+                          "description": "Chroma key (ADR 0057): a green or blue screen made transparent, so the tracks below show through (black on the bottom track). Applied to the source picture before the grade; export and the preview read the same table. Media clips on video tracks only."
+                        },
                         "grade": {
                           "type": "object",
                           "properties": {

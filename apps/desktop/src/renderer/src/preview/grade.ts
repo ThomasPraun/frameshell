@@ -1,5 +1,5 @@
-// Colour grade, vignette and grain of a picture in the preview engine (ADR 0031, 0043): the WebGL2 twin of export's
-// `lut3d` (`gradedChain` in packages/core/src/export/compiler.ts) and vignette plate (`export/vignette.ts`), and the
+// Chroma key, colour grade, vignette and grain of a picture in the preview engine (ADR 0031, 0043, 0057): the WebGL2 twin of export's
+// `lut3d` of key and grade (`gradedChain` in packages/core/src/export/compiler.ts) and vignette plate (`export/vignette.ts`), and the
 // grain model of `grain.ts`. Runs in the engine worker; grade numbers measured in docs/research/webgl2-grade.md.
 import type { LayerRect } from "@frameshell/schema/composite";
 import type { ResolvedVignette } from "@frameshell/schema/finish";
@@ -17,6 +17,8 @@ void main() {
  * ffmpeg 9 `lut3d=interp=trilinear` on 8-bit RGB, step for step (`applyGradeTable` in @frameshell/schema/grade): the
  * byte scaled to the lattice in single precision, 8 `texelFetch` taps mixed red, green, then blue, truncated to 8 bit.
  * Hardware filtering would round differently; truncation is what makes preview and export agree (ADR 0031).
+ * A chroma key comes first (ADR 0057): both its tables read the picture as decoded, one gives the colour the grade gets,
+ * the other the alpha, multiplied into the picture's own.
  * Then the vignette: `vignetteGain` and `vignetteLevel` (@frameshell/schema/finish) on the crop that shows, multiplied
  * in as ffmpeg `blend` multiply does (`floor(byte * level / 255)`), in single precision. Then the grain: `grainDelta`
  * of `grain.ts` step for step (same hash, lattice and rounding), added to every channel and clamped (`grainmerge`).
@@ -30,6 +32,10 @@ uniform sampler3D u_table;
 uniform int u_size;
 uniform int u_height;
 uniform bool u_graded;
+uniform sampler3D u_keyColor;
+uniform sampler3D u_keyAlpha;
+uniform int u_keySize;
+uniform bool u_keyed;
 uniform bool u_vignetted;
 // Strength, radius, softness.
 uniform vec3 u_vignette;
@@ -42,25 +48,25 @@ uniform uvec3 u_grain;
 uniform vec2 u_plate;
 out vec4 color;
 
-vec3 tap(int r, int g, int b) {
-  return texelFetch(u_table, ivec3(r, g, b), 0).rgb;
-}
-
 vec3 mixed(vec3 from, vec3 to, float t) {
   return from + (to - from) * t;
 }
 
-vec3 graded(vec3 bytes) {
-  int last = u_size - 1;
+vec3 tap(sampler3D table, int r, int g, int b) {
+  return texelFetch(table, ivec3(r, g, b), 0).rgb;
+}
+
+vec3 looked(sampler3D table, int size, vec3 bytes) {
+  int last = size - 1;
   float lattice = float(last);
   vec3 s = clamp(bytes * (1.0 / 255.0) * lattice, 0.0, lattice);
   ivec3 lo = ivec3(s);
   ivec3 hi = min(lo + 1, ivec3(last));
   vec3 d = s - vec3(lo);
-  vec3 c00 = mixed(tap(lo.r, lo.g, lo.b), tap(hi.r, lo.g, lo.b), d.r);
-  vec3 c10 = mixed(tap(lo.r, hi.g, lo.b), tap(hi.r, hi.g, lo.b), d.r);
-  vec3 c01 = mixed(tap(lo.r, lo.g, hi.b), tap(hi.r, lo.g, hi.b), d.r);
-  vec3 c11 = mixed(tap(lo.r, hi.g, hi.b), tap(hi.r, hi.g, hi.b), d.r);
+  vec3 c00 = mixed(tap(table, lo.r, lo.g, lo.b), tap(table, hi.r, lo.g, lo.b), d.r);
+  vec3 c10 = mixed(tap(table, lo.r, hi.g, lo.b), tap(table, hi.r, hi.g, lo.b), d.r);
+  vec3 c01 = mixed(tap(table, lo.r, lo.g, hi.b), tap(table, hi.r, lo.g, hi.b), d.r);
+  vec3 c11 = mixed(tap(table, lo.r, hi.g, hi.b), tap(table, hi.r, hi.g, hi.b), d.r);
   vec3 value = mixed(mixed(c00, c10, d.g), mixed(c01, c11, d.g), d.b);
   return clamp(floor(value * 255.0), 0.0, 255.0);
 }
@@ -107,17 +113,24 @@ void main() {
   ivec2 texel = ivec2(at.x, u_height - 1 - at.y);
   vec4 source = texelFetch(u_source, texel, 0);
   vec3 bytes = floor(source.rgb * 255.0 + 0.5);
-  if (u_graded) bytes = graded(bytes);
+  float alpha = source.a;
+  if (u_keyed) {
+    alpha *= looked(u_keyAlpha, u_keySize, bytes).r / 255.0;
+    bytes = looked(u_keyColor, u_keySize, bytes);
+  }
+  if (u_graded) bytes = looked(u_table, u_size, bytes);
   if (u_vignetted) bytes = floor(bytes * level(vec2(texel)) / 255.0);
   if (u_grained) bytes = clamp(bytes + grainDelta(vec2(texel)), 0.0, 255.0);
-  color = vec4(bytes / 255.0, source.a);
+  color = vec4(bytes / 255.0, alpha);
 }`;
 
 /** A picture the pass reads: a decoded frame or a still. */
 export type GradeSource = VideoFrame | ImageBitmap;
 
-/** What the pass does to one picture: a grade, a vignette, grain, or several, in that order. */
+/** What the pass does to one picture: a chroma key, a grade, a vignette, grain, or several, in that order. */
 export interface PictureLook {
+  /** Keys of the prepared tables of the clip's chroma key; unknown keys leave the picture unkeyed. */
+  chromaKey?: { color: string; alpha: string };
   /** Key of a prepared grade table; an unknown key is left out. */
   grade?: string;
   /** The clip's vignette on `crop`, the pixels of the picture that show (all of it, or a format's cover crop). */
@@ -127,7 +140,7 @@ export interface PictureLook {
 }
 
 /**
- * One WebGL2 context per engine, made when the first program with a grade, a vignette or grain arrives (not on the
+ * One WebGL2 context per engine, made when the first program with a chroma key, a grade, a vignette or grain arrives (not on the
  * first frame: context and shader take up to 0.4 s cold). Tables are uploaded once per key, and again after a restored
  * context; a vignette or grain needs no upload. Pictures with none of them never reach it. `apply` returns null when WebGL2 is
  * unavailable or the context is lost: the caller draws the picture as it is, and `onUnavailable` is told once.
@@ -138,7 +151,7 @@ export class GradePass {
   #gl: WebGL2RenderingContext | null = null;
   #program: WebGLProgram | null = null;
   #source: WebGLTexture | null = null;
-  #uniforms: Record<"size" | "height" | "graded" | "vignetted" | "vignette" | "crop" | "grained" | "grain" | "plate", WebGLUniformLocation | null> | null = null;
+  #uniforms: Record<"size" | "height" | "keySize" | "keyed" | "graded" | "vignetted" | "vignette" | "crop" | "grained" | "grain" | "plate", WebGLUniformLocation | null> | null = null;
   /** The tables of the last {@link prepare}, kept to upload again into a restored context. */
   #wanted: ReadonlyMap<string, GradeTable> = new Map();
   readonly #textures = new Map<string, WebGLTexture>();
@@ -174,19 +187,15 @@ export class GradePass {
 
   /**
    * `image` (`width` x `height`, its intrinsic size) through `look`, as a new bitmap the caller draws and closes; null
-   * when the pass cannot run, or `look` asks only for a grade that was not prepared.
+   * when the pass cannot run, or `look` asks only for tables that were not prepared.
    */
   apply(image: GradeSource, width: number, height: number, look: PictureLook): ImageBitmap | null {
     if (!this.#ready()) return null;
-    const key = look.grade;
-    const wanted = key !== undefined ? this.#wanted.get(key) : undefined;
-    if (!wanted && !look.vignette && !look.grain) return null;
-    let table = key !== undefined ? this.#textures.get(key) : undefined;
-    if (wanted && !table) {
-      // A restored context starts without textures.
-      table = this.#upload(wanted);
-      this.#textures.set(key!, table);
-    }
+    const graded = this.#table(look.grade);
+    const keyColor = this.#table(look.chromaKey?.color);
+    const keyAlpha = this.#table(look.chromaKey?.alpha);
+    const keyed = keyColor !== null && keyAlpha !== null;
+    if (!graded && !keyed && !look.vignette && !look.grain) return null;
     const gl = this.#gl!;
     const canvas = this.#canvas!;
     if (canvas.width !== width || canvas.height !== height) {
@@ -198,11 +207,19 @@ export class GradePass {
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, this.#source);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, image);
-    gl.activeTexture(gl.TEXTURE1);
-    gl.bindTexture(gl.TEXTURE_3D, wanted ? table! : null);
+    for (const [unit, table] of [
+      [gl.TEXTURE1, graded],
+      [gl.TEXTURE2, keyColor],
+      [gl.TEXTURE3, keyAlpha],
+    ] as const) {
+      gl.activeTexture(unit);
+      gl.bindTexture(gl.TEXTURE_3D, table?.texture ?? null);
+    }
     const uniforms = this.#uniforms!;
-    gl.uniform1i(uniforms.graded, wanted ? 1 : 0);
-    gl.uniform1i(uniforms.size, wanted?.size ?? 2);
+    gl.uniform1i(uniforms.keyed, keyed ? 1 : 0);
+    gl.uniform1i(uniforms.keySize, keyColor?.size ?? 2);
+    gl.uniform1i(uniforms.graded, graded ? 1 : 0);
+    gl.uniform1i(uniforms.size, graded?.size ?? 2);
     gl.uniform1i(uniforms.height, height);
     gl.uniform1i(uniforms.vignetted, look.vignette ? 1 : 0);
     gl.uniform1i(uniforms.grained, look.grain ? 1 : 0);
@@ -220,6 +237,15 @@ export class GradePass {
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     this.passes++;
     return canvas.transferToImageBitmap();
+  }
+
+  /** The uploaded table `key` names, uploaded again if a restored context lost it; null for none or an unknown key. */
+  #table(key: string | undefined): { texture: WebGLTexture; size: number } | null {
+    const wanted = key !== undefined ? this.#wanted.get(key) : undefined;
+    if (!wanted) return null;
+    let texture = this.#textures.get(key!);
+    if (!texture) this.#textures.set(key!, (texture = this.#upload(wanted)));
+    return { texture, size: wanted.size };
   }
 
   #ready(): boolean {
@@ -266,6 +292,8 @@ export class GradePass {
     gl.useProgram(program);
     gl.uniform1i(gl.getUniformLocation(program, "u_source"), 0);
     gl.uniform1i(gl.getUniformLocation(program, "u_table"), 1);
+    gl.uniform1i(gl.getUniformLocation(program, "u_keyColor"), 2);
+    gl.uniform1i(gl.getUniformLocation(program, "u_keyAlpha"), 3);
     // The picture's bytes as decoded: no premultiplying, flipping or colour management on upload.
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
@@ -281,6 +309,8 @@ export class GradePass {
     this.#uniforms = {
       size: at("u_size"),
       height: at("u_height"),
+      keySize: at("u_keySize"),
+      keyed: at("u_keyed"),
       graded: at("u_graded"),
       vignetted: at("u_vignetted"),
       vignette: at("u_vignette"),

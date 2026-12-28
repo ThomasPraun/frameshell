@@ -211,6 +211,7 @@ import { ReviewService } from "./review/service.js";
 import { RequirementsService } from "./review/requirements-change.js";
 import { requirementsConfigDocument, requirementsFromState, requirementsState } from "./review/requirements-doc.js";
 import { AnalyzeService } from "./analyze/service.js";
+import { ChromaDetector } from "./chroma/detect.js";
 import { GradeAnalyzer } from "./grade/analyze.js";
 import { ClipComparer } from "./clips/compare.js";
 import { scriptLanguage } from "./shoot/language.js";
@@ -1009,6 +1010,11 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
         { scanner: faceScanner(dir), ffmpeg: () => binaries.ensure("ffmpeg", project), signal },
       );
     },
+  });
+  const chromaDetector = new ChromaDetector({
+    ffmpeg: async (dir) => binaries.ensure("ffmpeg", await projectBinaries(dir)),
+    probe: (dir, asset) => media.probe(dir, asset),
+    resolution: async (dir) => (await readProjectConfig(dir)).resolution,
   });
   const gradeAnalyzer = new GradeAnalyzer({
     ffmpeg: async (dir) => binaries.ensure("ffmpeg", await projectBinaries(dir)),
@@ -2204,6 +2210,11 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
     "clip.textFit": async ({ cwd, timeline, clip, props, at }) =>
       textFit.check(clipRoot(await root(cwd)), { timeline, clip, ...(props ? { props } : {}), ...(at ? { at } : {}) }),
     "clip.verify": async ({ cwd, timeline, clip, probes, tolerance }) => clipVerifier.verify(clipRoot(await root(cwd)), { timeline, clip, probes, tolerance }),
+    "chroma.detect": async ({ cwd, timeline, clip, at, x, y, view }, caller) => {
+      const dir = await root(cwd);
+      const shown = await timelines.viewTimeline(dir, timeline, await viewOf(dir, caller, view));
+      return { view: shown.view, proposal: shown.proposal, ...(await chromaDetector.detect(dir, shown.timeline, { timeline, fps: shown.fps, clip, at, x, y })) };
+    },
     "grade.analyze": async ({ cwd, timeline, clip, at, from, to, samples, view }, caller) => {
       const dir = await root(cwd);
       const shown = await timelines.viewTimeline(dir, timeline, await viewOf(dir, caller, view));
@@ -3058,6 +3069,7 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
           in: 0,
           out: Math.max(1, Math.round(duration * fps)) / fps,
           transform: { ...clip.transform, x, y, scale, opacity },
+          ...(clip.chromaKey ? { chromaKey: clip.chromaKey } : {}),
           ...(clip.grade ? { grade: clip.grade } : {}),
           ...(clip.vignette ? { vignette: clip.vignette } : {}),
           ...(clip.grain ? { grain: clip.grain } : {}),

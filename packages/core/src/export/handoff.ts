@@ -39,6 +39,7 @@ export function leftOut(clip: Clip, dropped: Dropped, dissolved: boolean, gainOu
   }
   if (clip.shape !== undefined) dropped.add(dissolved ? "transition shape (its dissolve is written as a plain one)" : "transition shape (no dissolve carries it)", clip.id);
   if (clip.transform !== undefined || clip.keys !== undefined) dropped.add("transform and keys", clip.id);
+  if ("chromaKey" in clip && clip.chromaKey !== undefined) dropped.add("chroma key (green screen)", clip.id);
   if ("grade" in clip && clip.grade !== undefined) dropped.add("colour grade", clip.id);
   if (
     ("vignette" in clip && clip.vignette !== undefined) ||

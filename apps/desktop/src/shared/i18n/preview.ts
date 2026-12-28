@@ -10,7 +10,9 @@ const en = {
   /** Note on a subject layer whose plate has its own transparency: export draws the subject, the preview does not. */
   matteAlpha: "Subjects of transparent clips show only in export: what goes behind the person shows in front of them here",
   noAudio: "No audio output: playing without sound",
-  gradeOff: "This computer cannot show colour grades, vignettes or grain in the preview (no WebGL2): those clips show without them. Export applies them.",
+  gradeOff: "This computer cannot show colour grades, green screen effects, vignettes or grain in the preview (no WebGL2): those clips show without them. Export applies them.",
+  screenPick: "Click the green or blue screen. Esc to cancel.",
+  screenPickNone: "That point has no strong colour. Click on the green or blue screen itself.",
   /** Notice when the preview's audio output cannot be set up; `{reason}` is the system's message. */
   audioUnavailable: (reason: string) => `Preview audio unavailable: ${reason}`,
   playhead: "Playhead",
@@ -124,7 +126,9 @@ const es: typeof en = {
   matte: "Aún no hay máscara del sujeto: lo que va detrás de la persona se ve delante",
   matteAlpha: "El sujeto de los clips con transparencia solo se ve al exportar: aquí lo que va detrás de la persona se ve delante",
   noAudio: "Sin salida de audio: se reproduce sin sonido",
-  gradeOff: "Esta computadora no puede mostrar la corrección de color, las viñetas ni el grano en la vista previa (no hay WebGL2): esos clips se ven sin ellos. La exportación sí los aplica.",
+  gradeOff: "Esta computadora no puede mostrar la corrección de color, la pantalla verde, las viñetas ni el grano en la vista previa (no hay WebGL2): esos clips se ven sin ellos. La exportación sí los aplica.",
+  screenPick: "Haz clic en la pantalla verde o azul. Esc para cancelar.",
+  screenPickNone: "Ese punto no tiene un color fuerte. Haz clic en la propia pantalla verde o azul.",
   audioUnavailable: (reason) => `Audio de la vista previa no disponible: ${reason}`,
   playhead: "Cursor de reproducción",
   duration: "Duración",

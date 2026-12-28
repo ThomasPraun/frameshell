@@ -43,6 +43,8 @@ import {
   isProgramSound,
   subjectOf,
   layerRect,
+  chromaKeyId,
+  chromaKeyOf,
   pictureCut,
   nestingOf,
   placementOf,
@@ -90,6 +92,7 @@ import {
 import { assSubtitles } from "./ass.js";
 import { truePeakCeiling } from "./true-peak.js";
 import { vignettedPicture } from "./vignette.js";
+import type { ChromaKeyFile } from "./chroma-key.js";
 import { grainedPicture } from "./grain.js";
 import { type CoverLayout, assCover } from "./cover.js";
 
@@ -164,6 +167,11 @@ export interface RenderInput {
    * directory (`gradeFile`), read by `lut3d`. A graded clip whose table is missing is drawn ungraded, with a warning.
    */
   grades?: ReadonlyMap<string, string>;
+  /**
+   * Table files of every chroma key the timeline's clips draw with, by `chromaKeyId` (ADR 0057): `.cube` files the caller
+   * writes into the work directory (`chromaKeyFiles`). A keyed clip whose tables are missing is drawn whole, with a warning.
+   */
+  chromaKeys?: ReadonlyMap<string, ChromaKeyFile>;
   /**
    * Subject matte of every moving-picture asset a subject layer plays (`isSubjectClip`, ADR 0032), by asset path. A
    * subject clip whose asset has none is left out, with a warning: the tracks behind its plate stay in front.
@@ -308,6 +316,8 @@ export interface FrameInput {
   mattes?: ReadonlyMap<string, MatteSource>;
   /** See {@link RenderInput.grades}. */
   grades?: ReadonlyMap<string, string>;
+  /** See {@link RenderInput.chromaKeys}. */
+  chromaKeys?: ReadonlyMap<string, ChromaKeyFile>;
   /** See {@link RenderInput.variant}. */
   variant?: FormatLayout;
   width: number;
@@ -439,6 +449,8 @@ interface Placed {
   windows?: [number, number][];
   /** A generated clip's glass on an upper track (ADR 0031): what is below it is blurred where it shows, then it is drawn. */
   glass?: Backdrop;
+  /** Table files of the clip's chroma key (ADR 0057): its picture is keyed before its grade, at the source's own size. */
+  chroma?: ChromaKeyFile;
   /** Table file of the clip's colour grade (ADR 0031): its picture goes through `lut3d` before anything else. */
   grade?: string;
   /** The clip's vignette (ADR 0043): after the grade, on the picture as it shows (its crop), before scale and shape. */
@@ -508,6 +520,7 @@ export function compileRender(input: RenderInput): RenderPlan {
     input.mattes,
     input.captions,
     input.grades,
+    input.chromaKeys,
   );
   const tiered = input.encode && preset.video.codec === "h264" ? input.encode : null;
   const gif = preset.container === "gif";
@@ -790,6 +803,7 @@ export function compileFrame(input: FrameInput): FramePlan {
     input.mattes,
     input.captions,
     input.grades,
+    input.chromaKeys,
   );
   const frame = frameAt(input.timeline.id, input.at, fps, layout.frames);
   const encoding = frameEncoding(input.format ?? "png", input.quality ?? DEFAULT_FRAME_QUALITY);
@@ -947,6 +961,7 @@ function layoutTimeline(
   mattes: ReadonlyMap<string, MatteSource> = new Map(),
   captions?: CaptionTokens,
   grades: ReadonlyMap<string, string> = new Map(),
+  chromaKeys: ReadonlyMap<string, ChromaKeyFile> = new Map(),
 ): Layout {
   // Flattened timelines have their mutes folded already; a compiler test may pass one that has not.
   const timeline = withTrackMutes(stored);
@@ -1030,6 +1045,9 @@ function layoutTimeline(
       const look = picture ? gradeChainOf(listed) : null;
       const grade = look ? grades.get(gradeChainKey(look)) : undefined;
       if (look && grade === undefined) warnings.push(`Clip ${clip.id} has a colour grade with no table; it was exported ungraded.`);
+      const keyed = picture ? chromaKeyOf(listed) : null;
+      const chroma = keyed ? chromaKeys.get(chromaKeyId(keyed)) : undefined;
+      if (keyed && !chroma) warnings.push(`Clip ${clip.id} has a chroma key with no table; it was exported with its screen.`);
       const vignette = picture ? vignetteOf(listed) : null;
       const grain = picture ? grainOf(listed) : null;
       const cover = formatCrop(variant, clip, { size: picture, generated: render !== undefined, alpha: picture?.alpha === true, base }, output);
@@ -1046,6 +1064,7 @@ function layoutTimeline(
         ...(edges ? { edges } : {}),
         ...(render ? { hold: true as const } : {}),
         ...(backdrop ? { glass: backdrop } : {}),
+        ...(chroma ? { chroma } : {}),
         ...(grade !== undefined ? { grade } : {}),
         ...(vignette ? { vignette } : {}),
         ...(grain ? { grain } : {}),
@@ -1176,7 +1195,8 @@ function layoutTimeline(
   /** Frames each side of the end of `placed` that a push or zoom moves it out over: then it is a layer, not concatenated. */
   const pushedOut = (placed: Placed) => (placed.shapeOut?.kind === "push" || placed.shapeOut?.kind === "zoom" ? (placed.trail ?? 0) : 0);
   // A base clip filling the frame is concatenated from where its dissolve ends; its dissolving head is a layer over the clip before.
-  const fills = (placed: Placed) => isIdentityPlacement(placed.placement) && !placed.cut && !hasPictureKeys(placed.clip);
+  // One with a chroma key is a layer over black instead: the concatenated base has no alpha.
+  const fills = (placed: Placed) => isIdentityPlacement(placed.placement) && !placed.cut && !placed.chroma && !hasPictureKeys(placed.clip);
   const baseLayers = baseLayer.flatMap((placed): Span[] => {
     const lead = placed.lead ?? 0;
     if (!fills(placed)) return wipeSplit(placed);
@@ -1398,7 +1418,7 @@ function videoGraph(layout: Layout, from: number, to: number, out: GraphTarget):
     const fill = placed.cover ? `scale=${width}:${height},setsar=1,format=${pixFmt}` : fit;
     const cut = placed.cover ? staticCrop(placed.cover, false) : null;
     const rect = placed.cover ? { left: 0, top: 0, width, height } : layerRect(placed.source.video, { width, height }, out.project, placed.placement);
-    const looked = lookedChain(placed, gradedChain(placed, start, end, fps, inputs), cut, { start, end, rect }, out, label, lines);
+    const looked = lookedChain(placed, gradedChain(placed, start, end, fps, inputs, lines, label), cut, { start, end, rect }, out, label, lines);
     lines.push(`${[looked, fill, ...timed].join(",")}[${label}]`);
     labels.push(label);
   }
@@ -1432,7 +1452,7 @@ function videoGraph(layout: Layout, from: number, to: number, out: GraphTarget):
     // Ramps, keyed scale, keyed opacity and a wipe read timeline seconds: the piece's timestamps move there and back.
     const zoomed = shape?.zoom ? zoomedLayer(placed, shape.zoom, start, end, from, rect, out) : null;
     const timed = motion?.scale !== undefined || zoomed !== null || opacityKeys || fades.length > 0 || shape?.mask !== undefined;
-    const picture = placed.matte ? mattedPiece(placed, placed.matte, start, end, fps, inputs, lines, n) : gradedChain(placed, start, end, fps, inputs);
+    const picture = placed.matte ? mattedPiece(placed, placed.matte, start, end, fps, inputs, lines, n) : gradedChain(placed, start, end, fps, inputs, lines, `o${n}`);
     const cut = move ? movingCrop(move.path, move.clock + start / fps, (end - start) / fps) : crop ? staticCrop(crop, placed.tile?.exact === true) : null;
     const head = [
       lookedChain(placed, picture, cut, { start, end, rect: upright }, out, `o${n}`, lines),
@@ -1522,15 +1542,15 @@ const MIXER_COEFFICIENTS = ["rr", "rg", "rb", "gr", "gg", "gb", "br", "bg", "bb"
 /**
  * {@link pieceChain} of a subject piece with `matte` as its alpha (ADR 0032): the matte read on the same frames (it
  * follows the proxy's grid, so frame n is source second n / fps like `pieceChain` picks), its luma scaled to the
- * source picture and merged in, multiplied with the source's own alpha when it has one. Pushes the chains of both
+ * source picture and merged in, multiplied with the picture's own alpha (the source's, a chroma key's) when it has one. Pushes the chains of both
  * inputs to `lines` and returns the start of the piece's chain.
  */
 function mattedPiece(placed: Placed, matte: ExportSource, start: number, end: number, fps: number, inputs: string[], lines: string[], n: number): string {
   const { width, height } = placed.source.video!;
-  const plate = gradedChain(placed, start, end, fps, inputs);
+  const plate = gradedChain(placed, start, end, fps, inputs, lines, `o${n}`);
   // `extractplanes` keeps the luma bytes as they are: the matte is full range, a gray conversion would rescale it.
   lines.push(`${pieceChain({ ...placed, source: matte }, start, end, fps, inputs)},extractplanes=y,scale=${width}:${height}[sm${n}]`);
-  if (!placed.source.video!.alpha) {
+  if (!placed.source.video!.alpha && !placed.chroma) {
     lines.push(`${plate}[sp${n}]`);
     return `[sp${n}][sm${n}]alphamerge`;
   }
@@ -1831,13 +1851,30 @@ interface LookedPiece {
 }
 
 /**
- * {@link pieceChain}, then the clip's colour grade (ADR 0031) at the source's own size, before crop, scale, alpha and
- * shape, as the preview grades the decoded picture before it places it. `lut3d` on 8-bit RGBA: the preview's shader
- * samples the same table the same way (`applyGradeTable`). The conversion to RGB is ffmpeg's automatic one.
+ * {@link pieceChain}, then the clip's chroma key (ADR 0057) and its colour grade (ADR 0031) at the source's own size,
+ * before crop, scale, alpha and shape, as the preview keys and grades the decoded picture before it places it. `lut3d`
+ * on 8-bit RGBA: the preview's shader samples the same tables the same way (`applyGradeTable`). The conversion to RGB
+ * is ffmpeg's automatic one. A key's branches go to `lines`, named after `label`.
  */
-function gradedChain(placed: Placed, start: number, end: number, fps: number, inputs: string[]): string {
-  const chain = pieceChain(placed, start, end, fps, inputs);
+function gradedChain(placed: Placed, start: number, end: number, fps: number, inputs: string[], lines: string[], label: string): string {
+  let chain = pieceChain(placed, start, end, fps, inputs);
+  if (placed.chroma) chain = keyedPicture(chain, placed.chroma, placed.source.video!.alpha === true, label, lines);
   return placed.grade === undefined ? chain : `${chain},format=rgba,lut3d=file=${placed.grade}:interp=trilinear`;
+}
+
+/**
+ * `picture` through the two tables of a chroma key: one gives the colour left, the other its alpha as a grey, which is
+ * merged in, multiplied with the picture's own alpha when it has one (`alpha`).
+ */
+function keyedPicture(picture: string, key: ChromaKeyFile, alpha: boolean, label: string, lines: string[]): string {
+  const name = (part: string) => `${label}k${part}`;
+  lines.push(
+    `${picture},format=rgba,split=${alpha ? 3 : 2}[${name("c")}][${name("m")}]${alpha ? `[${name("s")}]` : ""}`,
+    `[${name("c")}]lut3d=file=${key.color}:interp=trilinear[${name("d")}]`,
+    `[${name("m")}]lut3d=file=${key.alpha}:interp=trilinear,extractplanes=g[${name("a")}]`,
+  );
+  if (alpha) lines.push(`[${name("s")}]alphaextract[${name("t")}]`, `[${name("a")}][${name("t")}]blend=all_mode=multiply[${name("b")}]`);
+  return `[${name("d")}][${name(alpha ? "b" : "a")}]alphamerge`;
 }
 
 /** {@link pieceChain} reading only the source: frames past the source's end repeat its last one. */

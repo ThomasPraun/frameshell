@@ -84,6 +84,7 @@ export {
   AudioEffectSchema,
   BackdropSchema,
   GradeSchema,
+  ChromaKeySchema,
   VignetteSchema,
   GrainSchema,
   MARKER_COLORS,
@@ -140,6 +141,7 @@ export {
   type AudioEffect,
   type Backdrop,
   type Grade,
+  type ChromaKey,
   type Vignette,
   type Grain,
   type CaptionPhrase,
@@ -346,6 +348,21 @@ export {
   normalizeGrade,
   parseCube,
 } from "./grade.js";
+export {
+  type ChromaKeyFields,
+  type ChromaKeyTables,
+  type ResolvedChromaKey,
+  CHROMA_KEY_LIMITS,
+  CHROMA_KEY_TABLE_SIZE,
+  MIN_KEY_CHROMA,
+  chromaKeyId,
+  chromaKeyOf,
+  chromaKeyTables,
+  chromaKeyer,
+  hexRgb,
+  isKeyColor,
+  keyChroma,
+} from "./chroma-key.js";
 export { GRADE_LOOKS, type BuiltInLook, findLook, lookGrade, lookNames, lookOf } from "./grade-looks.js";
 export {
   type FrameSize,

@@ -2124,6 +2124,25 @@ function registerIpc(): void {
       return still.clip;
     }),
   );
+  ipcMain.handle(Channel.timelineDetectScreen, (event, timeline: string, clip: string, at?: number, point?: { x: number; y: number }) =>
+    outcome(async () => {
+      const { project } = await requireProject(stateOf(event.sender));
+      try {
+        const screen = await daemon.request("chroma.detect", {
+          cwd: project.dir,
+          timeline: String(timeline),
+          clip: String(clip),
+          ...(at === undefined ? {} : { at: Number(at) }),
+          ...(point ? { x: Number(point.x), y: Number(point.y) } : {}),
+        });
+        return screen.color;
+      } catch (error) {
+        const reason = error instanceof RpcError ? (error.data as { reason?: unknown } | undefined)?.reason : undefined;
+        if (reason === "no-screen" || reason === "grey" || reason === "outside-picture") return null;
+        throw error;
+      }
+    }),
+  );
   ipcMain.handle(Channel.timelineReverse, (event, timeline: string, clip: string) =>
     outcome(async () => {
       const { project } = await requireProject(stateOf(event.sender));

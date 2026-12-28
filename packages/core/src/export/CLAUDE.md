@@ -7,7 +7,7 @@
 | True-peak limiter (ceiling per codec + bitrate as data), loudness re-measure loop `settleTrim` | `true-peak.ts`; `limitedAnalysis`/`muxStep` trim in `compiler.ts` |
 | Cover image + finished frame 0 (`cover` method, `render` option `cover`: one big word over a frame, hook word found in transcripts, thumbnail check, frame 0 = own 1-frame segment; black frame 0 warning) | `cover.ts` (pure), `font-metrics.ts` (TTF widths of bundled face), `compileRender`/`compileFrame` `cover` in `compiler.ts`, `ExportService.cover` in `service.ts`; CLI `frameshell cover`, `render --cover-frame` |
 | Captions burn (ASS, bundled font) | `ass.ts`, `fonts.ts`, `font-metrics.ts`; evaluator: root Shared truths |
-| Export twins of schema evaluators (root Shared truths) | transitions `animation.ts` (ffmpeg twins), compiler `pieceShape`/`reach`; grade `grade.ts`, `gradedChain`, `gradeFiles` (`lut3d` into work dir); finish `letterboxChain`, `lookedChain`, `vignette.ts`, `grain.ts`; effects `audioGraph`, `backdropUnder`; matte `mattedPiece`; formats `#resolved` + `outputSize` in `service.ts`, `layoutTimeline` in `compiler.ts` |
+| Export twins of schema evaluators (root Shared truths) | transitions `animation.ts` (ffmpeg twins), compiler `pieceShape`/`reach`; chroma key `chroma-key.ts` (`chromaKeyFiles`), `keyedPicture`; grade `grade.ts`, `gradedChain`, `gradeFiles` (`lut3d` into work dir); finish `letterboxChain`, `lookedChain`, `vignette.ts`, `grain.ts`; effects `audioGraph`, `backdropUnder`; matte `mattedPiece`; formats `#resolved` + `outputSize` in `service.ts`, `layoutTimeline` in `compiler.ts` |
 | Generated clips in export | `confirmFinals` in `service.ts`; `generatedFrameAt` in `compiler.ts` = the frame capture reads; batch `ExportService.planRender` |
 
 ## Rules
@@ -15,6 +15,7 @@
 - Letterbox: bars over finished picture, under captions, primary format only via `formatTimeline`. Vignette: after grade, on the crop that shows.
 - Grain: seeded `noise` plate, phase = timeline frame mod 64, `concat` of 64-frame copies (never `loop`), `grainmerge`.
 - Matte: export `alphamerge`.
+- Chroma key: before grade, `alphamerge`, times source alpha and matte. Keyed base clip never `fills`: laid over black.
 
 ## Hand-off exports (OTIO ADR 0045, Premiere XML ADR 0047)
 

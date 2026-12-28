@@ -89,6 +89,7 @@ const api: FrameshellApi = {
     addMedia: (timeline, assets, target, ranges) => invokeOutcome(Channel.timelineAddMedia, timeline, assets, target, ranges),
     addTitle: (timeline, kind, at, texts) => invokeOutcome(Channel.timelineAddTitle, timeline, kind, at, texts),
     freeze: (timeline, clip, at) => invokeOutcome(Channel.timelineFreeze, timeline, clip, at),
+    detectScreen: (timeline, clip, at, point) => invokeOutcome(Channel.timelineDetectScreen, timeline, clip, at, point),
     reverse: (timeline, clip) => invokeOutcome(Channel.timelineReverse, timeline, clip),
     cutOut: (timeline, clip, mask) => invokeOutcome(Channel.timelineCutOut, timeline, clip, mask),
     exportImage: (timeline) => invokeOutcome(Channel.timelineExportImage, timeline),

@@ -9,7 +9,7 @@ import type { ToolAnnotations } from "@modelcontextprotocol/server";
 export const READ_ONLY: ReadonlySet<MethodName> = new Set<MethodName>([
   "status", "doctor", "plugin.list", "plugin.catalog", "export.presets", "format.list", "review", "analyze", "analyze.diff",
   "inspect.point", "asset.list", "credits.check", "brand.show", "job.list", "clip.renders", "clip.verify", "clip.textFit",
-  "grade.analyze", "grade.looks", "transcribe.verify", "model.list", "script.outline", "script.check", "audio.inspect",
+  "chroma.detect", "grade.analyze", "grade.looks", "transcribe.verify", "model.list", "script.outline", "script.check", "audio.inspect",
   "shoot.status", "timeline.show", "track.list", "beats.show", "multicam.turns", "marker.list", "tempo.show", "history",
   "history.diff", "history.sound", "proposal.status", "proposal.wait", "proposal.diff", "style.show", "style.list",
   "people.list", "people.ranges", "people.tune", "ui.state", "generation.models", "generation.list",

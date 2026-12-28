@@ -11,6 +11,7 @@ import {
 } from "@frameshell/schema";
 import { type PictureCut, pictureCut } from "@frameshell/schema/composite";
 import { audioEffectsOf, normalizeAudioEffects, type NormalizedAudioEffect } from "@frameshell/schema/effects";
+import { type ResolvedChromaKey, chromaKeyOf } from "@frameshell/schema/chroma-key";
 import { type NormalizedGrade, normalizeGrade } from "@frameshell/schema/grade";
 import type { TransitionContext } from "@frameshell/schema/transitions";
 import { type ShownGrain, type ShownVignette, shownGrain, shownVignette } from "../finish/model.js";
@@ -114,6 +115,8 @@ export interface ClipBox {
   backdrop: Backdrop | null;
   /** Stored `grade` of a media, generated or nested timeline clip (ADR 0031) with every number filled; null without one and for shots. */
   grade: NormalizedGrade | null;
+  /** Stored `chromaKey` of a media clip (ADR 0057) with every number filled; null without one and for every other clip. */
+  chromaKey: ResolvedChromaKey | null;
   /** Stored `vignette` of a media or generated clip (ADR 0043) with every number filled; null without one, for shots and nested timeline clips. */
   vignette: ShownVignette | null;
   /** Stored `grain` of a media or generated clip (ADR 0043) with every number filled, `seed` null while it follows the clip id; null without one, for shots and nested timeline clips. */
@@ -428,6 +431,7 @@ function clipBox(clip: ClipView, nextStart: number | undefined, problem: string 
     elements: elementsOf(fields["elements"]),
     backdrop: kind === "generated" && typeof fields["backdrop"] === "object" && fields["backdrop"] !== null ? (fields["backdrop"] as Backdrop) : null,
     grade: kind !== "shot" && typeof fields["grade"] === "object" && fields["grade"] !== null ? normalizeGrade(fields["grade"] as Grade) : null,
+    chromaKey: kind === "media" ? chromaKeyOf({ type: "media", chromaKey: fields["chromaKey"] }) : null,
     vignette: kind === "media" || kind === "generated" ? shownVignette(fields["vignette"]) : null,
     grain: kind === "media" || kind === "generated" ? shownGrain(fields["grain"]) : null,
     formats: typeof fields["formats"] === "object" && fields["formats"] !== null ? Object.keys(fields["formats"]).sort() : [],

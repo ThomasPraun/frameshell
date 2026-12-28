@@ -28,6 +28,7 @@ import { fitOf } from "../layers/model.js";
 import { isImagePath } from "../../../shared/image-files.js";
 import { GeneratedControl } from "./GeneratedControl.js";
 import { SELECTION_TIMELINE, useSelection } from "../selection.js";
+import { ChromaKeyControl } from "./ChromaKeyControl.js";
 import { ColourControl } from "./ColourControl.js";
 import { FinishControl } from "./FinishControl.js";
 import { VoiceControl } from "./VoiceControl.js";
@@ -320,6 +321,9 @@ export function ClipInspector({ format = null, fillOf = null }: { format?: strin
         </div>
       )}
       {clip.kind !== "shot" && placed && <ColourControl clip={clip.id} asset={clip.asset} grade={clip.grade} onSend={send} />}
+      {clip.kind === "media" && placed && !clip.id.includes("/") && (
+        <ChromaKeyControl key={clip.id} clip={clip.id} chromaKey={clip.chromaKey} at={playhead >= clip.start && playhead <= clip.end ? playhead : null} inFormat={format !== null} onSend={send} onError={setError} />
+      )}
       {(clip.kind === "media" || clip.kind === "generated") && placed && !image && (
         <FinishControl clip={clip.id} vignette={clip.vignette} grain={clip.grain} inFormat={format !== null} onSend={send} />
       )}

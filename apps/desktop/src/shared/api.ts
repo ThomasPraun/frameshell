@@ -532,6 +532,12 @@ export interface FrameshellApi {
     cutOut(timeline: string, clip: string, mask: string): Promise<string>;
     /** Hold the frame of `clip` at timeline second `at` still for 2 s (`clip.freeze`), as one undoable step. Resolves with the still's clip id. */
     freeze(timeline: string, clip: string, at: number): Promise<string>;
+    /**
+     * The colour of the green or blue screen behind the person in `clip` (`chroma.detect`, ADR 0057), `#rrggbb`: read off
+     * the picture's edges, or at `point` (fractions of the primary format's frame) of the frame at second `at`. Null when
+     * there is no screen to read there. Changes nothing.
+     */
+    detectScreen(timeline: string, clip: string, at?: number, point?: { x: number; y: number }): Promise<string | null>;
     /** Play `clip` backwards (`clip.reverse`), as one undoable step. Takes about as long as exporting it; other edits go on meanwhile. */
     reverse(timeline: string, clip: string): Promise<void>;
     /**
@@ -1310,6 +1316,7 @@ export const Channel = {
   timelineAddTitle: "timeline:add-title",
   timelineCutOut: "timeline:cut-out",
   timelineFreeze: "timeline:freeze",
+  timelineDetectScreen: "timeline:detect-screen",
   timelineReverse: "timeline:reverse",
   timelineExportImage: "timeline:export-image",
   timelineExportHandoff: "timeline:export-handoff",

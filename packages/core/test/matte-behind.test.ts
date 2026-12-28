@@ -134,6 +134,36 @@ describe("tracks behind a subject (ADR 0032)", () => {
   );
 
   it(
+    "a plate with a chroma key (ADR 0057): its screen is gone from the plate and from the subject over the word",
+    async () => {
+      const fresh = tempDir();
+      await conn.request("project.init", { dir: fresh });
+      // Bright box = the stand-in's subject, on a dark green screen.
+      const graph = "color=c=0x006020:s=320x180:r=30:d=1,format=gbrp,drawbox=x=120:y=60:w=80:h=120:c=white:t=fill,scale=out_color_matrix=bt709:out_range=tv";
+      const tagged = ["-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709"];
+      await run(ffmpeg, ["-v", "error", "-f", "lavfi", "-i", graph, "-c:v", "libx264", "-crf", "12", "-pix_fmt", "yuv420p", ...tagged, "-y", join(footage, "screen.mp4")]);
+      await conn.request("asset.import", { cwd: fresh, files: ["screen.mp4", "word.png"].map((name) => join(footage, name)) });
+      const plate = (await conn.request("track.add", { cwd: fresh, kind: "video" })).changes.added[0]!;
+      const word = (await conn.request("track.add", { cwd: fresh, kind: "video" })).changes.added[0]!;
+      const clip = (await conn.request("clip.add", { cwd: fresh, track: plate, asset: "assets/screen.mp4", start: 0 })).changes.added[0]!;
+      const card = (await conn.request("clip.add", { cwd: fresh, track: word, asset: "assets/word.png", start: 0, duration: 1 })).changes.added[0]!;
+      await conn.request("clip.set", { cwd: fresh, clip, chromaKey: { color: "#006020" } });
+      // The word covers the right half only: the left half shows what is behind the keyed plate, black.
+      await conn.request("clip.set", { cwd: fresh, clip: card, transform: { x: 160 * 6 } });
+      await conn.request("track.set", { cwd: fresh, track: word, behind: plate });
+      await conn.request("matte.prepare", { cwd: fresh, asset: "assets/screen.mp4" });
+      const out = join(tempDir(), "keyed.png");
+      await conn.request("frame", { cwd: fresh, at: 0.5, out });
+      const frame = await picture(out);
+      expect(white(frame.at(150, 120))).toBe(true);
+      expect(white(frame.at(190, 120))).toBe(true);
+      expect(red(frame.at(280, 90))).toBe(true);
+      expect(Math.max(...frame.at(40, 90))).toBeLessThan(6);
+    },
+    MEDIA_TIMEOUT,
+  );
+
+  it(
     "a plate above 1080p: the preview's matte is proxy size, export makes and draws through a full-size one",
     async () => {
       const fresh = tempDir();
