@@ -5,6 +5,7 @@ import {
   BackdropSchema,
   GradeSchema,
   VignetteSchema,
+  ChromaKeySchema,
   GrainSchema,
   DirectorRulesSchema,
   DuckSettingsSchema,
@@ -456,6 +457,15 @@ export const operationArgs = {
           "`.cube`) at `lutMix`. A generated clip's render is graded before its alpha; a nested timeline clip's grade applies to every " +
           "picture inside it, after their own grades. Shots are skipped with a warning.",
       ),
+    chromaKey: ChromaKeySchema.partial()
+      .nullable()
+      .optional()
+      .describe(
+        "Media clips on video tracks (ADR 0057): green or blue screen, merged field by field into the clip's (`color` needed once: read it " +
+          "with `chroma.detect`); `null` clears it. The screen turns transparent, so put the background on a track below. Raise `tolerance` " +
+          "(default 0.6) when patches of the screen stay, lower it when the person gets holes; `softness` (0.25) widens the edge, `spill` " +
+          "(1) takes the screen's tint off what stays. Shots are skipped with a warning.",
+      ),
     motionBlur: MotionBlurSchema.nullable()
       .optional()
       .describe(
@@ -491,7 +501,7 @@ export const operationArgs = {
     scriptRef: z.string().min(1).nullable().optional().describe("Script scene (`scripts/script.md#intro`) or whole script (`scripts/script.md`); null clears it."),
     format: formatArg(
       "video tracks only, `transform`, `props`, `elements` and `hidden` set the clip in that format; timing and sound " +
-        "(`speed`, `gain`, `muted`, `audioFadeInMs`, `audioFadeOutMs`, `audioEffects`) and `backdrop`, `grade`, `motionBlur`, `vignette`, `grain`, `scriptRef` are shared by every format and refused with it.",
+        "(`speed`, `gain`, `muted`, `audioFadeInMs`, `audioFadeOutMs`, `audioEffects`) and `backdrop`, `chromaKey`, `grade`, `motionBlur`, `vignette`, `grain`, `scriptRef` are shared by every format and refused with it.",
     ),
     hidden: z
       .boolean()

@@ -59,7 +59,7 @@ import { uiMethods } from "./methods/ui.js";
  * Wire protocol version. Client and daemon must match exactly; bump on any
  * breaking change to a method, param, result or error code.
  */
-export const PROTOCOL_VERSION = 201;
+export const PROTOCOL_VERSION = 202;
 
 export {
   type MethodSpec,
@@ -521,6 +521,10 @@ export type ClipVerifyResult = MethodResult<"clip.verify">;
 export type ClipTextFitParams = MethodParams<"clip.textFit">;
 /** Result of `clip.textFit`. */
 export type ClipTextFitResult = MethodResult<"clip.textFit">;
+/** `chroma.detect` params. */
+export type ChromaDetectParams = MethodParams<"chroma.detect">;
+/** Result of `chroma.detect`. */
+export type ChromaDetectResult = MethodResult<"chroma.detect">;
 /** `grade.analyze` params. */
 export type GradeAnalyzeParams = MethodParams<"grade.analyze">;
 /** Result of `grade.analyze`. */

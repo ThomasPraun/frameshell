@@ -7,6 +7,7 @@ import type {
   CleanupResult,
   ConfigOperation,
   DaemonConnection,
+  ChromaDetectResult,
   GradeAnalyzeResult,
   ClipCompareResult,
   GradeCompareResult,
@@ -125,6 +126,11 @@ mutations print the new revision):
                                --props tries props over the clip's own for the check only (another language:
                                --props '{"cta":"Pruébalo hoy"}'); nothing is written or rendered. Exit 1 when
                                something does not fit. Words drawn on a canvas or in SVG are not measured
+  chroma detect <clip> [--at s] [--point x,y]
+                               Read the colour of a green or blue screen off a media clip's source picture: along the
+                               picture's edges, or at --point (fractions of the frame, e.g. 0.1,0.2). --at (timeline
+                               seconds) picks the frame, default the clip's middle. Prints the colour and the clip set
+                               command that keys it. Changes nothing
   grade analyze <clip> [--at s | --from s --to s] [--samples n]
                                Measure the clip's source picture (before its own grade) with ffmpeg signalstats and
                                suggest a bounded correction: exposure, white balance, contrast, saturation, in the
@@ -169,6 +175,8 @@ mutations print the new revision):
            [--voice | --voice-preset name | --audio-effects json | --clear-audio-effects]
            [--script-ref ref | --clear-script-ref]
            [--glass] [--backdrop-blur px] [--backdrop-saturate x] [--backdrop-dim 0-1] [--clear-backdrop]
+           [--chroma-key #rrggbb | auto] [--chroma-tolerance 0-0.95] [--chroma-softness 0-1] [--chroma-spill 0-1]
+           [--clear-chroma-key]
            [--grade-exposure stops] [--grade-temperature -1..1] [--grade-tint -1..1] [--grade-contrast x]
            [--grade-look name] [--grade-saturation x] [--grade-lut file.cube | none] [--grade-lut-mix 0-1] [--clear-grade]
            [--motion-blur] [--motion-blur-shutter deg] [--motion-blur-samples n] [--motion-blur-blend linear|srgb]
@@ -194,6 +202,11 @@ mutations print the new revision):
                                glass; by default blur 46 px, saturate 1.45, dim 0.55): what is below the clip is
                                blurred, saturated and dimmed where the clip shows. Glass is a style choice, never a
                                default. --backdrop-* set one number each, over --glass (blur = Gaussian sigma in project px)
+                               --chroma-key makes a green or blue screen transparent (ADR 0057): the screen's colour as
+                               filmed, or auto to read it off the clip (chroma detect). Put the background on a track
+                               below. --chroma-tolerance (default 0.6) higher clears shadows and creases, lower gives
+                               back holes in the person; --chroma-softness (0.25) widens the edge; --chroma-spill (1)
+                               takes the screen's tint off what stays. Media clips only; --clear-chroma-key removes it
                                --grade-* colour-grade a media, generated or nested timeline clip on a video track, one
                                number each, merged into its grade: exposure in stops, white balance (temperature -1 cool
                                to 1 warm, tint -1 green to 1 magenta), contrast and saturation factors (1 = unchanged),
@@ -474,7 +487,7 @@ the app detects in its terminal (agent:<label>:<session>); FRAMESHELL_AGENT=<lab
 `;
 
 /** Timeline command words handled here. */
-export const TIMELINE_COMMANDS = new Set(["timeline", "track", "captions", "clip", "grade", "multicam", "shot", "direct", "duck", "cut", "cleanup", "music", "transition", "marker", "tempo", "letterbox", "tx", "history", "revert", "image"]);
+export const TIMELINE_COMMANDS = new Set(["timeline", "track", "captions", "clip", "chroma", "grade", "multicam", "shot", "direct", "duck", "cut", "cleanup", "music", "transition", "marker", "tempo", "letterbox", "tx", "history", "revert", "image"]);
 
 /** Flags these commands read; declared once for `parseArgs`. */
 export const TIMELINE_OPTIONS = {
@@ -531,6 +544,12 @@ export const TIMELINE_OPTIONS = {
   "backdrop-saturate": { type: "string" },
   "backdrop-dim": { type: "string" },
   "clear-backdrop": { type: "boolean" },
+  "chroma-key": { type: "string" },
+  "chroma-tolerance": { type: "string" },
+  "chroma-softness": { type: "string" },
+  "chroma-spill": { type: "string" },
+  "clear-chroma-key": { type: "boolean" },
+  point: { type: "string" },
   "grade-exposure": { type: "string" },
   "grade-temperature": { type: "string" },
   "grade-tint": { type: "string" },
@@ -665,6 +684,8 @@ export interface TimelineInvocation {
   voiceFromStyle?: boolean;
   /** `clip set --glass`: `backdrop` is filled from the project's style (`glass`) before the request; other `--backdrop-*` win. */
   glassFromStyle?: boolean;
+  /** `clip set --chroma-key auto`: the screen's colour is read off the clip with `chroma.detect` before the request. */
+  screenFromClip?: boolean;
 }
 
 /** Bad arguments; the message says which and how to fix. Exit code 2. */
@@ -693,6 +714,7 @@ const ALLOWED: Record<string, string[]> = {
   "clip reverse": [],
   "clip verify": ["probes", "tolerance"],
   "clip text-fit": ["props", "at"],
+  "chroma detect": ["at", "point"],
   "grade analyze": ["at", "from", "to", "samples"],
   "grade looks": [],
   "grade compare": ["look", "at", "out", "tile-width", "format"],
@@ -728,6 +750,11 @@ const ALLOWED: Record<string, string[]> = {
     "backdrop-saturate",
     "backdrop-dim",
     "clear-backdrop",
+    "chroma-key",
+    "chroma-tolerance",
+    "chroma-softness",
+    "chroma-spill",
+    "clear-chroma-key",
     "grade-exposure",
     "grade-temperature",
     "grade-tint",
@@ -827,6 +854,7 @@ const ARITY: Record<string, [number, number]> = {
   "clip reverse": [1, 1],
   "clip verify": [1, 1],
   "clip text-fit": [1, 1],
+  "chroma detect": [1, 1],
   "grade analyze": [1, 1],
   "grade looks": [0, 0],
   "grade compare": [1, 1],
@@ -1319,6 +1347,16 @@ export function parseTimelineCommand(positionals: string[], values: Values): Tim
           : backdropFlags.length > 0
             ? { blur: num("backdrop-blur"), saturate: num("backdrop-saturate"), dim: num("backdrop-dim") }
             : undefined;
+      const chromaFlags = (["chroma-key", "chroma-tolerance", "chroma-softness", "chroma-spill"] as const).filter((flag) => str(flag) !== undefined);
+      if (values["clear-chroma-key"] === true && chromaFlags.length > 0) throw new UsageError("Pass --clear-chroma-key alone, without --chroma-*.");
+      const screen = str("chroma-key");
+      if (screen !== undefined && screen !== "auto" && !/^#[0-9a-f]{6}$/i.test(screen)) throw new UsageError(`--chroma-key: expected #rrggbb or auto, got "${screen}".`);
+      const chromaKey =
+        values["clear-chroma-key"] === true
+          ? null
+          : chromaFlags.length > 0
+            ? { color: screen === "auto" ? undefined : screen, tolerance: num("chroma-tolerance"), softness: num("chroma-softness"), spill: num("chroma-spill") }
+            : undefined;
       const gradeFlags = (["grade-look", "grade-exposure", "grade-temperature", "grade-tint", "grade-contrast", "grade-saturation", "grade-lut", "grade-lut-mix"] as const).filter(
         (flag) => str(flag) !== undefined,
       );
@@ -1378,6 +1416,7 @@ export function parseTimelineCommand(positionals: string[], values: Values): Tim
         audioEffects:
           values["voice"] === true ? undefined : preset ?? (values["clear-audio-effects"] === true ? null : jsonList("audio-effects")),
         backdrop,
+        chromaKey,
         grade,
         motionBlur,
         vignette,
@@ -1558,6 +1597,16 @@ export function parseTimelineCommand(positionals: string[], values: Values): Tim
       });
       if (at !== undefined && (at.length < 1 || at.length > 12)) throw new UsageError(`--at: 1 to 12 times, got ${at.length}.`);
       Object.assign(params, { clip: args[0], props: json("props"), at });
+      break;
+    }
+    case "chroma detect": {
+      method = "chroma.detect";
+      const point = str("point");
+      const [x, y, ...rest] = point === undefined ? [] : point.split(",").map((part) => (part.trim() === "" ? Number.NaN : Number(part)));
+      if (point !== undefined && (rest.length > 0 || ![x, y].every((value) => value !== undefined && value >= 0 && value <= 1))) {
+        throw new UsageError(`--point: expected x,y as fractions of the frame from 0 to 1, e.g. 0.1,0.2; got "${point}".`);
+      }
+      Object.assign(params, { clip: args[0], at: num("at"), x, y });
       break;
     }
     case "grade analyze": {
@@ -1747,11 +1796,13 @@ export function parseTimelineCommand(positionals: string[], values: Values): Tim
   if (params["transform"]) params["transform"] = clean(params["transform"] as Record<string, unknown>);
   if (params["style"]) params["style"] = clean(params["style"] as Record<string, unknown>);
   if (params["backdrop"]) params["backdrop"] = clean(params["backdrop"] as Record<string, unknown>);
+  if (params["chromaKey"]) params["chromaKey"] = clean(params["chromaKey"] as Record<string, unknown>);
   if (params["grade"]) params["grade"] = clean(params["grade"] as Record<string, unknown>);
   if (params["motionBlur"]) params["motionBlur"] = clean(params["motionBlur"] as Record<string, unknown>);
   if (params["vignette"]) params["vignette"] = clean(params["vignette"] as Record<string, unknown>);
   if (params["grain"]) params["grain"] = clean(params["grain"] as Record<string, unknown>);
   const voiceFromStyle = method === "clip.set" && values["voice"] === true;
+  const screenFromClip = method === "clip.set" && values["chroma-key"] === "auto";
   const glassFromStyle = method === "clip.set" && values["glass"] === true;
   return {
     kind: "timeline",
@@ -1760,6 +1811,7 @@ export function parseTimelineCommand(positionals: string[], values: Values): Tim
     withCwd: true,
     ...(voiceFromStyle ? { voiceFromStyle } : {}),
     ...(glassFromStyle ? { glassFromStyle } : {}),
+    ...(screenFromClip ? { screenFromClip } : {}),
   };
 }
 
@@ -1778,6 +1830,10 @@ export async function executeTimeline(
     const resolved = style ?? resolveStyle(null);
     if (inv.voiceFromStyle) params["audioEffects"] = voiceChainOf(resolved.sound.voice);
     if (inv.glassFromStyle) params["backdrop"] = { ...glassOf(resolved.glass), ...(params["backdrop"] as object | undefined) };
+  }
+  if (inv.screenFromClip) {
+    const { color } = await conn.request("chroma.detect", { cwd, timeline: params["timeline"], clip: params["clip"] } as never);
+    params["chromaKey"] = { ...(params["chromaKey"] as object), color };
   }
   // Params are validated by the daemon against the method registry.
   const result = (await conn.request(inv.method, params as never, onProgress ? { onProgress } : {})) as unknown;
@@ -1832,6 +1888,7 @@ export async function executeTimeline(
   if (inv.method === "clip.zoom") return formatClipZoom(result as ClipZoomResult);
   if (inv.method === "clip.verify") return formatClipVerify(result as ClipVerifyResult);
   if (inv.method === "clip.textFit") return formatClipTextFit(result as ClipTextFitResult);
+  if (inv.method === "chroma.detect") return formatChromaDetect(result as ChromaDetectResult);
   if (inv.method === "grade.analyze") return formatGradeAnalyze(result as GradeAnalyzeResult);
   if (inv.method === "grade.looks") return formatGradeLooks(result as GradeLooksResult);
   if (inv.method === "grade.compare") return formatGradeCompare(result as GradeCompareResult);
@@ -1910,6 +1967,12 @@ export function formatGradeAnalyze(result: GradeAnalyzeResult): string {
   if (result.flags !== "") lines.push(`Apply: frameshell clip set ${result.clip} ${result.flags}`);
   for (const warning of result.warnings) lines.push(`warning: ${warning}`);
   return `${lines.join("\n")}\n`;
+}
+
+/** `chroma detect` for people: the colour, where it was read, and the command that keys it. */
+function formatChromaDetect(result: ChromaDetectResult): string {
+  const where = result.share === null ? "at the point" : `on ${Math.round(result.share * 100)}% of the edges`;
+  return `${result.color}  ${where} of ${result.asset}, ${result.at} s\nKey it: frameshell clip set ${result.clip} --chroma-key "${result.color}"\n`;
 }
 
 /** `grade looks` for people: each built-in look with what it does and its numbers as `clip set` flags. */

@@ -12,7 +12,8 @@ import { elementMode, useElementMode } from "../preview/element-mode.js";
 import { liveTarget } from "../preview/live.js";
 import { SAFE_ZONE_KEY, type SafeZoneChoice, addableFormats, formatName, framePlatform, readSafeZoneChoice, safeRect } from "../preview/safe-zone.js";
 import { PreviewPlayer } from "../preview/player.js";
-import { type PlaceholderReason, type PlaceholderSpan, type Program, letterboxOverlay, placeholdersAt, programAt } from "../preview/program.js";
+import { type PlaceholderReason, type PlaceholderSpan, type Program, letterboxOverlay, placeholdersAt, programAt, withoutChromaKey } from "../preview/program.js";
+import { screenPicking, useScreenPick } from "../preview/screen-pick.js";
 import { dragPlacement, dragRotation, frameBox as placedBox, layerAt, layerBox, layersAt, placementEdit, turnOrigin } from "../preview/transform-edit.js";
 import { transport, useTransport } from "../preview/transport.js";
 import { useProgram, useProjectFormats, useProjectKind, useResolution } from "../preview/useProgram.js";
@@ -33,6 +34,7 @@ import { PanelHeader } from "./PanelHeader.js";
 import { RenderSlates } from "./RenderSlates.js";
 import { GroupInspector } from "./ShotInspector.js";
 import { SubtitleInspector } from "./SubtitleInspector.js";
+import { ScreenPickLayer } from "./ScreenPickLayer.js";
 import { sendClipEdit } from "./clip-edits.js";
 import { elementOf, isTag, listenEverywhere, windowOf } from "../windows.js";
 import { rich, t } from "../i18n.js";
@@ -123,6 +125,7 @@ export function PreviewPanel({
   const { view } = useTimelineView(SELECTION_TIMELINE);
   const [liveClip, setLiveClip] = useState<LiveShown | null>(null);
   const mode = useElementMode();
+  const screenPick = useScreenPick();
   const shownFrame = variant ? shown : resolution;
   // Safe zones (#750): off until the viewer turns them on; the platform follows the frame unless they picked one.
   const [safeZone, setSafeZoneState] = useState<SafeZoneChoice>(() => {
@@ -178,9 +181,10 @@ export function PreviewPanel({
 
   useLayoutEffect(() => {
     if (!program) return;
-    player.current?.setProgram(program);
+    // The person points at the screen itself, so the clip being picked on shows as filmed.
+    player.current?.setProgram(screenPick ? withoutChromaKey(program, screenPick) : program);
     transport.setProgram(program.frames, program.fps);
-  }, [program]);
+  }, [program, screenPick]);
 
   useEffect(() => {
     if (!still) return;
@@ -215,6 +219,7 @@ export function PreviewPanel({
       // Playback keys mean nothing in an image project; the picture is frame 0.
       const timed = !stillRef.current;
       if (event.key === "Escape" && here && doc?.fullscreenElement) leaveFullScreen(doc);
+      else if (event.key === "Escape" && screenPicking.get()) screenPicking.stop();
       else if (event.key === "Escape" && elementMode.get().clip) elementMode.leave();
       else if ((event.key === "f" || event.key === "F") && !event.shiftKey && here) toggleFullScreen(panel);
       else if (!timed && [" ", "ArrowLeft", "ArrowRight", "Home", "End", "j", "k", "l"].includes(event.key)) return;
@@ -246,6 +251,12 @@ export function PreviewPanel({
     if (mode.clip && (playing || variant || pickTool || !editing)) elementMode.leave();
   }, [mode.clip, playing, variant, pickTool, editing]);
   useEffect(() => () => elementMode.leave(), [project.mediaUrl]);
+  // Picking a screen's colour belongs to the selected clip, on a paused frame of the project frame.
+  const pickable = screenPick !== null && selectedClips.length === 1 && selectedClips[0] === screenPick;
+  useEffect(() => {
+    if (screenPick && (playing || variant || pickTool || !pickable)) screenPicking.stop();
+  }, [screenPick, playing, variant, pickTool, pickable]);
+  useEffect(() => () => screenPicking.stop(), [project.mediaUrl]);
   // An element drag's page shows instead of the clip's render until the new render or live page is there.
   useEffect(() => {
     player.current?.hideClip(mode.held?.clip ?? null);
@@ -332,6 +343,7 @@ export function PreviewPanel({
             {program && editing && view && !playing && !variant && !pickTool && (
               <ElementLayer program={program} frame={frame} timeline={view.timeline} clip={mode.clip!} elements={elements} onNotice={setNotice} />
             )}
+            {screenPick && view && !empty && <ScreenPickLayer clip={screenPick} timeline={view.timeline} time={time} onNotice={setNotice} />}
             <PickLayer active={pickTool && !empty && !variant} fps={fps} frame={frame} program={program} timeline={view?.timeline ?? null} alphaAt={alphaAt} photos={still} />
           </div>
         </div>

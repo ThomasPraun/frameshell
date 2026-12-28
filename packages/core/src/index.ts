@@ -277,6 +277,7 @@ export {
 export { assSubtitles, assCentiseconds } from "./export/ass.js";
 export { LOUDNESS_PASSES, LOUDNESS_TOLERANCE_LU, MAX_TRIM_DB, TRUE_PEAK_CEILINGS, limiterEngages, settleTrim, truePeakCeiling } from "./export/true-peak.js";
 export { fontSource, writeFonts } from "./export/fonts.js";
+export { type ChromaKeyFile, type ChromaKeyFiles, chromaKeyFiles } from "./export/chroma-key.js";
 export { type GradeFiles, gradeFile, gradeFiles, readLut } from "./export/grade.js";
 export { type FontMetrics, parseFontMetrics } from "@frameshell/schema";
 export { bundledFontMetrics, captionFontMetrics, fontFileMetrics } from "./export/font-metrics.js";
@@ -607,6 +608,7 @@ export {
 export { DEFAULT_CUT_THRESHOLD, type Cut, type Shot, type ShotStats, detectCuts, frameStart, shotStats, shotsOf } from "./analyze/shots.js";
 export { PALETTE_SIZE, type PaletteColor, PaletteBuilder } from "./analyze/palette.js";
 export { type LoudnessReading, type SoundRange, measureLoudness, parseLoudness } from "./analyze/loudness.js";
+export { ChromaDetector, type ChromaDetectRequest, type ChromaDetectorOptions, screenColor } from "./chroma/detect.js";
 export { GradeAnalyzer, type GradeAnalyzeRequest, type GradeAnalyzerOptions, type NestedClipRef } from "./grade/analyze.js";
 export { CLIP_COMPARE_DIR, ClipComparer, type ClipCompareRequest, type ClipComparerOptions, type ClipVariant, applyLook, propsFlags, withVariant } from "./clips/compare.js";
 export { GRADE_COMPARE_DIR, GradeComparer, type GradeCompareRequest, type GradeComparerOptions, columnsFor, lookFlags, resolveLooks, withGrade } from "./grade/compare.js";

@@ -227,6 +227,10 @@ _Avoid_: render (that is a generated clip's), proxy, sidecar (that is the dry so
 The picture below a generated clip, blurred, saturated and dimmed wherever the clip's alpha shows, drawn just before the clip; the render itself is unchanged. A style choice (`style.json` `glass`), never a default.
 _Avoid_: frosted glass, backdrop-filter (that is the CSS inside a composition, which blurs nothing in a render), blur effect
 
+**Chroma key** (`chromaKey`):
+A media clip's green or blue screen made transparent, so the tracks below show through: the screen's colour, how much counts as screen, how soft the edge is and how much of its tint comes off what stays. Applied before the grade. "Green screen" in the app.
+_Avoid_: matte (a subject's, found by a model), cutout (an image layer's), background removal
+
 **Grade** (`grade`):
 A media clip's colour change: a correction (exposure, white balance, contrast, saturation), then an optional LUT. Baked into one 3D table that export and the preview both apply.
 _Avoid_: filter, colour correction (that is only the first half)

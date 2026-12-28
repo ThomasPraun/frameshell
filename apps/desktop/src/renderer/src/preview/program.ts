@@ -33,6 +33,7 @@ import {
 } from "@frameshell/schema/composite";
 import { audioEffectsOf, backdropOf, bakeRef } from "@frameshell/schema/effects";
 import { type FormatLayout, formatCrop } from "@frameshell/schema/formats";
+import { type ResolvedChromaKey, chromaKeyOf } from "@frameshell/schema/chroma-key";
 import { type ResolvedGrain, type ResolvedVignette, grainOf, letterboxBars, vignetteOf } from "@frameshell/schema/finish";
 import { type GradeTable, gradeChainKey, gradeChainOf } from "@frameshell/schema/grade";
 import {
@@ -107,6 +108,8 @@ export type VideoSpan =
       cover?: LayerRect;
       /** Crop and turn of the picture inside its layer, as export cuts it (`pictureCut`); absent: whole and upright. */
       cut?: PictureCut;
+      /** The clip's chroma key (ADR 0057, `chromaKeyOf`): before the grade; absent: none. */
+      chromaKey?: ResolvedChromaKey;
       /** Key of the clip's colour grade table (ADR 0031, {@link tableKey}), a key of {@link Program.grades}; absent: drawn as decoded. */
       grade?: string;
       /** The clip's vignette (ADR 0043, `vignetteOf`): after the grade, on the pixels that show; absent: none. */
@@ -131,6 +134,8 @@ export type VideoSpan =
       cover?: LayerRect;
       /** Crop and turn of the picture inside its layer, as export cuts it (`pictureCut`); absent: whole and upright. */
       cut?: PictureCut;
+      /** The clip's chroma key (ADR 0057, `chromaKeyOf`): before the grade; absent: none. */
+      chromaKey?: ResolvedChromaKey;
       /** Key of the clip's colour grade table (ADR 0031, {@link tableKey}), a key of {@link Program.grades}; absent: drawn as decoded. */
       grade?: string;
       /** The clip's vignette (ADR 0043, `vignetteOf`): after the grade, on the pixels that show; absent: none. */
@@ -1306,12 +1311,16 @@ function gradedPicture(
   return { ...picture, grade: key };
 }
 
-/** `picture` with `clip`'s vignette and grain (ADR 0043), as export draws them: media, stills and generated renders; others as given. */
+/**
+ * `picture` with `clip`'s chroma key (ADR 0057), vignette and grain (ADR 0043), as export draws them: media, stills and
+ * generated renders (which take no key); others as given.
+ */
 function finished(picture: PlacedSpan | PlaceholderSpan | null, clip: Clip): PlacedSpan | PlaceholderSpan | null {
   if (picture?.kind !== "media" && picture?.kind !== "still" && picture?.kind !== "generated") return picture;
   const vignette = vignetteOf(clip);
   const grain = grainOf(clip);
-  return vignette || grain ? { ...picture, ...(vignette ? { vignette } : {}), ...(grain ? { grain } : {}) } : picture;
+  const chromaKey = picture.kind === "generated" ? null : chromaKeyOf(clip);
+  return vignette || grain || chromaKey ? { ...picture, ...(chromaKey ? { chromaKey } : {}), ...(vignette ? { vignette } : {}), ...(grain ? { grain } : {}) } : picture;
 }
 
 const tableSerials = new WeakMap<GradeTable, number>();
@@ -1335,6 +1344,16 @@ export function withNewTables(program: Program, held: ReadonlySet<string>): Prog
   const { grades, ...rest } = program;
   const fresh = Object.entries(grades ?? {}).filter(([key]) => !held.has(key));
   return fresh.length > 0 ? { ...rest, grades: Object.fromEntries(fresh) } : rest;
+}
+
+/** `program` with `clip`'s picture as filmed, its chroma key left out: what the person picks the screen's colour on. */
+export function withoutChromaKey(program: Program, clip: string): Program {
+  const plain = (span: VideoSpan): VideoSpan => {
+    if ((span.kind !== "media" && span.kind !== "still") || span.clip !== clip || !span.chromaKey) return span;
+    const { chromaKey: _, ...rest } = span;
+    return rest;
+  };
+  return { ...program, layers: program.layers.map((layer) => layer.map(plain)) };
 }
 
 /** `picture` with the source pixels it keeps to cover `format`'s frame, as export cuts them (`formatCrop`). */

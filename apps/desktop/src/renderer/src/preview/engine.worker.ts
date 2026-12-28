@@ -5,6 +5,7 @@ import type { Backdrop } from "@frameshell/schema";
 import { IDENTITY_PLACEMENT, type LayerRect, type PictureCut, type Placement, type Size, layerRect, picturePoint } from "@frameshell/schema/composite";
 import { backdropLayer } from "@frameshell/schema/effects";
 import { type ResolvedGrain, type ResolvedVignette, grainPhase, grainPlate } from "@frameshell/schema/finish";
+import { type ResolvedChromaKey, chromaKeyId, chromaKeyTables } from "@frameshell/schema/chroma-key";
 import type { GradeTable } from "@frameshell/schema/grade";
 import { type AudioRead, audioReads, renderRead, sourceWindow, stretchKey } from "./audio-plan.js";
 import { BackdropPass } from "./backdrop.js";
@@ -505,12 +506,20 @@ interface Part {
   cut?: PictureCut;
   /** A generated clip's backdrop (ADR 0031): laid on what is drawn so far before the picture. */
   glass?: Backdrop;
-  /** Key of the picture's colour grade in `Program.grades` (ADR 0031): graded before anything else is done to it. */
+  /** The clip's chroma key (ADR 0057): before anything else is done to the picture. */
+  chromaKey?: ResolvedChromaKey;
+  /** Key of the picture's colour grade in `Program.grades` (ADR 0031): graded right after the key. */
   grade?: string;
   /** The clip's vignette (ADR 0043): after the grade, on the pixels that show (`cover`, else all of them). */
   vignette?: ResolvedVignette;
   /** The clip's grain (ADR 0043): after the vignette, on the pixels that show, its pattern by program frame (`frame`). */
   grain?: ResolvedGrain;
+}
+
+/** Keys of `key`'s two tables among the engine's. */
+function keyTables(key: ResolvedChromaKey): { color: string; alpha: string } {
+  const id = chromaKeyId(key);
+  return { color: `${id}/color`, alpha: `${id}/alpha` };
 }
 
 /** Turn `context` about the center of `rect`, where a picture is drawn upright and whole, and clip it to what `cut` keeps. */
@@ -812,7 +821,7 @@ class Engine implements LayerHost {
         if (still.state === "loading") complete = false;
         else if (still.state === "ready") {
           const cover = coverPixels(span, { width: still.bitmap.width, height: still.bitmap.height });
-          const look = { ...(span.grade ? { grade: span.grade } : {}), ...(span.vignette ? { vignette: span.vignette } : {}), ...(span.grain ? { grain: span.grain } : {}) };
+          const look = { ...(span.chromaKey ? { chromaKey: span.chromaKey } : {}), ...(span.grade ? { grade: span.grade } : {}), ...(span.vignette ? { vignette: span.vignette } : {}), ...(span.grain ? { grain: span.grain } : {}) };
           parts.push({ layer: pipeline.layer, image: still.bitmap, alpha: null, size: span.size, placement, fixed: span.placement, angle: null, frame: want, shape, ...cover, ...look, ...(span.cut ? { cut: span.cut } : {}) });
           key += `|s${pipeline.layer}:${span.clip}`;
         }
@@ -832,10 +841,11 @@ class Engine implements LayerHost {
           const cover = coverPixels(span, decoded);
           const glass = span.kind === "generated" && span.glass ? { glass: span.glass } : {};
           // A render is graded like footage: its colour before its alpha plane masks it (ADR 0031).
+          const chromaKey = span.kind === "media" && span.chromaKey ? { chromaKey: span.chromaKey } : {};
           const grade = span.grade ? { grade: span.grade } : {};
           const vignette = span.vignette ? { vignette: span.vignette } : {};
           const grain = span.grain ? { grain: span.grain } : {};
-          parts.push({ layer: pipeline.layer, image: frame, alpha: ready.alpha, size: span.size ?? decoded, placement, fixed: span.placement, angle: null, frame: want, shape, ...cover, ...glass, ...grade, ...vignette, ...grain, ...(span.kind === "media" && span.cut ? { cut: span.cut } : {}) });
+          parts.push({ layer: pipeline.layer, image: frame, alpha: ready.alpha, size: span.size ?? decoded, placement, fixed: span.placement, angle: null, frame: want, shape, ...cover, ...glass, ...chromaKey, ...grade, ...vignette, ...grain, ...(span.kind === "media" && span.cut ? { cut: span.cut } : {}) });
         }
         key += `|f${pipeline.layer}:${ready.from}`;
       } else if (!pipeline.failed.has(decodable.path)) {
@@ -958,8 +968,8 @@ class Engine implements LayerHost {
         const alpha = part.image instanceof VideoFrame ? part.alpha : null;
         this.#glass.draw(context, backdropLayer(part.glass, output, project), { rect, alpha, opacity: part.placement.opacity });
       }
-      // ADR 0031 and 0043 order: the grade, on the picture as decoded, then the vignette and grain, then alpha, placement and shape.
-      const graded = part.grade || part.vignette || part.grain ? this.#looked(part, placed, output) : null;
+      // ADR 0057, 0031 and 0043 order: the chroma key, on the picture as decoded, the grade, then the vignette and grain, then alpha, placement and shape.
+      const graded = part.chromaKey || part.grade || part.vignette || part.grain ? this.#looked(part, placed, output) : null;
       const image = graded ?? part.image;
       context.globalAlpha = part.placement.opacity;
       if (part.cut) {
@@ -985,11 +995,22 @@ class Engine implements LayerHost {
     context.globalAlpha = 1;
   }
 
-  /** The grade tables `next`'s spans draw with: the ones it carries, else those an earlier program brought. */
+  /**
+   * The tables `next`'s spans draw with: the grades it carries, else those an earlier program brought, and each chroma
+   * key's two (`chromaKeyTables`), built here once per key.
+   */
   #tablesOf(next: Program): Map<string, GradeTable> {
     const tables = new Map<string, GradeTable>();
     for (const layer of next.layers) {
       for (const span of layer) {
+        if ((span.kind === "media" || span.kind === "still") && span.chromaKey) {
+          const { color, alpha } = keyTables(span.chromaKey);
+          if (!tables.has(color)) {
+            const [heldColor, heldAlpha] = [this.#gradeTables.get(color), this.#gradeTables.get(alpha)];
+            const made = heldColor && heldAlpha ? { color: heldColor, alpha: heldAlpha } : chromaKeyTables(span.chromaKey);
+            tables.set(color, made.color).set(alpha, made.alpha);
+          }
+        }
         if ((span.kind !== "media" && span.kind !== "still" && span.kind !== "generated") || !span.grade) continue;
         const table = next.grades?.[span.grade] ?? this.#gradeTables.get(span.grade);
         if (table) tables.set(span.grade, table);
@@ -999,7 +1020,7 @@ class Engine implements LayerHost {
   }
 
   /**
-   * `part`'s picture through its grade, vignette and grain; null (drawn as it is) when the pass cannot run, or the
+   * `part`'s picture through its chroma key, grade, vignette and grain; null (drawn as it is) when the pass cannot run, or the
    * grade's table is unknown and there is nothing else. `placed`: where it is drawn on the `output` canvas (the whole frame
    * for a covering span); the grain is sized in project pixels from the unkeyed layer (`Part.fixed`) as export does
    * (`grainPlate` of the layer and the source pixels that show).
@@ -1015,6 +1036,7 @@ class Engine implements LayerHost {
     // The cover crop is in decoded pixels; export counts the source's own.
     const source = { width: Math.round((crop.width * part.size.width) / width), height: Math.round((crop.height * part.size.height) / height) };
     const look: PictureLook = {
+      ...(part.chromaKey ? { chromaKey: keyTables(part.chromaKey) } : {}),
       ...(part.grade ? { grade: part.grade } : {}),
       ...(part.vignette ? { vignette: { vignette: part.vignette, crop } } : {}),
       ...(part.grain ? { grain: { grain: part.grain, crop, phase: grainPhase(part.frame), plate: grainPlate(part.grain.size, layer, source) } } : {}),

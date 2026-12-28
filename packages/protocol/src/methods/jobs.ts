@@ -189,6 +189,35 @@ export const jobMethods = {
     }),
     result: ClipTextFitResultSchema,
   },
+  "chroma.detect": {
+    description:
+      "Read the colour of a green or blue screen off a media clip's SOURCE picture (ADR 0057; before its own chroma key, grade and crop), for " +
+      "`clip.set` `chromaKey` `color`. Without a point: the strongest single colour along the picture's edges, where a screen shows around a " +
+      "person; `share` says how much of the edges it covers (under about 0.5, check the picture). With `x` and `y` (fractions of the frame in " +
+      "the primary format, as in `inspect.point`): the mean of the few pixels the clip shows there. `at` (timeline seconds) picks the frame; " +
+      "default the clip's middle. Changes nothing: set the colour with `clip.set`, put a background on a track below, and look with `frame`. " +
+      "Example: `{ timeline: \"main\", clip: \"c_1a2b3c\" }`. Fails with ClipNotFound (no such clip on a video track), InvalidOperation " +
+      "(data `reason`: `not-media`, `no-picture`, `outside-clip`, `outside-picture` for a point the clip does not cover, `no-screen` when the " +
+      "edges hold no strong colour, `grey` when the point has none), TimelineNotFound, AssetNotFound, or the Binary* errors when ffmpeg cannot be fetched.",
+    params: z.strictObject({
+      cwd: CwdParam,
+      timeline: TimelineIdSchema,
+      clip: z.string().min(1).describe("Media clip id on a video track, as `timeline.show` reports it."),
+      at: z.number().nonnegative().optional().describe("Timeline seconds of the frame to read, inside the clip. Default: its middle."),
+      x: z.number().min(0).max(1).optional().describe("Point on the frame, fraction from the left. With `y`."),
+      y: z.number().min(0).max(1).optional().describe("Point on the frame, fraction from the top. With `x`."),
+      view: ViewParam,
+    }),
+    result: z.object({
+      ...ViewedShape,
+      timeline: z.string(),
+      clip: z.string(),
+      asset: z.string(),
+      at: z.number().describe("Timeline seconds of the frame read, 3 decimals."),
+      color: z.string().describe("`#rrggbb`, for `chromaKey` `color`."),
+      share: z.number().nullable().describe("Share of the picture's edges that colour covers, 0 to 1; null for a point."),
+    }),
+  },
   "grade.analyze": {
     description:
       "Measure the picture of a media or generated clip and suggest a colour correction (ADR 0031), without changing anything: the clip's SOURCE frames " +

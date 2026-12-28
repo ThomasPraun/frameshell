@@ -77,6 +77,7 @@ import {
 } from "./cover.js";
 import { bundledFontMetrics } from "./font-metrics.js";
 import { writeFonts } from "./fonts.js";
+import { chromaKeyFiles } from "./chroma-key.js";
 import { gradeFiles } from "./grade.js";
 import { LOUDNESS_PASSES, limiterEngages, settleTrim } from "./true-peak.js";
 import { readCaptionTokens } from "../style/captions.js";
@@ -408,10 +409,12 @@ export class ExportService {
     const encoder = params.quality ? ((await this.#options.encoder?.(await this.#options.ffmpeg(root))) ?? "libx264") : null;
     const captions = await readCaptionTokens(root, timeline);
     const grades = await gradeFiles(root, timeline);
+    const chromaKeys = chromaKeyFiles(timeline);
     const shared = {
       timeline,
       fps,
       grades: grades.files,
+      chromaKeys: chromaKeys.files,
       ...(params.quality && encoder ? { encode: { encoder, tier: params.quality } } : {}),
       ...(loop ? { loop: true } : {}),
       resolution,
@@ -524,7 +527,7 @@ export class ExportService {
               if (generated.size > 0 || baked.length > 0 || makeMattes) final = compileRender({ ...input, generated, audioFx, mattes });
               const ffmpeg = await this.#options.ffmpeg(root);
               const cache = join(root, ".frameshell", "cache", "render");
-              await executeRender({ ...final, files: { ...final.files, ...grades.contents } }, {
+              await executeRender({ ...final, files: { ...final.files, ...grades.contents, ...chromaKeys.contents } }, {
                 ffmpeg,
                 workDir: join(cache, randomBytes(6).toString("hex")),
                 output,
@@ -898,11 +901,13 @@ export class ExportService {
     const mattes = matted.length > 0 && this.#options.mattes ? await (await this.#options.mattes.prepare(root, matted)).make() : new Map<string, MatteSource>();
     const { tokens: captions } = cover === undefined ? await readCaptionTokens(root, timeline) : {};
     const grades = await gradeFiles(root, timeline);
+    const chromaKeys = chromaKeyFiles(timeline);
     const plan = compileFrame({
       timeline,
       fps,
       sources,
       grades: grades.files,
+      chromaKeys: chromaKeys.files,
       transcripts: await this.#transcripts(root, timeline),
       ...(captions ? { captions } : {}),
       resolution,
@@ -923,7 +928,7 @@ export class ExportService {
     await mkdir(dirname(params.out), { recursive: true });
     try {
       await mkdir(workDir, { recursive: true });
-      await writeFiles(workDir, { ...plan.files, ...grades.contents });
+      await writeFiles(workDir, { ...plan.files, ...grades.contents, ...chromaKeys.contents });
       await writeFonts(workDir, plan.fonts, root);
       await runTool(ffmpeg, plan.args, { cwd: workDir });
       await renameRetrying(partial, params.out);

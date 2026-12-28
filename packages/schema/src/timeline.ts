@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { SCHEMA_VERSION, type ParseResult, formatIssues } from "./common.js";
 import { AUDIO_EFFECT_LIMITS, BACKDROP_LIMITS, GLASS, MAX_AUDIO_EFFECTS, SWEEP_EPSILON, SWEEP_SECONDS } from "./effects.js";
+import { CHROMA_KEY_LIMITS, isKeyColor } from "./chroma-key.js";
 import { ElementsSchema } from "./element-styles.js";
 import { GRAIN_LIMITS, VIGNETTE_LIMITS } from "./finish.js";
 import { GRADE_LIMITS, MAX_LUT_SIZE } from "./grade.js";
@@ -504,6 +505,38 @@ export const GrainSchema = z
       "clips on video tracks; shots and nested timeline clips take none. Not for screen recordings or UI.",
   );
 
+/** Chroma key of a media clip (ADR 0057): the colour of a green or blue screen becomes transparent. */
+export const ChromaKeySchema = z
+  .strictObject({
+    color: z
+      .string()
+      .regex(/^#[0-9a-fA-F]{6}$/, { message: "must be `#rrggbb`" })
+      .refine(isKeyColor, { message: "is too close to grey to key on: give the colour of the screen, as filmed" })
+      .describe("The screen's colour as filmed, `#rrggbb`: read it off the picture with `chroma.detect`, never guess it. Greys are refused."),
+    tolerance: z
+      .number()
+      .min(CHROMA_KEY_LIMITS.tolerance.min)
+      .max(CHROMA_KEY_LIMITS.tolerance.max)
+      .optional()
+      .describe(`How much weaker than the screen's colour still goes: higher also clears shadows and creases. Default ${CHROMA_KEY_LIMITS.tolerance.default}.`),
+    softness: z
+      .number()
+      .min(CHROMA_KEY_LIMITS.softness.min)
+      .max(CHROMA_KEY_LIMITS.softness.max)
+      .optional()
+      .describe(`Width of the ramp from transparent to opaque: 0 a hard edge, higher keeps hair. Default ${CHROMA_KEY_LIMITS.softness.default}.`),
+    spill: z
+      .number()
+      .min(CHROMA_KEY_LIMITS.spill.min)
+      .max(CHROMA_KEY_LIMITS.spill.max)
+      .optional()
+      .describe(`How much of the screen's colour is taken out of what stays (a green rim on hair and skin): 0 none, 1 all. Default ${CHROMA_KEY_LIMITS.spill.default}.`),
+  })
+  .describe(
+    "Chroma key (ADR 0057): a green or blue screen made transparent, so the tracks below show through (black on the bottom track). " +
+      "Applied to the source picture before the grade; export and the preview read the same table. Media clips on video tracks only.",
+  );
+
 /** Footage, audio or image file. Duration on the timeline = `(out - in) / speed`. */
 export const MediaClipSchema = z
   .strictObject({
@@ -514,6 +547,7 @@ export const MediaClipSchema = z
     in: Seconds.describe("Source seconds of the first frame."),
     out: z.number().positive().describe("Source seconds just after the last frame; greater than `in`."),
     speed: z.number().positive().optional().describe("Playback rate; 1 = normal, 2 = twice as fast. Default 1."),
+    chromaKey: ChromaKeySchema.optional(),
     grade: GradeSchema.optional(),
     vignette: VignetteSchema.optional(),
     grain: GrainSchema.optional(),
@@ -1273,6 +1307,8 @@ export type MediaClipAudio = z.infer<typeof MediaClipAudioSchema>;
 export type Backdrop = z.infer<typeof BackdropSchema>;
 /** Colour grade of a media clip; see {@link GradeSchema}. */
 export type Grade = z.infer<typeof GradeSchema>;
+/** Chroma key of a media clip, as stored; see {@link ChromaKeySchema}. */
+export type ChromaKey = z.infer<typeof ChromaKeySchema>;
 /** Vignette of a media or generated clip, as stored; see {@link VignetteSchema}. */
 export type Vignette = z.infer<typeof VignetteSchema>;
 /** Film grain of a media or generated clip, as stored; see {@link GrainSchema}. */

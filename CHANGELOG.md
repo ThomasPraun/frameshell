@@ -30,6 +30,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - J, K and L play the timeline or a source backwards, stop it and play it, faster with each press.
 - Freeze a frame and play a clip backwards, from a clip's right-click menu, `clip freeze` and `clip reverse`; the new
   files go into `assets/`, the source is never changed (ADR 0056).
+- Green screen (ADR 0057, protocol 202): a video or picture clip's green or blue screen becomes transparent and the tracks
+  below show through. The Green screen switch in the clip settings reads the screen's colour by itself, or takes it from a
+  click on the picture, with sliders for tolerance, edge softness and spill. `clip set --chroma-key` and
+  `chroma detect` in the CLI, `chromaKey` and `chroma_detect` for agents. The preview shows what the export draws.
 - Lock a track so nothing on it changes by mistake, and listen to one track alone in the preview, from its header;
   `track set --locked` (ADR 0056).
 
@@ -43,6 +47,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Right-clicking the middle of a short clip opens its menu (copy, split, delete) with the timeline zoomed out, where
   it only offered transitions.
+- Publishing the plugins to npm goes on past one that npm refuses, and ends with the list of the refused ones (#850).
 
 ## [0.20.0] - 2026-12-24
 
