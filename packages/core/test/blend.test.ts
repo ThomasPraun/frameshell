@@ -52,8 +52,8 @@ describe("clip blend mode (real ffmpeg)", () => {
     const pixels = await runBuffer(ffmpeg, ["-v", "error", "-i", out, "-vf", `scale=${W}:${H}:flags=neighbor`, "-f", "rawvideo", "-pix_fmt", "rgb24", "-"]);
     return points.map(([x, y]) => [...pixels.subarray((y * W + x) * 3, (y * W + x) * 3 + 3)]);
   }
-  const near = (got: number[], want: number[]) => got.forEach((value, c) => expect(Math.abs(value - want[c]!), `${got} against ${want}`).toBeLessThanOrEqual(5));
-  const mixed = (mode: BlendMode, opacity = 1) => BELOW.map((below, c) => below + opacity * (255 * blendLevel(mode, below / 255, ABOVE[c]! / 255) - below));
+  const near = (got: number[], want: number[], within = 5) => got.forEach((value, c) => expect(Math.abs(value - want[c]!), `${got} against ${want}`).toBeLessThanOrEqual(within));
+  const mix = (mode: BlendMode, below: number[], above: number[], opacity = 1) => below.map((level, c) => level + opacity * (255 * blendLevel(mode, level / 255, above[c]! / 255) - level));
 
   beforeAll(async () => {
     daemon = await startDaemon({ socketPath: uniqueSocketPath(), dirs: { dataDir: tempDir(), configDir: tempDir() }, binaries: testBinaryManager(), idleTimeoutMs: Infinity });
@@ -83,14 +83,19 @@ describe("clip blend mode (real ffmpeg)", () => {
   });
 
   it("mixes only where the clip shows, by its opacity, and `normal` covers again", async () => {
+    // H.264 gives each colour back a few levels off, by platform, and a mode can double that: mix what each clip really shows.
+    await set(clip, { blend: "normal" });
+    const [above, below] = (await frame(1.5, [160, 90], [10, 10])) as [number[], number[]];
+    near(above, ABOVE, 10);
+    near(below, BELOW);
     for (const mode of ["multiply", "screen", "overlay", "soft-light"] as const) {
       await set(clip, { blend: mode });
       const [inside, outside] = await frame(1.5, [160, 90], [10, 10]);
-      near(inside!, mixed(mode));
-      near(outside!, BELOW);
+      near(inside!, mix(mode, below, above), 2);
+      near(outside!, below, 0);
     }
     await set(clip, { blend: "multiply", transform: { opacity: 0.5 } });
-    near((await frame(1.5, [160, 90]))[0]!, mixed("multiply", 0.5));
+    near((await frame(1.5, [160, 90]))[0]!, mix("multiply", below, above, 0.5), 2);
     near((await frame(0.5, [160, 90]))[0]!, BELOW);
     await set(clip, { blend: "normal", transform: { opacity: 1 } });
     near((await frame(1.5, [160, 90]))[0]!, ABOVE);
@@ -105,7 +110,8 @@ describe("clip blend mode (real ffmpeg)", () => {
       .toBe("done");
     const at = async (t: number) => [...(await runBuffer(ffmpeg, ["-v", "error", "-ss", String(t), "-i", out, "-frames:v", "1", "-vf", "crop=2:2:iw/2:ih/2,scale=1:1", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"]))];
     near(await at(0.5), BELOW);
-    near(await at(1.5), mixed("screen"));
+    // Encoded twice, so further off than a captured frame.
+    near(await at(1.5), mix("screen", BELOW, ABOVE), 10);
     near(await at(2.5), BELOW);
   }, MEDIA_TIMEOUT);
 
