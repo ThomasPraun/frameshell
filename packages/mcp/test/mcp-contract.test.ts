@@ -6,6 +6,7 @@ import { type CallToolResult, Client } from "@modelcontextprotocol/client";
 import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { methodJsonSchemas } from "@frameshell/protocol";
+import { FACE_DETECTION_MODEL, FACE_RECOGNITION_MODEL, ONNX_RUNTIME_WEB } from "../../core/src/binaries/manifest.js";
 import { type Daemon, startDaemon } from "../../core/src/index.js";
 import { tempDir, uniqueSocketPath } from "../../core/test/helpers.js";
 import { makeClip } from "../../core/test/media-fixtures.js";
@@ -51,7 +52,10 @@ async function until(check: () => boolean, what: string): Promise<void> {
 
 beforeAll(async () => {
   const dirs = { dataDir: tempDir(), configDir: tempDir() };
-  daemon = await startDaemon({ socketPath: uniqueSocketPath(), dirs, binaries: testBinaryManager(), idleTimeoutMs: Infinity });
+  // `analyze` looks for faces: fetch what that needs here, or a slow download outlasts the client's 60 s per call.
+  const binaries = testBinaryManager();
+  await Promise.all([binaries.ensure(ONNX_RUNTIME_WEB), binaries.ensureModel(FACE_DETECTION_MODEL), binaries.ensureModel(FACE_RECOGNITION_MODEL)]);
+  daemon = await startDaemon({ socketPath: uniqueSocketPath(), dirs, binaries, idleTimeoutMs: Infinity });
   project = tempDir();
   client = new Client({ name: "contract-test", version: "0.0.0" });
   client.setNotificationHandler("notifications/resources/updated", (note) => void updated.push(note.params.uri));
