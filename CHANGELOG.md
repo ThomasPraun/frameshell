@@ -7,23 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.21.0] - 2026-12-29
+
 ### Added
 
 - Copy, cut, paste and duplicate clips: Ctrl/Cmd+C, X, V and D, the clip menu, the toolbar and "Paste clip here" on an
   empty lane. A copy keeps everything set on the clip, and never covers another one: it goes to a free track when there
   is no room. New operation `clip.copy` (protocol 200), `frameshell clip copy` in the CLI.
-
 - Text button over the timeline: a title, a name and role, or one big word over the picture at the playhead, made from
   the HyperFrames templates with the project's colours and fonts. The clip settings of any HyperFrames clip have a field
   for each of its texts.
-
 - Clip speed in the app: the clip settings have a speed field and 0.5×, 1×, 1.5× and 2× buttons for video and audio
   clips. Later clips of the track follow the clip's end. `clip.set` with `speed` takes `ripple` and `rippleTracks` for it.
-
 - Rotate and crop a video or picture clip (ADR 0055): `transform.rotation` and `transform.crop`, `clip set --rotation` and
   `--crop-left` to `--crop-bottom` in the CLI, fields and quarter-turn buttons in the clip settings, and a handle on the
   picture (Shift turns by 15°).
-
 - Source viewer: a video, sound or picture opened in the app plays in its tab, where I and O mark its start and end; the
   marked stretch goes on the timeline with a drag, at the end of its track, or at the playhead, moving what follows.
 - Media view in the sidebar: the project's media as thumbnails, with search and Import.
@@ -2988,7 +2986,8 @@ Pick and inspect (ADR 0011): point at a pixel of the preview and the agent gets 
 - `@frameshell/protocol`: Zod method registry declaring every daemon method once (params, result, model-facing description). The daemon rejects invalid params with `InvalidParams` naming each field, and `methodJsonSchemas()` exports per-method JSON Schema for MCP tool generation. Daemon startup errors (bad `FRAMESHELL_IDLE_TIMEOUT_MS`, a non-socket file or an over-long unix socket path) now reach the CLI instead of a generic 10 s timeout.
 - Managed native binaries and `frameshell doctor [--install] [--json]`: the daemon downloads pinned GPL static ffmpeg/ffprobe builds (x264, libvpx VP9 encode and decode) for macOS arm64/x64, Linux x64/arm64 and Windows x64 on first use, verifies SHA-256 and installs atomically under the app data dir. `binaries` in `frameshell.json` or the global `config.json` points at system binaries instead. `doctor` reports sources, versions and encoders/decoders (x264, libvpx, VideoToolbox, NVENC, VAAPI, hardware ones test-encoded). New `doctor` daemon method and binary error codes; protocol version 2. Sources and licences: `docs/binaries.md`.
 
-[Unreleased]: https://github.com/ThomasPraun/frameshell/compare/v0.20.0...HEAD
+[Unreleased]: https://github.com/ThomasPraun/frameshell/compare/v0.21.0...HEAD
+[0.21.0]: https://github.com/ThomasPraun/frameshell/releases/tag/v0.21.0
 [0.20.0]: https://github.com/ThomasPraun/frameshell/releases/tag/v0.20.0
 [0.19.0]: https://github.com/ThomasPraun/frameshell/releases/tag/v0.19.0
 [0.18.0]: https://github.com/ThomasPraun/frameshell/releases/tag/v0.18.0
