@@ -85,6 +85,7 @@ export {
   BackdropSchema,
   GradeSchema,
   ChromaKeySchema,
+  BlendModeSchema,
   VignetteSchema,
   GrainSchema,
   MARKER_COLORS,
@@ -753,3 +754,5 @@ export {
   type ResolvedMotionBlur,
   motionBlurOf,
 } from "./motion-blur.js";
+
+export { BLEND_MODES, type BlendMode, blendLevel, blendOf } from "./blend.js";

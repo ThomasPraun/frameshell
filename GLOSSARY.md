@@ -227,6 +227,10 @@ _Avoid_: render (that is a generated clip's), proxy, sidecar (that is the dry so
 The picture below a generated clip, blurred, saturated and dimmed wherever the clip's alpha shows, drawn just before the clip; the render itself is unchanged. A style choice (`style.json` `glass`), never a default.
 _Avoid_: frosted glass, backdrop-filter (that is the CSS inside a composition, which blurs nothing in a render), blur effect
 
+**Blend mode** (`blend`):
+How a clip on an upper track mixes its colours with the picture below it instead of covering it: multiply, screen, overlay and seven more.
+_Avoid_: composite mode, transfer mode, transparency (that is `opacity`)
+
 **Chroma key** (`chromaKey`):
 A media clip's green or blue screen made transparent, so the tracks below show through: the screen's colour, how much counts as screen, how soft the edge is and how much of its tint comes off what stays. Applied before the grade. "Green screen" in the app.
 _Avoid_: matte (a subject's, found by a model), cutout (an image layer's), background removal

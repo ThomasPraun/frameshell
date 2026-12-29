@@ -186,7 +186,7 @@ mutations print the new revision):
            [--grade-look name] [--grade-saturation x] [--grade-lut file.cube | none] [--grade-lut-mix 0-1] [--clear-grade]
            [--motion-blur] [--motion-blur-shutter deg] [--motion-blur-samples n] [--motion-blur-blend linear|srgb]
            [--clear-motion-blur] [--vignette 0-1] [--vignette-radius 0-1.5] [--vignette-softness 0-1] [--clear-vignette]
-           [--grain 0-1] [--grain-size 1-4] [--grain-seed n] [--clear-grain]
+           [--grain 0-1] [--grain-size 1-4] [--grain-seed n] [--clear-grain] [--blend mode | normal]
            [--format <id> [--x px] [--y px] [--scale k] [--opacity 0-1] [--props json] [--elements json]
            [--hidden | --shown] [--reset]]
                                --rotation turns a media clip's picture clockwise about its center; --crop-* cut
@@ -236,6 +236,11 @@ mutations print the new revision):
                                grain; after the grade and vignette, before transitions. A timeline frame always gets the
                                same grain, repeating every 64 frames. Never on screen recordings, UI or text;
                                --clear-grain removes it
+                               --blend mixes a media or generated clip on an upper track with the picture below it
+                               instead of covering it (ADR 0059): multiply, darken, color-burn (darker); screen, lighten,
+                               color-dodge (lighter: screen drops the black of light leaks, sparks or smoke); overlay,
+                               soft-light, hard-light (contrast, textures); difference. --opacity sets how much; normal
+                               removes it
   multicam create <asset> <asset>… [--name <angle>…] [--mic-file <file>…] [--mic-name <n>…] [--sound <s>…]
                   [--group-name n]
                                One video file per camera or person: measures every file's offset against all the
@@ -573,6 +578,7 @@ export const TIMELINE_OPTIONS = {
   "vignette-radius": { type: "string" },
   "vignette-softness": { type: "string" },
   "clear-vignette": { type: "boolean" },
+  blend: { type: "string" },
   grain: { type: "string" },
   "grain-size": { type: "string" },
   "grain-seed": { type: "string" },
@@ -779,6 +785,7 @@ const ALLOWED: Record<string, string[]> = {
     "vignette-radius",
     "vignette-softness",
     "clear-vignette",
+    "blend",
     "grain",
     "grain-size",
     "grain-seed",
@@ -1428,6 +1435,7 @@ export function parseTimelineCommand(positionals: string[], values: Values): Tim
         motionBlur,
         vignette,
         grain,
+        blend: str("blend"),
         transform: transform(),
         props: json("props"),
         elements: values["clear-elements"] === true ? null : json("elements"),

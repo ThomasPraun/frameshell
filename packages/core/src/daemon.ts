@@ -3122,6 +3122,7 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
           ...(clip.grade ? { grade: clip.grade } : {}),
           ...(clip.vignette ? { vignette: clip.vignette } : {}),
           ...(clip.grain ? { grain: clip.grain } : {}),
+          ...(clip.blend ? { blend: clip.blend } : {}),
           ...(clip.formats ? { formats: frozenFormats(clip.formats, clipTime(clip, at)) } : {}),
         };
         try {

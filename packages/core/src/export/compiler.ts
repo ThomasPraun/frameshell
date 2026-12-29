@@ -43,6 +43,8 @@ import {
   isProgramSound,
   subjectOf,
   layerRect,
+  type BlendMode,
+  blendOf,
   chromaKeyId,
   chromaKeyOf,
   pictureCut,
@@ -89,6 +91,7 @@ import {
   wipeAlpha,
   zoomExpressions,
 } from "./animation.js";
+import { blendedOver } from "./blend.js";
 import { assSubtitles } from "./ass.js";
 import { truePeakCeiling } from "./true-peak.js";
 import { vignettedPicture } from "./vignette.js";
@@ -457,6 +460,8 @@ interface Placed {
   vignette?: ResolvedVignette;
   /** The clip's grain (ADR 0043): after the vignette, on the picture as it shows, its pattern by timeline frame. */
   grain?: ResolvedGrain;
+  /** How the clip mixes with what is below it, on an upper track (ADR 0059); absent: it covers it. */
+  blend?: BlendMode;
 }
 
 /** Timeline frames [from, to) of a placed clip drawn by one chain: the clip, its handles, or part of them. */
@@ -1050,6 +1055,8 @@ function layoutTimeline(
       if (keyed && !chroma) warnings.push(`Clip ${clip.id} has a chroma key with no table; it was exported with its screen.`);
       const vignette = picture ? vignetteOf(listed) : null;
       const grain = picture ? grainOf(listed) : null;
+      // The person in front of a track behind them is drawn as filmed.
+      const blend = picture && !matte ? blendOf(listed) : null;
       const cover = formatCrop(variant, clip, { size: picture, generated: render !== undefined, alpha: picture?.alpha === true, base }, output);
       placed.push({
         clip,
@@ -1068,6 +1075,7 @@ function layoutTimeline(
         ...(grade !== undefined ? { grade } : {}),
         ...(vignette ? { vignette } : {}),
         ...(grain ? { grain } : {}),
+        ...(blend ? { blend } : {}),
         ...(sound !== undefined ? { sound } : {}),
         ...(cover ? { cover } : {}),
         ...(matte ? { matte, windows: subject!.windows.map(([a, b]) => [frameOfSource(a), frameOfSource(b)] as [number, number]) } : {}),
@@ -1144,6 +1152,12 @@ function layoutTimeline(
     if (!placed.glass) continue;
     delete placed.glass;
     warnings.push(`Clip ${placed.clip.id} is on the bottom picture track: nothing is below it, so its backdrop was not drawn.`);
+  }
+  // Nor to mix with (ADR 0059).
+  for (const placed of baseLayer) {
+    if (!placed.blend) continue;
+    delete placed.blend;
+    warnings.push(`Clip ${placed.clip.id} is on the bottom picture track: nothing is below it, so its blend mode was not applied.`);
   }
   // Shapes play on every video track (ADR 0030); a subject takes its plate clip's instead of its own.
   const plates = new Map<string, Placed>();
@@ -1482,7 +1496,9 @@ function videoGraph(layout: Layout, from: number, to: number, out: GraphTarget):
     } else {
       lines.push(`${[...head, ...tail(`o${n}`)].join(",")}[o${n}]`);
     }
-    const overlay = `[${below}][o${n}]overlay=${position}:eof_action=pass:format=auto`;
+    const overlay = placed.blend
+      ? blendedOver(below, placed.blend, n, position, [start - from, end - from], to - from, { width, height, rate }, lines)
+      : `[${below}][o${n}]overlay=${position}:eof_action=pass:format=auto`;
     below = `b${n}`;
     lines.push(n === pieces.length - 1 ? `${overlay},format=${pixFmt}` : `${overlay}[${below}]`);
   });

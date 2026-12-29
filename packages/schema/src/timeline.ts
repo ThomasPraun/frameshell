@@ -1,3 +1,4 @@
+import { BLEND_MODES } from "./blend.js";
 import { z } from "zod";
 import { SCHEMA_VERSION, type ParseResult, formatIssues } from "./common.js";
 import { AUDIO_EFFECT_LIMITS, BACKDROP_LIMITS, GLASS, MAX_AUDIO_EFFECTS, SWEEP_EPSILON, SWEEP_SECONDS } from "./effects.js";
@@ -537,6 +538,15 @@ export const ChromaKeySchema = z
       "Applied to the source picture before the grade; export and the preview read the same table. Media clips on video tracks only.",
   );
 
+/** Blend mode of a media or generated clip on an upper video track (ADR 0059). */
+export const BlendModeSchema = z
+  .enum(BLEND_MODES)
+  .describe(
+    "Blend mode (ADR 0059): how the clip's colours mix with the picture below it, instead of covering it. Darker: `multiply`, `darken`, " +
+      "`color-burn`; lighter: `screen` (black disappears), `lighten`, `color-dodge`; contrast: `overlay`, `soft-light`, `hard-light`; " +
+      "`difference`. Absent: it covers. Media and generated clips on upper video tracks; on the bottom one nothing is below, so it is not drawn.",
+  );
+
 /** Footage, audio or image file. Duration on the timeline = `(out - in) / speed`. */
 export const MediaClipSchema = z
   .strictObject({
@@ -551,6 +561,7 @@ export const MediaClipSchema = z
     grade: GradeSchema.optional(),
     vignette: VignetteSchema.optional(),
     grain: GrainSchema.optional(),
+    blend: BlendModeSchema.optional(),
   })
   .refine((clip) => clip.out > clip.in, { message: "must be after `in`", path: ["out"] });
 
@@ -615,6 +626,7 @@ export const AdapterClipSchema = z.strictObject({
   grade: GradeSchema.optional(),
   vignette: VignetteSchema.optional(),
   grain: GrainSchema.optional(),
+  blend: BlendModeSchema.optional(),
 });
 
 /** Clip of a video or audio track. `type` selects the variant. */

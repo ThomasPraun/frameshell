@@ -11,6 +11,7 @@ import {
 } from "@frameshell/schema";
 import { type PictureCut, pictureCut } from "@frameshell/schema/composite";
 import { audioEffectsOf, normalizeAudioEffects, type NormalizedAudioEffect } from "@frameshell/schema/effects";
+import { type BlendMode, blendOf } from "@frameshell/schema/blend";
 import { type ResolvedChromaKey, chromaKeyOf } from "@frameshell/schema/chroma-key";
 import { type NormalizedGrade, normalizeGrade } from "@frameshell/schema/grade";
 import type { TransitionContext } from "@frameshell/schema/transitions";
@@ -121,6 +122,8 @@ export interface ClipBox {
   vignette: ShownVignette | null;
   /** Stored `grain` of a media or generated clip (ADR 0043) with every number filled, `seed` null while it follows the clip id; null without one, for shots and nested timeline clips. */
   grain: ShownGrain | null;
+  /** Stored `blend` of a media or generated clip (ADR 0059); null without one and for every other clip. */
+  blend: BlendMode | null;
   /** Ids of the formats the clip has a stored override in (ADR 0027 `formats`), sorted; empty without any. */
   formats: string[];
 }
@@ -434,6 +437,7 @@ function clipBox(clip: ClipView, nextStart: number | undefined, problem: string 
     chromaKey: kind === "media" ? chromaKeyOf({ type: "media", chromaKey: fields["chromaKey"] }) : null,
     vignette: kind === "media" || kind === "generated" ? shownVignette(fields["vignette"]) : null,
     grain: kind === "media" || kind === "generated" ? shownGrain(fields["grain"]) : null,
+    blend: kind === "media" || kind === "generated" ? blendOf({ type: kind, blend: fields["blend"] }) : null,
     formats: typeof fields["formats"] === "object" && fields["formats"] !== null ? Object.keys(fields["formats"]).sort() : [],
   };
 }

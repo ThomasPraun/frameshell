@@ -1272,6 +1272,22 @@
                           },
                           "additionalProperties": false,
                           "description": "Film grain (ADR 0043): seeded noise over the clip's own picture, after its grade and vignette and before any transition shape; the pattern at a timeline frame is always the same and repeats every 64 frames. `{}` uses the defaults. Media and generated clips on video tracks; shots and nested timeline clips take none. Not for screen recordings or UI."
+                        },
+                        "blend": {
+                          "type": "string",
+                          "enum": [
+                            "multiply",
+                            "darken",
+                            "color-burn",
+                            "screen",
+                            "lighten",
+                            "color-dodge",
+                            "overlay",
+                            "soft-light",
+                            "hard-light",
+                            "difference"
+                          ],
+                          "description": "Blend mode (ADR 0059): how the clip's colours mix with the picture below it, instead of covering it. Darker: `multiply`, `darken`, `color-burn`; lighter: `screen` (black disappears), `lighten`, `color-dodge`; contrast: `overlay`, `soft-light`, `hard-light`; `difference`. Absent: it covers. Media and generated clips on upper video tracks; on the bottom one nothing is below, so it is not drawn."
                         }
                       },
                       "required": [
@@ -3373,6 +3389,22 @@
                           },
                           "additionalProperties": false,
                           "description": "Film grain (ADR 0043): seeded noise over the clip's own picture, after its grade and vignette and before any transition shape; the pattern at a timeline frame is always the same and repeats every 64 frames. `{}` uses the defaults. Media and generated clips on video tracks; shots and nested timeline clips take none. Not for screen recordings or UI."
+                        },
+                        "blend": {
+                          "type": "string",
+                          "enum": [
+                            "multiply",
+                            "darken",
+                            "color-burn",
+                            "screen",
+                            "lighten",
+                            "color-dodge",
+                            "overlay",
+                            "soft-light",
+                            "hard-light",
+                            "difference"
+                          ],
+                          "description": "Blend mode (ADR 0059): how the clip's colours mix with the picture below it, instead of covering it. Darker: `multiply`, `darken`, `color-burn`; lighter: `screen` (black disappears), `lighten`, `color-dodge`; contrast: `overlay`, `soft-light`, `hard-light`; `difference`. Absent: it covers. Media and generated clips on upper video tracks; on the bottom one nothing is below, so it is not drawn."
                         }
                       },
                       "required": [
