@@ -31,7 +31,7 @@ import {
 import { BinaryManager } from "@frameshell/core/binaries";
 import { showsDevItems, windowListItems } from "./window-menu.js";
 import { createShootShortcut } from "./shoot-shortcut.js";
-import { ErrorCode, RpcError, officialPlugin, officialPluginProviding, resolveAppDirs, resolveSocketPath } from "@frameshell/protocol";
+import { ErrorCode, RpcError, officialPlugin, officialPluginProviding, resolveAppDirs, resolveSocketPath, storePackageFamily } from "@frameshell/protocol";
 import type { EventParams, MethodResult, Progress, StabilizeStrength, TimelineRejection, TimelineViewName, UiView } from "@frameshell/protocol";
 import { BUILTIN_FORMAT_IDS } from "@frameshell/schema/formats";
 import {
@@ -86,7 +86,7 @@ import {
   systemCliInstallHost,
   uninstallCli,
 } from "./cli-install.js";
-import { writeCliShim } from "./cli-shim.js";
+import { shimTarget, writeCliShim } from "./cli-shim.js";
 import { type DiagnosticsInput, buildDiagnostics } from "./diagnostics.js";
 import { captureContextFrame } from "./context-frames.js";
 import { describeProgress } from "./setup-progress.js";
@@ -217,7 +217,7 @@ let languageChoice: LanguageChoice = readLanguageChoice(languageFile);
 let text: Dict = strings("en");
 /** Update check; its opt-out is a user decision, so in `configDir`. */
 const updater = new Updater({
-  mode: updateMode({ packaged: app.isPackaged, platform: process.platform, version: APP_VERSION, env: process.env }),
+  mode: updateMode({ packaged: app.isPackaged, platform: process.platform, version: APP_VERSION, env: process.env, store: storePackageFamily() !== null }),
   preferences: new UpdatePreferences(join(resolveAppDirs(process.env).configDir, "updates.json")),
   version: APP_VERSION,
   broadcast: (status) => {
@@ -2703,7 +2703,7 @@ async function cliCommand(action: (shim: string, host: CliInstallHost) => Promis
         })
       ).response === 0,
   });
-  const blocker = action === installCli ? cliInstallBlocker(process.platform, process.execPath, process.env, said) : undefined;
+  const blocker = action === installCli ? cliInstallBlocker(process.platform, process.execPath, process.env, said, binDir) : undefined;
   if (blocker) {
     await box({ type: "warning", message: said.cannotInstall, detail: blocker });
     return;
@@ -2726,7 +2726,8 @@ app.whenReady().then(async () => {
   if (!primary) return;
   const cliEntry = fileURLToPath(import.meta.resolve("@frameshell/cli/frameshell"));
   // The shim points at this app's daemon even when its caller drops TMPDIR (Claude Desktop runs MCP servers so).
-  await writeCliShim(binDir, { runtime: process.execPath, cliEntry, ...(process.platform === "win32" ? {} : { socket: socketPath }) });
+  const own = { runtime: process.execPath, cliEntry, ...(process.platform === "win32" ? {} : { socket: socketPath }) };
+  await writeCliShim(binDir, await shimTarget(binDir, own, process.env, homedir()));
   protocol.handle(MEDIA_SCHEME, (request) => serveMedia(request, mediaRoots));
   protocol.handle(LIVE_SCHEME, (request) => serveLive(request, livePages));
   session.defaultSession.setDisplayMediaRequestHandler((request, callback) => void answerDisplayMedia(request, callback));

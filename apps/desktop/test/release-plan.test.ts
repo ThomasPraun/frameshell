@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { planRelease } from "../scripts/release/plan.mjs";
+import { planRelease, storeVersion } from "../scripts/release/plan.mjs";
 
 const tag = { GITHUB_REF: "refs/tags/v0.1.0", GITHUB_REF_TYPE: "tag", GITHUB_RUN_NUMBER: "7" };
 const certificate = { MACOS_CERTIFICATE_P12_BASE64: "cDEy", MACOS_CERTIFICATE_PASSWORD: "hunter2" };
@@ -202,5 +202,40 @@ describe("planRelease: Windows signing through SignPath (ADR 0051)", () => {
     expect(planRelease({ platform: "win32", arch: "x64", env: tag, installer: true, dirOnly: true }).errors).toEqual([
       "--installer and --dir exclude each other.",
     ]);
+  });
+});
+
+describe("planRelease: Microsoft Store package (ADR 0060)", () => {
+  const identity = { MSSTORE_IDENTITY_NAME: "1ThomasPraun.Frameshell", MSSTORE_PUBLISHER: "CN=0000", MSSTORE_PUBLISHER_DISPLAY_NAME: "Thomas Praun" };
+  const store = (env: Record<string, string>) => planRelease({ platform: "win32", arch: "x64", env: { ...tag, ...env }, store: true });
+
+  it("packs the app already built, under Partner Center's identity", () => {
+    const plan = store(identity);
+    expect(plan.errors).toEqual([]);
+    expect(plan.args).toEqual(
+      expect.arrayContaining([
+        "appx",
+        "release/win-unpacked",
+        "-c.appx.identityName=1ThomasPraun.Frameshell",
+        "-c.appx.publisher=CN=0000",
+        "-c.appx.publisherDisplayName=Thomas Praun",
+      ]),
+    );
+    expect(plan.storePackage).toBe("release/Frameshell-1.1.0-store-x64.appx");
+    expect(plan.summary).not.toMatch(/test identity/);
+  });
+
+  it("uses a test identity when none is set, says so, and refuses a partial one", () => {
+    const { MSSTORE_PUBLISHER: _publisher, ...partial } = identity;
+    expect(store({ MSSTORE_PUBLISHER: "" }).summary).toMatch(/test identity/);
+    expect(store(partial).errors).toEqual(["The MSSTORE_PUBLISHER variable is missing (the Store identity is partly configured)."]);
+  });
+
+  it("keeps the order of releases with a major the Store accepts", () => {
+    expect(["0.21.0", "0.22.0-beta.1", "1.0.0"].map(storeVersion)).toEqual(["1.21.0", "1.22.0", "2.0.0"]);
+  });
+
+  it("builds only on Windows", () => {
+    expect(planRelease({ platform: "darwin", arch: "arm64", env: tag, store: true }).errors).toEqual(["--store is for Windows only."]);
   });
 });

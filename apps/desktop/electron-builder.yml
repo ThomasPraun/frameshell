@@ -115,3 +115,16 @@ nsis:
   perMachine: false
   allowToChangeInstallationDirectory: true
   differentialPackage: false
+
+# Microsoft Store package (ADR 0060, docs/release.md "Microsoft Store"): package.mjs --store builds it from the unpacked
+# app and passes the identity Partner Center gave the app. The Store signs it.
+appx:
+  customManifestPath: appx-manifest.xml
+  artifactName: ${productName}-${version}-store-${arch}.${ext}
+  applicationId: Frameshell
+  displayName: Frameshell
+  backgroundColor: transparent
+  languages: [en-US, es-ES]
+  # Windows 10 2004.
+  minVersion: 10.0.19041.0
+  maxVersionTested: 10.0.26100.0

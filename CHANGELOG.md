@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Microsoft Store package for Windows (ADR 0060): installs without the SmartScreen warning and updates through the Store.
+  Its settings and downloads live in `%USERPROFILE%\.frameshell`. Not published yet: it waits for the Store account.
+
 ## [0.21.0] - 2026-12-29
 
 ### Added

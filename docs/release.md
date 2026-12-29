@@ -37,6 +37,7 @@ The app checks GitHub Releases for a newer version 10 s after start and then dai
 | macOS (notarized) | electron-updater downloads the zip in the background, then a banner "Restart to Update". The update is also installed on the next quit. |
 | Linux AppImage | Same as macOS, installed only through "Restart to Update". |
 | Windows, Linux `.deb` | A banner "Frameshell X is available." with a link to the release page. Installing is by hand. |
+| Windows, from the Microsoft Store | No check: the Store updates it. |
 | Dev, e2e, CI and local packages (`0.0.0-*`) | No check. `FRAMESHELL_UPDATE_CHECK=1` forces one (an unpackaged build only shows the banner), `=0` turns it off. |
 
 When downloading or installing fails (an unsigned macOS build, the app run from the DMG or another read-only volume), the app shows the download banner instead. The menu (macOS: app menu; Windows and Linux: Help) has **Check for Updates…** and the checkbox **Check for Updates Automatically**, stored in `configDir/updates.json`.
@@ -65,7 +66,7 @@ The official plugins `@frameshell/whisper-cpp`, `@frameshell/hyperframes`, `@fra
 
 **Versions.** Each plugin has its own semver version in its `package.json`, and `frameshell-plugin.json` must carry the same one. A release publishes only versions npm lacks, so bump a plugin's version (both files) when it changed; an unchanged plugin is skipped, never republished. A prerelease version (`0.2.0-beta.1`) goes to the `next` dist-tag, any other to `latest`. A plugin's version is part of the clip render cache key (SPEC §6.5), so bumping `@frameshell/hyperframes` re-renders its clips.
 
-**When.** Nothing reaches npm from a tag alone. Publishing the reviewed draft release (step 5 of [Cut a release](#cut-a-release)) fires the `release: published` event, and the `npm plugins` job stages each new version. It tries every package, also after npm refuses one, and fails at the end if any was refused. Its summary lists each package as staged, skipped or failed. A staged version is public only once approved:
+**When.** Nothing reaches npm from a tag alone. Publishing the reviewed draft release (step 6 of [Cut a release](#cut-a-release)) fires the `release: published` event, and the `npm plugins` job stages each new version. It tries every package, also after npm refuses one, and fails at the end if any was refused. Its summary lists each package as staged, skipped or failed. A staged version is public only once approved:
 
 ```sh
 npm stage list @frameshell/hyperframes      # the stage id of each staged version
@@ -212,6 +213,39 @@ Both configurations restrict the product name to `Frameshell` and the product ve
 
 SmartScreen can still warn on the first downloads of a newly signed release until the certificate has reputation; it no longer shows "Unknown publisher".
 
+## Microsoft Store
+
+The Store package is the way to install on Windows without the SmartScreen window (ADR 0060). The Windows job packs it from the same app as the installer (`package.mjs --store`), installs a copy signed with a throwaway certificate, tests that copy, and uploads the unsigned package as the workflow artifact `store-package`. It never goes on the GitHub release: Windows does not install an unsigned package.
+
+Three repository **variables** (not secrets) give it the identity Partner Center assigned. None set: a test identity, which the Store refuses. Only some set: the job fails.
+
+| Variable | Value, from Partner Center → the app → **Product identity** |
+|---|---|
+| `MSSTORE_IDENTITY_NAME` | Package/Identity/Name, for example `12345ThomasPraun.Frameshell`. It must contain `Frameshell`: the app recognizes a Store install by it |
+| `MSSTORE_PUBLISHER` | Package/Identity/Publisher, `CN=` and a UUID |
+| `MSSTORE_PUBLISHER_DISPLAY_NAME` | Package/Properties/PublisherDisplayName |
+
+### Set up the Store (once, by the maintainer)
+
+1. Open [storedeveloper.microsoft.com](https://storedeveloper.microsoft.com), choose **Individual developer** and verify your identity with a government ID and a selfie. It is free from that page. An individual account cannot become a company account later.
+2. In Partner Center → **Apps and games** → **New product** → **MSIX or PWA app**, reserve the name **Frameshell**.
+3. Copy the three values of **Product identity** into the variables above:
+
+   ```sh
+   gh variable set MSSTORE_IDENTITY_NAME -R ThomasPraun/frameshell --body <name>
+   gh variable set MSSTORE_PUBLISHER -R ThomasPraun/frameshell --body "CN=<uuid>"
+   gh variable set MSSTORE_PUBLISHER_DISPLAY_NAME -R ThomasPraun/frameshell --body "<publisher name>"
+   ```
+
+4. Run **Actions → Release → Run workflow** on `main` (or cut a release) and download the `store-package` artifact.
+
+### Submit a version
+
+1. In Partner Center, start a submission (or an update) and upload the `.appx` under **Packages**.
+2. First time only: price **Free**, all markets; category **Photo & video**; privacy policy `https://github.com/ThomasPraun/frameshell/blob/main/PRIVACY.md`; age rating questionnaire; description, at least one screenshot. The **first lines of the description** must name what the app depends on (policy 10.2.4): it downloads ffmpeg, whisper.cpp and headless Chrome on first use, and Blender scenes need the person's own Blender. If you offer the generated voices or footage, say that they use generative AI (policy 11.16).
+3. Under **Submission options**, `runFullTrust` asks why: "Frameshell is a desktop video editor (Electron). It runs ffmpeg and other local tools, opens a terminal, and reads and writes the person's project folders."
+4. Submit. Certification takes up to three business days. Install it from the Store on a PC that never had Frameshell, connect Claude Desktop, and only then link it from the website.
+
 ## Cut a release
 
 1. On `main`, move the `[Unreleased]` entries in `CHANGELOG.md` under `## [x.y.z] - YYYY-MM-DD`, bump the version of each official plugin that changed since its last npm release (its `package.json` and `frameshell-plugin.json`), set `FALLBACK_VERSION` in `website/src/site.ts` to `x.y.z`, and merge that change.
@@ -225,7 +259,8 @@ SmartScreen can still warn on the first downloads of a newly signed release unti
 
 3. Wait for the **Release** workflow and approve the two Windows signing requests on signpath.io (when SignPath is set up). Read each job summary: the macOS job must say *notarized*, the Windows job *signed through SignPath*. If it says *unsigned*, the secrets are missing. Delete the draft and the tag, add the secrets, and tag again.
 4. Open the draft release. Download the DMG on a Mac that has never run Frameshell and open it: the app must start with no Gatekeeper warning. `spctl --assess --type execute -vv /Applications/Frameshell.app` must print `source=Notarized Developer ID`.
-5. Edit the notes if needed, then **Publish release**. This stages the official plugins whose version is new to npm: check the `npm plugins` job, approve each staged version (`npm stage approve`, see [npm plugins](#npm-plugins)), then `npm view @frameshell/hyperframes version`. It also rebuilds frameshell.dev: check that the **Website redeploy** workflow passed.
+5. Upload the workflow's `store-package` artifact to Partner Center, once the Store is set up (see [Microsoft Store](#microsoft-store)).
+6. Edit the notes if needed, then **Publish release**. This stages the official plugins whose version is new to npm: check the `npm plugins` job, approve each staged version (`npm stage approve`, see [npm plugins](#npm-plugins)), then `npm view @frameshell/hyperframes version`. It also rebuilds frameshell.dev: check that the **Website redeploy** workflow passed.
 
 A broken tag can be deleted before publishing: `git push --delete origin v0.1.0 && git tag -d v0.1.0`, then delete the draft.
 
@@ -243,5 +278,6 @@ Local builds are unsigned unless you export the signing variables above. Output 
 
 ## Not done yet
 
+- **Store upload**: by hand in Partner Center (ADR 0060).
 - **Linux arm64 and Windows arm64** are not built.
 - **Windows auto-update**: Windows only shows the banner (see [Updates](#updates)). Signing (ADR 0051) unblocks electron-updater installs on Windows; not done yet.

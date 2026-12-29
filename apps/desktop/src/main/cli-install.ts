@@ -2,7 +2,7 @@ import { execFile } from "node:child_process";
 import { lstat, mkdir, readFile, readlink, rename, rm, symlink } from "node:fs/promises";
 import { dirname, join, posix, resolve, win32 } from "node:path";
 import { promisify } from "node:util";
-import { parseCliShim } from "@frameshell/protocol";
+import { parseCliShim, storePackageFamily } from "@frameshell/protocol";
 import { type Dict, strings } from "../shared/i18n/index.js";
 
 const run = promisify(execFile);
@@ -67,14 +67,17 @@ export function cliLinkDir(platform: NodeJS.Platform, home: string): string | un
  * can. The shim calls the app's own binary, so it must stay put: an AppImage
  * mounts at a new path on every start, and a macOS app run from its disk
  * image or quarantined in Downloads runs from a temporary path
- * (App Translocation).
+ * (App Translocation). A Microsoft Store install cannot change the user's PATH: Windows keeps its registry writes
+ * private to it, so the person adds `binDir`, the shim's directory, by hand (ADR 0060).
  */
 export function cliInstallBlocker(
   platform: NodeJS.Platform,
   execPath: string,
   env: NodeJS.ProcessEnv,
   text: CliText = english,
+  binDir = "",
 ): string | undefined {
+  if (platform === "win32" && storePackageFamily(execPath)) return text.fromStore(binDir);
   if (platform === "linux" && env["APPIMAGE"]) return text.appImage;
   if (platform === "darwin" && (execPath.startsWith("/Volumes/") || execPath.includes("/AppTranslocation/"))) {
     return text.translocated;
