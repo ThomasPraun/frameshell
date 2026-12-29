@@ -1,10 +1,10 @@
 ---
-status: accepted
+status: proposed
 ---
 
 # Windows also through the Microsoft Store, as an MSIX package
 
-ADR 0051 signs the Windows installer through SignPath Foundation. Signing removes "Unknown publisher" but not the SmartScreen window: a newly signed app can still show it until its certificate or its file gathers reputation, which takes weeks and many downloads ([Microsoft](https://learn.microsoft.com/windows/apps/package-and-deploy/smartscreen-reputation)). The owner asked on 2026-12-29 that people on Windows never see that window. The same page says Store installs never show it, and an individual developer account is free. So **Frameshell is also published in the Microsoft Store**. This ADR adds to ADR 0051 and replaces nothing in it: the installer stays on GitHub Releases, and SignPath signs it once approved.
+ADR 0051 signs the Windows installer through SignPath Foundation. Signing removes "Unknown publisher" but not the SmartScreen window: a newly signed app can still show it until its certificate or its file gathers reputation, which takes weeks and many downloads ([Microsoft](https://learn.microsoft.com/windows/apps/package-and-deploy/smartscreen-reputation)). The owner asked on 2026-12-29 that people on Windows never see that window. The same page says Store installs never show it, and an individual developer account is free. The proposal, waiting for the owner's decision: **publish Frameshell in the Microsoft Store too**. It adds to SPEC decision 16 and ADR 0051 and replaces nothing in them: the installer stays on GitHub Releases, and SignPath signs it once approved.
 
 ## Decisions
 
