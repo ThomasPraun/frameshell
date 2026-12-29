@@ -3,7 +3,7 @@
 // and runs the command Claude Desktop would run. CI only (store-check.ps1 installs it and sets STORE_FAMILY).
 import assert from "node:assert/strict";
 import { execFileSync, spawn, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -47,6 +47,12 @@ const server = settings.mcpServers?.frameshell;
 assert(server, "Claude Desktop does not see the connection");
 for (const backup of change.backups) assert(existsSync(backup), `the backup ${backup} is not where the app says`);
 assert(existsSync(join(homedir(), ".frameshell", "data", "desktop", "bin", "frameshell.cmd")), "no `frameshell` command outside the package");
+
+// A Claude Desktop that never wrote its settings: the file Frameshell creates must not stay private to the package.
+rmSync(claude);
+await evaluate(page.webSocketDebuggerUrl, 'window.frameshell.agents.connect("claude-desktop")');
+assert(existsSync(claude), "Claude Desktop does not see the settings file Frameshell created");
+console.log("Claude Desktop also sees a settings file Frameshell created");
 
 spawnSync("taskkill", ["/pid", pid, "/t", "/f"]);
 await sleep(2000);
