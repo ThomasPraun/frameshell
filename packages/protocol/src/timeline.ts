@@ -5,6 +5,7 @@ import {
   BackdropSchema,
   GradeSchema,
   VignetteSchema,
+  BLEND_MODES,
   ChromaKeySchema,
   GrainSchema,
   DirectorRulesSchema,
@@ -488,6 +489,16 @@ export const operationArgs = {
           "picture after its grade and vignette, the same at a timeline frame in every export and capture. Never on screen recordings, UI or " +
           "text. Shots are skipped with a warning; nested timeline clips are refused.",
       ),
+    blend: z
+      .enum(["normal", ...BLEND_MODES])
+      .optional()
+      .describe(
+        "Media and generated clips on an upper video track (ADR 0059): how the clip mixes with the picture below it. `multiply`, `darken` and " +
+          "`color-burn` darken (paper texture, shadows; white disappears in `multiply`); `screen`, `lighten` and `color-dodge` lighten (light leaks, " +
+          "sparks, smoke filmed on black: black disappears in `screen`); `overlay`, `soft-light` and `hard-light` add contrast (textures, grain); " +
+          "`difference` inverts. `normal` removes it. Opacity sets how much. Not drawn on the bottom track. Shots are skipped with a warning; " +
+          "nested timeline clips are refused.",
+      ),
     transform: TransformSchema.optional().describe("Fields to change; omitted fields keep their value."),
     props: z.record(z.string(), z.unknown()).optional().describe("Adapter types only: replaces all props."),
     elements: z
@@ -501,7 +512,7 @@ export const operationArgs = {
     scriptRef: z.string().min(1).nullable().optional().describe("Script scene (`scripts/script.md#intro`) or whole script (`scripts/script.md`); null clears it."),
     format: formatArg(
       "video tracks only, `transform`, `props`, `elements` and `hidden` set the clip in that format; timing and sound " +
-        "(`speed`, `gain`, `muted`, `audioFadeInMs`, `audioFadeOutMs`, `audioEffects`) and `backdrop`, `chromaKey`, `grade`, `motionBlur`, `vignette`, `grain`, `scriptRef` are shared by every format and refused with it.",
+        "(`speed`, `gain`, `muted`, `audioFadeInMs`, `audioFadeOutMs`, `audioEffects`) and `backdrop`, `chromaKey`, `grade`, `motionBlur`, `vignette`, `grain`, `blend`, `scriptRef` are shared by every format and refused with it.",
     ),
     hidden: z
       .boolean()

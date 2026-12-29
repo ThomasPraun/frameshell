@@ -5,6 +5,7 @@ import type { Backdrop } from "@frameshell/schema";
 import { IDENTITY_PLACEMENT, type LayerRect, type PictureCut, type Placement, type Size, layerRect, picturePoint } from "@frameshell/schema/composite";
 import { backdropLayer } from "@frameshell/schema/effects";
 import { type ResolvedGrain, type ResolvedVignette, grainPhase, grainPlate } from "@frameshell/schema/finish";
+import type { BlendMode } from "@frameshell/schema/blend";
 import { type ResolvedChromaKey, chromaKeyId, chromaKeyTables } from "@frameshell/schema/chroma-key";
 import type { GradeTable } from "@frameshell/schema/grade";
 import { type AudioRead, audioReads, renderRead, sourceWindow, stretchKey } from "./audio-plan.js";
@@ -514,6 +515,8 @@ interface Part {
   vignette?: ResolvedVignette;
   /** The clip's grain (ADR 0043): after the vignette, on the pixels that show, its pattern by program frame (`frame`). */
   grain?: ResolvedGrain;
+  /** How the picture mixes with what is drawn so far (ADR 0059): the canvas has every mode; absent: it covers it. */
+  blend?: BlendMode;
 }
 
 /** Keys of `key`'s two tables among the engine's. */
@@ -821,7 +824,7 @@ class Engine implements LayerHost {
         if (still.state === "loading") complete = false;
         else if (still.state === "ready") {
           const cover = coverPixels(span, { width: still.bitmap.width, height: still.bitmap.height });
-          const look = { ...(span.chromaKey ? { chromaKey: span.chromaKey } : {}), ...(span.grade ? { grade: span.grade } : {}), ...(span.vignette ? { vignette: span.vignette } : {}), ...(span.grain ? { grain: span.grain } : {}) };
+          const look = { ...(span.chromaKey ? { chromaKey: span.chromaKey } : {}), ...(span.grade ? { grade: span.grade } : {}), ...(span.vignette ? { vignette: span.vignette } : {}), ...(span.grain ? { grain: span.grain } : {}), ...(span.blend ? { blend: span.blend } : {}) };
           parts.push({ layer: pipeline.layer, image: still.bitmap, alpha: null, size: span.size, placement, fixed: span.placement, angle: null, frame: want, shape, ...cover, ...look, ...(span.cut ? { cut: span.cut } : {}) });
           key += `|s${pipeline.layer}:${span.clip}`;
         }
@@ -845,7 +848,8 @@ class Engine implements LayerHost {
           const grade = span.grade ? { grade: span.grade } : {};
           const vignette = span.vignette ? { vignette: span.vignette } : {};
           const grain = span.grain ? { grain: span.grain } : {};
-          parts.push({ layer: pipeline.layer, image: frame, alpha: ready.alpha, size: span.size ?? decoded, placement, fixed: span.placement, angle: null, frame: want, shape, ...cover, ...glass, ...chromaKey, ...grade, ...vignette, ...grain, ...(span.kind === "media" && span.cut ? { cut: span.cut } : {}) });
+          const blend = span.blend ? { blend: span.blend } : {};
+          parts.push({ layer: pipeline.layer, image: frame, alpha: ready.alpha, size: span.size ?? decoded, placement, fixed: span.placement, angle: null, frame: want, shape, ...cover, ...glass, ...chromaKey, ...grade, ...vignette, ...grain, ...blend, ...(span.kind === "media" && span.cut ? { cut: span.cut } : {}) });
         }
         key += `|f${pipeline.layer}:${ready.from}`;
       } else if (!pipeline.failed.has(decodable.path)) {
@@ -972,6 +976,7 @@ class Engine implements LayerHost {
       const graded = part.chromaKey || part.grade || part.vignette || part.grain ? this.#looked(part, placed, output) : null;
       const image = graded ?? part.image;
       context.globalAlpha = part.placement.opacity;
+      context.globalCompositeOperation = part.blend ?? "source-over";
       if (part.cut) {
         context.save();
         cutTo(context, rect, part.cut);
@@ -988,6 +993,7 @@ class Engine implements LayerHost {
       } else {
         context.drawImage(image, rect.left, rect.top, rect.width, rect.height);
       }
+      context.globalCompositeOperation = "source-over";
       graded?.close();
       if (part.cut) context.restore();
       if (cut) context.restore();

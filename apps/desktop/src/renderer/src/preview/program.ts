@@ -33,6 +33,7 @@ import {
 } from "@frameshell/schema/composite";
 import { audioEffectsOf, backdropOf, bakeRef } from "@frameshell/schema/effects";
 import { type FormatLayout, formatCrop } from "@frameshell/schema/formats";
+import { type BlendMode, blendOf } from "@frameshell/schema/blend";
 import { type ResolvedChromaKey, chromaKeyOf } from "@frameshell/schema/chroma-key";
 import { type ResolvedGrain, type ResolvedVignette, grainOf, letterboxBars, vignetteOf } from "@frameshell/schema/finish";
 import { type GradeTable, gradeChainKey, gradeChainOf } from "@frameshell/schema/grade";
@@ -116,6 +117,8 @@ export type VideoSpan =
       vignette?: ResolvedVignette;
       /** The clip's grain (ADR 0043, `grainOf`): after the vignette, on the pixels that show; absent: none. */
       grain?: ResolvedGrain;
+      /** How the clip mixes with what is below it, on an upper track (ADR 0059, `blendOf`); absent: it covers it. */
+      blend?: BlendMode;
     }
   | {
       kind: "still";
@@ -142,6 +145,8 @@ export type VideoSpan =
       vignette?: ResolvedVignette;
       /** The clip's grain (ADR 0043, `grainOf`): after the vignette, on the pixels that show; absent: none. */
       grain?: ResolvedGrain;
+      /** How the clip mixes with what is below it, on an upper track (ADR 0059, `blendOf`); absent: it covers it. */
+      blend?: BlendMode;
     }
   | {
       /**
@@ -173,6 +178,8 @@ export type VideoSpan =
       vignette?: ResolvedVignette;
       /** The clip's grain (ADR 0043, `grainOf`): after the vignette, on the pixels that show; absent: none. */
       grain?: ResolvedGrain;
+      /** How the clip mixes with what is below it, on an upper track (ADR 0059, `blendOf`); absent: it covers it. */
+      blend?: BlendMode;
     }
   | {
       /** One angle of a multicam shot (ADR 0016): its proxy, cut into the shot's tile ({@link angleLayer}). */
@@ -619,7 +626,10 @@ export function compileProgram(view: TimelineView, assets: ReadonlyMap<string, A
         const glass = bottom || subjectOf(clip) ? null : backdropOf(clip);
         const glazed = glass && picture?.kind === "generated" ? { ...picture, glass } : picture;
         const graded = finished(gradedPicture(glazed, clip, options.grades, grades), clip);
-        return options.format ? covered(graded, clip, info, bottom, options.format) : graded;
+        // Nothing is below the bottom track to mix with, and the person in front of a track behind them shows as filmed, as in export.
+        const blend = bottom || subjectOf(clip) ? null : blendOf(clip);
+        const mixed = blend && (graded?.kind === "media" || graded?.kind === "still" || graded?.kind === "generated") ? { ...graded, blend } : graded;
+        return options.format ? covered(mixed, clip, info, bottom, options.format) : mixed;
       });
       // A subject carries its plate clip's dissolve and shape, as export draws it.
       const plate = kept.map(({ clip }) => subjectOf(clip)?.plate).find((id) => id !== undefined);

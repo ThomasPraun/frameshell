@@ -1,5 +1,7 @@
 import {
+  BLEND_MODES,
   type Backdrop,
+  type BlendMode,
   type ClipFormatOverride,
   type ClipKey,
   DEFAULT_GRID_COLUMNS,
@@ -136,6 +138,8 @@ export function ClipInspector({ format = null, fillOf = null }: { format?: strin
       .finally(() => setSteadying(null));
   };
   const placed = row.kind === "video";
+  // Nothing is below the lowest track that shows a picture: there a blend mode has no effect (ADR 0059).
+  const lowest = view?.tracks.find((track) => (track.kind === "video" || track.kind === "program") && track.hidden !== true)?.id === row.id;
   const override = format !== null ? storedOverride(stored, clip.id, format) : null;
   // An image project has no sound (ADR 0017).
   const audible = clip.kind === "media" && !image;
@@ -341,6 +345,26 @@ export function ClipInspector({ format = null, fillOf = null }: { format?: strin
             />
           ))}
         </div>
+      )}
+      {(clip.kind === "media" || clip.kind === "generated") && placed && !clip.id.includes("/") && (
+        <label className="clip-inspector-group clip-field" data-tip={lowest ? t.inspector.blendLowestTitle : t.inspector.blendTitle}>
+          <span className="clip-field-label is-static">{t.inspector.blend}</span>
+          <select
+            className="clip-field-select"
+            aria-label={t.inspector.blend}
+            data-testid="clip-blend"
+            value={clip.blend ?? "normal"}
+            disabled={lowest && clip.blend === null}
+            onChange={(event) => send({ op: "clip.set", args: { clip: clip.id, blend: event.target.value as BlendMode | "normal" } }, { label: "Change blend mode" })}
+          >
+            <option value="normal">{t.inspector.blendNormal}</option>
+            {BLEND_MODES.map((mode) => (
+              <option key={mode} value={mode}>
+                {t.inspector.blendModes[mode]}
+              </option>
+            ))}
+          </select>
+        </label>
       )}
       {clip.kind !== "shot" && placed && <ColourControl clip={clip.id} asset={clip.asset} grade={clip.grade} onSend={send} />}
       {clip.kind === "media" && placed && !clip.id.includes("/") && (

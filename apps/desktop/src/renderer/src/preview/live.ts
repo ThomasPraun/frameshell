@@ -29,7 +29,8 @@ export function liveTarget(program: Program, frame: number): LiveTarget | null {
   for (let layer = program.layers.length - 1; layer >= 0; layer--) {
     const span = programAt(program, frame, layer);
     if (!span) continue;
-    if (span.kind !== "generated" || !span.render) return null;
+    // A page over the canvas cannot mix with it (ADR 0059): such a clip waits for its render.
+    if (span.kind !== "generated" || !span.render || span.blend) return null;
     const { render } = span;
     if ((render.state !== "queued" && render.state !== "rendering") || !render.key) return null;
     // Renders are made at the project format, so the page is laid out at it too.

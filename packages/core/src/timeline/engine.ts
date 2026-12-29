@@ -1043,22 +1043,22 @@ class Edit {
         hint: loose === "hidden" ? "To hide a clip in every format, remove it or hide its track (`track.set` `hidden`)." : "",
       });
     }
-    const { speed, gain, muted, audioFadeInMs, audioFadeOutMs, audioEffects, backdrop, chromaKey, grade, motionBlur, vignette, grain, transform, props, elements, scriptRef } = args;
+    const { speed, gain, muted, audioFadeInMs, audioFadeOutMs, audioEffects, backdrop, chromaKey, grade, motionBlur, vignette, grain, blend, transform, props, elements, scriptRef } = args;
     if (
-      [speed, gain, muted, audioFadeInMs, audioFadeOutMs, audioEffects, backdrop, chromaKey, grade, motionBlur, vignette, grain, transform, props, elements, scriptRef].every(
+      [speed, gain, muted, audioFadeInMs, audioFadeOutMs, audioEffects, backdrop, chromaKey, grade, motionBlur, vignette, grain, blend, transform, props, elements, scriptRef].every(
         (value) => value === undefined,
       )
     ) {
       throw this.invalid("nothing to set.", {
-        hint: "Pass at least one of speed, gain, muted, audioFadeInMs, audioFadeOutMs, audioEffects, backdrop, chromaKey, grade, motionBlur, vignette, grain, transform, props, elements, scriptRef.",
+        hint: "Pass at least one of speed, gain, muted, audioFadeInMs, audioFadeOutMs, audioEffects, backdrop, chromaKey, grade, motionBlur, vignette, grain, blend, transform, props, elements, scriptRef.",
       });
     }
     if (args.ripple === true && speed === undefined) throw this.invalid("`ripple` goes with `speed`, the only setting that changes a clip's length.", { field: "ripple" });
     const rippled = this.rippleScope(args, track);
     if (typeof scriptRef === "string") this.checkScriptRefShape(scriptRef);
-    if (isShotClip(clip) && (audioEffects !== undefined || backdrop !== undefined || chromaKey !== undefined || grade !== undefined || vignette !== undefined || grain !== undefined)) {
+    if (isShotClip(clip) && (audioEffects !== undefined || backdrop !== undefined || chromaKey !== undefined || grade !== undefined || vignette !== undefined || grain !== undefined || blend !== undefined)) {
       // ADR 0031 decision 5 (and ADR 0043 decision 9): no effects on shots or angles in v1, skipped like transitions on program tracks.
-      const effects = { audioEffects, backdrop, chromaKey, grade, vignette, grain };
+      const effects = { audioEffects, backdrop, chromaKey, grade, vignette, grain, blend };
       const skipped = (Object.keys(effects) as (keyof typeof effects)[]).filter((field) => effects[field] !== undefined).join(" and ");
       this.warnings.push(`${clip.id} is a multicam shot: shots take no effects in this version; ${skipped} skipped.`);
       if ([speed, gain, muted, audioFadeInMs, audioFadeOutMs, transform, props, elements, motionBlur, scriptRef].every((value) => value === undefined)) return;
@@ -1115,6 +1115,7 @@ class Edit {
     if (motionBlur !== undefined) await this.setMotionBlur(track, clip, motionBlur);
     if (vignette !== undefined) this.setVignette(track, clip, vignette);
     if (grain !== undefined) this.setGrain(track, clip, grain);
+    if (blend !== undefined) this.setBlend(track, clip, blend);
     if (transform !== undefined) {
       if (track.kind === "audio") throw this.invalid("audio tracks take no `transform`.", { field: "transform" });
       this.checkPictureCut(clip.type, clip.id, transform);
@@ -1155,7 +1156,7 @@ class Edit {
    */
   async clipSetInFormat(track: AnyClipTrack, clip: AnyClip, format: string, args: OperationArgs<"clip.set">): Promise<void> {
     this.checkFormat(format);
-    const shared = (["speed", "gain", "muted", "audioFadeInMs", "audioFadeOutMs", "audioEffects", "backdrop", "chromaKey", "grade", "motionBlur", "vignette", "grain", "scriptRef"] as const).filter(
+    const shared = (["speed", "gain", "muted", "audioFadeInMs", "audioFadeOutMs", "audioEffects", "backdrop", "chromaKey", "grade", "motionBlur", "vignette", "grain", "blend", "scriptRef"] as const).filter(
       (field) => args[field] !== undefined,
     );
     if (shared.length > 0) {
@@ -1343,6 +1344,29 @@ class Edit {
       return;
     }
     clip.grain = { ...clip.grain, ...defined(grain) };
+  }
+
+  /**
+   * Set how a media or generated clip mixes with the picture below it (ADR 0059); `normal` covers it. A nested
+   * timeline clip is refused: flattening would mix each clip inside on its own, with the ones under it there too.
+   */
+  setBlend(track: AnyClipTrack, clip: Clip, blend: NonNullable<OperationArgs<"clip.set">["blend"]>): void {
+    if (isNested(clip)) {
+      throw this.invalid(`nested timeline clips take no \`blend\`; ${clip.id} is ${clip.type}.`, {
+        field: "blend",
+        hint: "Set it on the clips inside the nested timeline.",
+      });
+    }
+    if (track.kind === "audio") throw this.invalid("audio tracks take no `blend`: they show no picture.", { field: "blend" });
+    if (blend === "normal") {
+      delete clip.blend;
+      return;
+    }
+    clip.blend = blend;
+    const bottom = this.draft.tracks.find((candidate) => candidate.kind === "video" || candidate.kind === "program");
+    if (bottom === track) {
+      this.warnings.push(`${clip.id} is on the bottom picture track ${track.id}: nothing is below it to mix with, so its blend mode is not applied until it moves to an upper track.`);
+    }
   }
 
   /**
@@ -3499,6 +3523,7 @@ function shotlessEffects(clip: Clip): string[] {
   if (clip.grade) names.push("grade");
   if (clip.vignette) names.push("vignette");
   if (clip.grain) names.push("grain");
+  if (clip.blend) names.push("blend mode");
   const audio = clip.audio;
   if (audio && "effects" in audio && audio.effects && audio.effects.length > 0) names.push("audio effects");
   if (clip.dissolve !== undefined || clip.fadeIn !== undefined || clip.fadeOut !== undefined) names.push("transition");

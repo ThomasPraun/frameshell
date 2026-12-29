@@ -15,6 +15,7 @@
 - Letterbox: bars over finished picture, under captions, primary format only via `formatTimeline`. Vignette: after grade, on the crop that shows.
 - Grain: seeded `noise` plate, phase = timeline frame mod 64, `concat` of 64-frame copies (never `loop`), `grainmerge`.
 - Matte: export `alphamerge`.
+- Blend modes: `blend.ts` `blendedOver`, upper tracks only (base clip loses it with warning), never on a subject layer.
 - Chroma key: before grade, `alphamerge`, times source alpha and matte. Keyed base clip never `fills`: laid over black.
 
 ## Hand-off exports (OTIO ADR 0045, Premiere XML ADR 0047)

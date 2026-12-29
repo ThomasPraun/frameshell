@@ -45,6 +45,10 @@
       "types": "./dist/finish.d.ts",
       "default": "./dist/finish.js"
     },
+    "./blend": {
+      "types": "./dist/blend.d.ts",
+      "default": "./dist/blend.js"
+    },
     "./chroma-key": {
       "types": "./dist/chroma-key.d.ts",
       "default": "./dist/chroma-key.js"
