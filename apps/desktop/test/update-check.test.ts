@@ -55,6 +55,10 @@ describe("updateMode", () => {
     expect(updateMode({ ...release, platform: "darwin", version: "0.0.0-ci.42", env: { FRAMESHELL_UPDATE_CHECK: "1" } })).toBe("auto");
   });
 
+  it("leaves a Microsoft Store install to the Store, even when forced", () => {
+    expect(updateMode({ ...release, platform: "win32", store: true, env: { FRAMESHELL_UPDATE_CHECK: "1" } })).toBe("store");
+  });
+
   it("FRAMESHELL_UPDATE_CHECK=0 turns a release build off", () => {
     expect(updateMode({ ...release, platform: "darwin", env: { FRAMESHELL_UPDATE_CHECK: "0" } })).toBe("off");
   });

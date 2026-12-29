@@ -56,7 +56,7 @@ export class Updater {
 
   /** Start the automatic checks when the user wants them. */
   start(): void {
-    if (this.options.mode === "off" || !this.options.preferences.automatic) return;
+    if (this.options.mode === "off" || this.options.mode === "store" || !this.options.preferences.automatic) return;
     this.#schedule(FIRST_CHECK_DELAY_MS);
   }
 
@@ -77,6 +77,10 @@ export class Updater {
 
   /** Menu "Check for Updates…": check now and say what was found. */
   async checkFromMenu(): Promise<void> {
+    if (this.options.mode === "store") {
+      await this.#box({ type: "info", message: this.options.text().fromStore });
+      return;
+    }
     if (this.options.mode === "off") {
       await this.#box({ type: "info", message: this.options.text().notInThisBuild });
       return;

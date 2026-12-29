@@ -1,7 +1,8 @@
 // Package the built app (`out/`) with electron-builder for the host OS. Usage:
-//   node scripts/release/package.mjs [--dir | --installer]
+//   node scripts/release/package.mjs [--dir | --installer | --store]
 // --dir stops at the unpacked app (quick local check, host arch only).
 // --installer (Windows, SignPath): builds the installer from the already signed release/win-unpacked (ADR 0051).
+// --store (Windows): packs the unpacked app for the Microsoft Store (ADR 0060); it does not touch the installer.
 // In GitHub Actions it appends the plan summary to the job summary and writes `executable`, `version`, `signing` and
 // (Windows, when an installer was built) `installer` outputs.
 import { spawnSync } from "node:child_process";
@@ -19,6 +20,7 @@ const plan = planRelease({
   env: process.env,
   dirOnly: process.argv.includes("--dir"),
   installer: process.argv.includes("--installer"),
+  store: process.argv.includes("--store"),
 });
 
 const summaryFile = process.env["GITHUB_STEP_SUMMARY"];
@@ -43,13 +45,15 @@ if (plan.appleApiKeyBase64) {
   env["APPLE_API_KEY"] = keyFile;
 }
 
+/** @param {string} arg */
+const shellArg = (arg) => (process.platform === "win32" && /\s/.test(arg) ? `"${arg}"` : arg);
 let status;
 try {
-  status = spawnSync("pnpm", ["exec", "electron-builder", ...plan.args], {
+  status = spawnSync("pnpm", ["exec", "electron-builder", ...plan.args.map(shellArg)], {
     cwd: appDir,
     env,
     stdio: "inherit",
-    // pnpm is a .cmd shim on Windows.
+    // pnpm is a .cmd shim on Windows; its shell splits arguments with spaces (the Store publisher name).
     shell: process.platform === "win32",
   }).status;
 } finally {
@@ -61,6 +65,7 @@ if (status !== 0) process.exit(status ?? 1);
 const output = process.env["GITHUB_OUTPUT"];
 if (output) {
   const installer = plan.installer ? `installer=${join(appDir, plan.installer)}\n` : "";
-  appendFileSync(output, `executable=${join(appDir, plan.executable)}\nversion=${plan.version}\nsigning=${plan.signing}\n${installer}`);
+  const storePackage = plan.storePackage ? `store_package=${join(appDir, plan.storePackage)}\n` : "";
+  appendFileSync(output, `executable=${join(appDir, plan.executable)}\nversion=${plan.version}\nsigning=${plan.signing}\n${installer}${storePackage}`);
 }
 console.log(`Packaged ${plan.version}; app executable: ${join(appDir, plan.executable)}`);

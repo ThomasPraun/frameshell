@@ -18,9 +18,10 @@ export const CHECK_INTERVAL_MS = 24 * 60 * 60 * 1000;
  * How this build updates.
  * - `auto`: electron-updater downloads the update and offers "Restart to update" (macOS, AppImage).
  * - `notify`: a banner links to the download page (Windows stays unsigned, `.deb` is installed by a package manager).
+ * - `store`: no check: the Microsoft Store updates its own installs (ADR 0060).
  * - `off`: no check (dev, e2e, CI and local builds, or `FRAMESHELL_UPDATE_CHECK=0`).
  */
-export type UpdateMode = "auto" | "notify" | "off";
+export type UpdateMode = "auto" | "notify" | "store" | "off";
 
 /**
  * Update mode of a build. Only packaged builds with a release version check: CI and local packages are
@@ -33,7 +34,10 @@ export function updateMode(input: {
   platform: NodeJS.Platform;
   version: string;
   env: Record<string, string | undefined>;
+  /** Installed from the Microsoft Store. */
+  store?: boolean;
 }): UpdateMode {
+  if (input.store) return "store";
   const { packaged, platform, version, env } = input;
   const flag = env["FRAMESHELL_UPDATE_CHECK"];
   if (flag === "0") return "off";

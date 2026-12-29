@@ -1,6 +1,6 @@
-import { accessSync, closeSync, constants, openSync, readFileSync, readSync, realpathSync, statSync } from "node:fs";
+import { accessSync, closeSync, constants, lstatSync, openSync, readFileSync, readSync, realpathSync, statSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
-import { cliShimName, parseCliShim } from "@frameshell/protocol";
+import { cliShimName, isStoreAlias, parseCliShim, storePackageFamily } from "@frameshell/protocol";
 
 /** Package name of the desktop app; the CLI it bundles sits in its `node_modules`. */
 const APP_PACKAGE = "@frameshell/desktop";
@@ -72,7 +72,8 @@ export function inspectPathCli(self: CliInstall, env: NodeJS.ProcessEnv, platfor
   report.target = target;
   const shim = readShim(target);
   if (shim) {
-    report.cli = describeCliPackage(dirname(dirname(dirname(shim.cliEntry))));
+    // A Store install's shim names no CLI file: it runs whatever version is installed (ADR 0060).
+    report.cli = isStoreAlias(shim.runtime) ? storeCli(self) : describeCliPackage(dirname(dirname(dirname(shim.cliEntry))));
     if (!exists(shim.runtime) || !exists(shim.cliEntry)) {
       report.notes.push(`${path} runs a Frameshell app that is gone (${exists(shim.runtime) ? shim.cliEntry : shim.runtime} is missing). Reinstall it: ${INSTALL_HINT}.`);
       return report;
@@ -81,7 +82,7 @@ export function inspectPathCli(self: CliInstall, env: NodeJS.ProcessEnv, platfor
     // npm's global link, or a source checkout's: the CLI entry itself.
     report.cli = describeCliPackage(dirname(dirname(dirname(target))));
   }
-  report.same = report.cli !== null && realOrSelf(report.cli.entry) === realOrSelf(self.entry);
+  report.same = report.cli !== null && report.cli.entry !== "" && realOrSelf(report.cli.entry) === realOrSelf(self.entry);
   if (report.same) return report;
   if (!report.cli) {
     report.notes.push(`${path} was not installed by Frameshell and may not be this CLI (${label(self)}).`);
@@ -91,6 +92,11 @@ export function inspectPathCli(self: CliInstall, env: NodeJS.ProcessEnv, platfor
     report.cli.version && self.version && report.cli.version !== self.version ? ` Versions differ: ${report.cli.version} on PATH, ${self.version} here.` : "";
   report.notes.push(`\`frameshell\` on PATH runs ${label(report.cli)}, not this CLI (${label(self)}).${versions}`);
   return report;
+}
+
+/** The CLI a Store install's shim runs: `self` when this CLI is that install's, else one whose files are not known. */
+function storeCli(self: CliInstall): CliInstall {
+  return storePackageFamily(self.entry) ? self : { entry: "", version: null, app: true };
 }
 
 /** `Frameshell app 0.3.0`, or `CLI 0.3.0 at <entry>` for one outside the app. */
@@ -208,7 +214,8 @@ function realOrSelf(path: string): string {
 
 function exists(path: string): boolean {
   try {
-    statSync(path);
+    if (isStoreAlias(path)) lstatSync(path);
+    else statSync(path);
     return true;
   } catch {
     return inAsar(path) !== null;

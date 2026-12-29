@@ -8,9 +8,10 @@
  * - `notarized`: macOS, Developer ID signed and notarized.
  * - `signpath`: Windows, signed through SignPath (ADR 0051). This run builds only the unpacked app; the workflow
  *   signs it, runs `package.mjs --installer` and signs the installer.
+ * - `store`: Windows, the Microsoft Store package (ADR 0060). Partner Center signs it.
  * - `unsigned`: macOS or Windows without signing configuration.
  * - `not-applicable`: Linux packages carry no code signature.
- * @typedef {"notarized" | "signpath" | "unsigned" | "not-applicable"} SigningMode
+ * @typedef {"notarized" | "signpath" | "store" | "unsigned" | "not-applicable"} SigningMode
  */
 
 /**
@@ -23,6 +24,7 @@
  * @property {string} executable Unpacked app executable for the smoke test, relative to `apps/desktop`.
  * @property {string | undefined} installer Windows installer this run writes, relative to `apps/desktop`. Undefined on
  *   macOS and Linux, and when the run builds no installer (`--dir`, or the SignPath app phase).
+ * @property {string} [storePackage] Microsoft Store package this run writes, relative to `apps/desktop`; only with `store`.
  * @property {string} summary Markdown for the job summary. Holds no secret values.
  * @property {string[]} errors Configuration problems. Non-empty: the runner must not build.
  */
@@ -47,6 +49,13 @@ const PLATFORM_FLAG = { darwin: "--mac", linux: "--linux", win32: "--win" };
 const SIGNPATH_SETTINGS = ["SIGNPATH_API_TOKEN_SET", "SIGNPATH_ORGANIZATION_ID", "SIGNPATH_PROJECT_SLUG", "SIGNPATH_SIGNING_POLICY_SLUG"];
 
 /**
+ * What Partner Center calls the app (Product identity page), as repository variables: the Store refuses a package
+ * whose identity differs. Not secrets. Without them the package gets a test identity, for CI only.
+ */
+const STORE_SETTINGS = ["MSSTORE_IDENTITY_NAME", "MSSTORE_PUBLISHER", "MSSTORE_PUBLISHER_DISPLAY_NAME"];
+const TEST_IDENTITY = { MSSTORE_IDENTITY_NAME: "Frameshell.Test", MSSTORE_PUBLISHER: "CN=Frameshell Test", MSSTORE_PUBLISHER_DISPLAY_NAME: "Frameshell Test" };
+
+/**
  * Plan one packaging run.
  *
  * Version: tag `v1.2.3[-pre]` gives `1.2.3[-pre]`; other CI refs give `0.0.0-ci.<run>`; no CI gives `0.0.0-local`.
@@ -56,17 +65,48 @@ const SIGNPATH_SETTINGS = ["SIGNPATH_API_TOKEN_SET", "SIGNPATH_ORGANIZATION_ID",
  * happens in two runs: the app phase builds the unpacked app (the workflow signs it), then the `installer` phase
  * builds the NSIS installer from that signed app with `--prepackaged` (the workflow signs it too).
  *
- * @param {{ platform: ReleasePlatform, arch: "arm64" | "x64", env: Record<string, string | undefined>, dirOnly?: boolean, installer?: boolean }} input
+ * @param {{ platform: ReleasePlatform, arch: "arm64" | "x64", env: Record<string, string | undefined>, dirOnly?: boolean, installer?: boolean, store?: boolean }} input
  *   `dirOnly`: stop at the unpacked app for the host arch (local checks), no installers.
  *   `installer`: Windows only, the SignPath installer phase: package the already unpacked (and signed) app.
+ *   `store`: Windows only, package the already unpacked app for the Microsoft Store (ADR 0060).
  * @returns {ReleasePlan}
  */
-export function planRelease({ platform, arch, env, dirOnly = false, installer = false }) {
+export function planRelease({ platform, arch, env, dirOnly = false, installer = false, store = false }) {
   /** @type {string[]} */
   const errors = [];
   const version = releaseVersion(env, errors);
   const args = [PLATFORM_FLAG[platform], "--publish", "never", `-c.extraMetadata.version=${version}`];
   const executable = EXECUTABLES[platform][arch];
+
+  if (store) {
+    if (platform !== "win32") errors.push("--store is for Windows only.");
+    if (dirOnly || installer) errors.push("--store excludes --dir and --installer.");
+    const present = STORE_SETTINGS.filter((name) => env[name]);
+    if (present.length > 0) {
+      for (const name of STORE_SETTINGS.filter((name) => !env[name])) errors.push(`The ${name} variable is missing (the Store identity is partly configured).`);
+    }
+    const identity = present.length > 0 ? env : TEST_IDENTITY;
+    const packageVersion = storeVersion(version);
+    return {
+      version,
+      args: [
+        ...["--win", "appx", "--publish", "never", "--prepackaged", executable.slice(0, executable.lastIndexOf("/")), `--${arch}`],
+        // Names the package only: the app inside is already stamped with its own version.
+        `-c.extraMetadata.version=${packageVersion}`,
+        `-c.appx.identityName=${identity["MSSTORE_IDENTITY_NAME"]}`,
+        `-c.appx.publisher=${identity["MSSTORE_PUBLISHER"]}`,
+        `-c.appx.publisherDisplayName=${identity["MSSTORE_PUBLISHER_DISPLAY_NAME"]}`,
+      ],
+      env: {},
+      appleApiKeyBase64: undefined,
+      signing: "store",
+      executable,
+      installer: undefined,
+      storePackage: `release/Frameshell-${packageVersion}-store-${arch}.appx`,
+      summary: `Microsoft Store package ${packageVersion} for ${version}${present.length > 0 ? "" : ", with a **test identity**: the Store refuses it (`docs/release.md`)"}.\n`,
+      errors,
+    };
+  }
 
   if (installer) {
     if (platform !== "win32") errors.push("--installer is for the Windows SignPath phase only.");
@@ -107,6 +147,16 @@ export function planRelease({ platform, arch, env, dirOnly = false, installer = 
     summary: summaryFor(platform, version, mode, signing?.method),
     errors,
   };
+}
+
+/**
+ * The Store's version of a release: it refuses a major of 0 and keeps the order of numbers only, so the major goes up
+ * by one (0.21.0 is 1.21.0, 1.0.0 is 2.0.0) and a prerelease suffix is dropped.
+ * @param {string} version
+ */
+export function storeVersion(version) {
+  const [major, ...rest] = version.replace(/-.*$/, "").split(".");
+  return [Number(major) + 1, ...rest].join(".");
 }
 
 /**

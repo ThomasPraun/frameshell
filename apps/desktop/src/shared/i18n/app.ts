@@ -65,6 +65,7 @@ const en = {
     downloading: (version: string) => `Frameshell ${version} is downloading. You can restart to update once it is ready.`,
     ready: (version: string) => `Frameshell ${version} is ready to install.`,
     checkFailed: "Could not check for updates.",
+    fromStore: "The Microsoft Store keeps this Frameshell up to date.",
     notInThisBuild: "This build does not check for updates. Installed release builds do.",
     download: "Download",
     restart: "Restart to Update",
@@ -190,6 +191,8 @@ const en = {
     appImage: "The AppImage runs from a different path on every start. Install the .deb package to use 'frameshell' outside the app.",
     translocated:
       "Frameshell is running from a temporary location. Move it to the Applications folder, open it from there, and try again.",
+    fromStore: (dir: string) =>
+      `An app from the Microsoft Store cannot change your PATH. To use 'frameshell' in any terminal, add this folder to your user PATH in Windows' environment variables: ${dir}`,
     onPath: "The 'frameshell' command is already on your PATH.",
     addedToPath: "Added the 'frameshell' command to your PATH.",
     addedDetail: (dir: string) => `${dir} is now on your user PATH. Terminals opened before this keep their old PATH: open a new one.`,
@@ -271,6 +274,7 @@ const es: typeof en = {
     downloading: (version) => `Frameshell ${version} se está descargando. Podrás reiniciar para actualizar cuando esté lista.`,
     ready: (version) => `Frameshell ${version} está lista para instalarse.`,
     checkFailed: "No se pudo buscar actualizaciones.",
+    fromStore: "Microsoft Store mantiene actualizado este Frameshell.",
     notInThisBuild: "Esta versión no busca actualizaciones. Las versiones publicadas instaladas sí lo hacen.",
     download: "Descargar",
     restart: "Reiniciar para actualizar",
@@ -392,6 +396,8 @@ const es: typeof en = {
       "La AppImage se ejecuta desde una ruta distinta cada vez que se abre. Instala el paquete .deb para usar 'frameshell' fuera de la app.",
     translocated:
       "Frameshell se está ejecutando desde una ubicación temporal. Muévela a la carpeta Aplicaciones, ábrela desde ahí y vuelve a intentarlo.",
+    fromStore: (dir) =>
+      `Una app de Microsoft Store no puede cambiar tu PATH. Para usar 'frameshell' en cualquier terminal, agrega esta carpeta al PATH de tu usuario en las variables de entorno de Windows: ${dir}`,
     onPath: "El comando 'frameshell' ya está en tu PATH.",
     addedToPath: "Se agregó el comando 'frameshell' a tu PATH.",
     addedDetail: (dir) =>

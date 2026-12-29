@@ -185,6 +185,35 @@ jobs:
         run: pnpm --filter @frameshell/desktop exec playwright test
         env:
           FRAMESHELL_E2E_APP: ${{ steps.package.outputs.executable }}
+      # The Microsoft Store package (ADR 0060, docs/release.md "Microsoft Store"): packed from the app tested above,
+      # installed from a copy signed with a throwaway certificate, uploaded unsigned for a maintainer to submit.
+      - name: Build the Microsoft Store package
+        id: store
+        if: runner.os == 'Windows'
+        run: node apps/desktop/scripts/release/package.mjs --store
+        env:
+          MSSTORE_IDENTITY_NAME: ${{ github.event_name != 'pull_request' && vars.MSSTORE_IDENTITY_NAME || '' }}
+          MSSTORE_PUBLISHER: ${{ github.event_name != 'pull_request' && vars.MSSTORE_PUBLISHER || '' }}
+          MSSTORE_PUBLISHER_DISPLAY_NAME: ${{ github.event_name != 'pull_request' && vars.MSSTORE_PUBLISHER_DISPLAY_NAME || '' }}
+      - name: Install the Store package
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: apps/desktop/scripts/release/store-check.ps1 "${{ steps.store.outputs.store_package }}"
+      - name: Connect Claude Desktop from the installed Store package
+        if: runner.os == 'Windows'
+        run: node apps/desktop/scripts/release/store-check.mjs
+      - name: Smoke test the installed Store package
+        if: runner.os == 'Windows'
+        run: pnpm --filter @frameshell/desktop exec playwright test smoke launch terminal-panel export-video
+        env:
+          FRAMESHELL_E2E_APP: ${{ env.STORE_APP }}
+      - uses: actions/upload-artifact@v4
+        if: runner.os == 'Windows'
+        with:
+          name: store-package
+          path: ${{ steps.store.outputs.store_package }}
+          if-no-files-found: error
+          retention-days: 14
       - name: Check notarization
         if: runner.os == 'macOS' && steps.package.outputs.signing == 'notarized'
         run: |
